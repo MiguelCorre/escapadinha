@@ -6,6 +6,7 @@
 // page's numbers). No booking button here: the route page has it, with its disclosure.
 import type { OriginHighlight } from "../lib/highlights";
 import { capitalized, count, eur, fromPlace, nights, shortDate } from "../lib/format";
+import { destinationsFrom } from "../lib/routes";
 
 interface Props {
   highlight: OriginHighlight;
@@ -49,5 +50,5 @@ const from = fromPlace(origin.name, origin.article);
       )}
     </>
   )}
-  <p class="mt-auto pt-md text-small"><a href={origin.path} class="inline-flex min-h-6 items-center">{count(origin.routes.active, "destino", "destinos")} {from}</a></p>
+  <p class="mt-auto pt-md text-small"><a href={origin.path} class="inline-flex min-h-6 items-center">{count(destinationsFrom(origin), "destino", "destinos")} {from}</a></p>
 </article>

@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "node-html-parser";
+import { cheapestTo } from "../src/lib/highlights";
 import { routeIndexable } from "../src/lib/indexable";
 import { loadSiteData } from "../src/lib/site-data";
 import { brokenLinks, builtPagesIn, pageSource, text } from "./html";
@@ -104,6 +105,37 @@ describe("full-size build (synthetic data)", () => {
     const cards = doc(mixed.path).querySelectorAll("[data-origin]").map((e) => e.getAttribute("data-origin"));
     expect(cards.sort()).toEqual(mixed.routes.map((k) => byKey.get(k)!).filter(routeIndexable).map((r) => r.origin).sort());
     expect(text(doc(mixed.path).querySelector("[data-unpriced]")!)).toMatch(/^Sem preços para mostrar, por agora, desde /);
+  });
+
+  it("lists the destinations with a price first and the others as a compact list (D67)", () => {
+    const data = loadSiteData(dataDir);
+    const index = doc("/destinos/");
+    const cities = (selector: string) => index.querySelectorAll(`${selector} [data-destination]`)
+      .map((li) => li.getAttribute("data-destination")!).sort();
+    const priced = data.destinations.destinations.filter((d) => cheapestTo(data, d) !== null).map((d) => d.city).sort();
+    const without = data.destinations.destinations.filter((d) => cheapestTo(data, d) === null).map((d) => d.city).sort();
+    expect(priced.length).toBeGreaterThan(0);
+    expect(without.length).toBeGreaterThan(0);
+    expect(cities("[data-destinations-priced]")).toEqual(priced);
+    expect(cities("[data-destination-rest]")).toEqual(without);
+    expect(text(index.querySelector("header p")!)).toContain(`Primeiro os ${priced.length} com preço`);
+    // Every priced row shows its price on its observation; the compact lists show none.
+    for (const li of index.querySelectorAll("[data-destinations-priced] [data-destination]")) {
+      expect(li.querySelector("[data-obs][data-route]") !== null, li.getAttribute("data-destination")!).toBe(true);
+    }
+    const blocks = index.querySelectorAll("[data-destination-rest]");
+    let counted = 0;
+    for (const block of blocks) {
+      const n = block.querySelectorAll("[data-destination]").length;
+      expect(text(block.querySelector("h3")!)).toBe(`Sem preços recentes (${n})`);
+      expect(text(block)).not.toMatch(/€/);
+      // In its group it comes after the priced list.
+      const group = block.closest("[data-destination-group]")!;
+      const order = group.querySelectorAll("[data-destination]").map((li) => li.closest("[data-destination-rest]") !== null);
+      expect(order).toEqual([...order].sort((a, b) => Number(a) - Number(b)));
+      counted += n;
+    }
+    expect(counted).toBe(without.length);
   });
 
   it("says a route was never seen with a price, once, and only there (#76)", () => {

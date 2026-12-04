@@ -4,6 +4,7 @@ import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import { BRAND } from "../../lib/brand";
 import { count } from "../../lib/format";
+import { destinationsFrom } from "../../lib/routes";
 ---
 <Base
   title={`Partidas: voos baratos desde Portugal · ${BRAND}`}
@@ -18,7 +19,7 @@ import { count } from "../../lib/format";
     {data.origins.origins.map((o) => (
       <li class="flex flex-wrap items-baseline justify-between gap-x-md border-b-2 border-rule py-sm">
         <a href={o.path} class="font-display text-title">{o.name}</a>
-        <span class="text-small text-muted">{count(o.routes.active + o.routes.dormant, "destino", "destinos")}</span>
+        <span class="text-small text-muted">{count(destinationsFrom(o), "destino", "destinos")}</span>
       </li>
     ))}
   </ul>

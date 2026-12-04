@@ -3,7 +3,7 @@
 // the calendar of the cheapest found prices, the route's low prices and an origin's routes by kind.
 // Every price keeps the id it traces to (obs, or the route key for typical lows), so the
 // templates can put data-obs / data-route on the element that shows it (D2).
-import type { CalendarDay, Detector, Kind, LowPriceRow, Route, SiteData } from "./contract";
+import type { CalendarDay, Detector, Kind, LowPriceRow, Origin, Route, SiteData } from "./contract";
 import { daysInMonth, weekday } from "./dates";
 import { placesFor } from "./explorer-data";
 import { count, eur, integer, monthList, monthYear, shortDate } from "./format";
@@ -140,6 +140,12 @@ export function byPriceThenDemand(a: Pick<Route, "cheapest" | "demand">,
   const priceB = b.cheapest?.price ?? Infinity;
   if (priceA !== priceB) return priceA < priceB ? -1 : 1;
   return (b.demand?.pax_month ?? -1) - (a.demand?.pax_month ?? -1);
+}
+
+/** How many destinations an origin page lists: every route from there, the dormant ones too
+ * (D23). The one count the home page, `/partidas/` and the origin page itself show. */
+export function destinationsFrom(origin: Pick<Origin, "routes">): number {
+  return origin.routes.active + origin.routes.dormant;
 }
 
 /** An origin's routes by kind (KIND_ORDER), each by price, then demand, then city name. */
