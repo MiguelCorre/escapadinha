@@ -129,9 +129,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   pages `/roteiros/<slug>/`, `/dicas/<slug>/`), front matter per `src/lib/content.ts`. Only
   `reviewed: true` is built or listed, and only a human sets it (never mark Claude's drafts
   reviewed: the #19 articles on 2026-10-15, the fifteen of D74, the twelve of D75, the twelve of
-  D76 and the eleven of D77 on 2026-12-04 were published on Miguel's instruction for those
-  articles, the latter four after an independent fact check against every source, with the
-  unconfirmed statements removed first; each instruction covers its own articles and no
+  D76, the eleven of D77 and the twelve of D78 on 2026-12-04 were published on Miguel's
+  instruction for those articles, the latter five after an independent fact check against
+  every source, with the unconfirmed statements removed first; each instruction covers its own articles and no
   other draft: ask him again, with the fact check's numbers; `dubai-em-3-dias` stays a
   draft by his decision of D77, while the Portal das Comunidades page carries security
   notices); a reviewed entry needs `last_checked` and an official https source. Pages, listings,
