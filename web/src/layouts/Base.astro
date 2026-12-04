@@ -11,6 +11,7 @@ import "../styles/global.css";
 import JsonLd from "../components/JsonLd.astro";
 import Logo from "../components/Logo.astro";
 import { upcomingPontes, upcomingSchoolHolidays } from "../lib/explorer-data";
+import { ALERTS_LINK_TEXT, ALERTS_PATH } from "../lib/alerts";
 import { FEED_LINK_TEXT, FEED_PATH, FEED_TITLE } from "../lib/feed";
 import { capitalized, fromPlace, lisbonTimestamp } from "../lib/format";
 import { NAV, navSection } from "../lib/nav";
@@ -120,6 +121,7 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
         <p class="label text-muted">Procurar</p>
         <ul class="mt-2xs">
           <li><a class="foot-link" href="/promos/">Promoções recentes</a></li>
+          <li><a class="foot-link" href={ALERTS_PATH} data-alerts-link>{ALERTS_LINK_TEXT}</a></li>
           <li><a class="foot-link" href={FEED_PATH} data-feed-link>{FEED_LINK_TEXT}</a></li>
           <li><a class="foot-link" href="/explorar/">Explorador de preços baixos</a></li>
           {hasPontes && <li><a class="foot-link" href="/explorar/#pontes">Pontes e feriados</a></li>}

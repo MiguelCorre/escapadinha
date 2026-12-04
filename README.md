@@ -250,6 +250,9 @@ pair-month last gave, for `airlines.ryanair.answer_hours` (24) at most
 <copy.db>` measures both readings on a database copy, read-only
 (`docs/research/2026-12-04-airline-answers.md`).
 
+`/alertas/` (D72) explains how to follow the promotions: the Atom feed, its address to copy
+and three steps for a feed reader. No account, no form, no script; every footer links it.
+
 The home page has a route finder under its heading (D71): a departure airport and a
 destination open that route's page (`web/src/lib/route-finder.ts`, `RouteFinder.astro`). It is
 ours, with no price and no third party; the partner's search widget stays on route and

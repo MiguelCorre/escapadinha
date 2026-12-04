@@ -102,7 +102,11 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `/promos/feed.xml` is only `src/lib/feed.ts` (Atom, live promotion pages; every entry carries
   `pn:obs` / `pn:deal` and its summary's price sits on `data-obs`: `web/test/feed.test.ts` is
   the feed's traceability check, since the pages' checker reads HTML only), linked from every
-  `<head>` and footer. The search widget stays where D34 put it.
+  `<head>` and footer. `/alertas/` (D72, names in `src/lib/alerts.ts`, key in
+  `website/routing.STATIC`) explains the feed and gives its address: the pages' "follow"
+  lines and every footer link it (`[data-alerts-link]`), since a feed opened in a browser
+  shows XML; it has no account, form, script or price, and names no e-mail or messaging
+  channel until Miguel decides one. The search widget stays where D34 put it.
 - **The prices of now, by month (D68):** `/partidas/<origem>/meses/` (path only from
   `origins.json` `months_path`, `website.origin_months_path`; routing key
   `origin-months:<iata>`) lists, per departure month, every destination at its cheapest

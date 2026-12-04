@@ -33,6 +33,7 @@ describe("the menu (D67)", () => {
     expect(navSection("/")).toBe("promos");
     expect(navSection("/promos/")).toBe("promos");
     expect(navSection(LIVE)).toBe("promos");
+    expect(navSection("/alertas/")).toBe("promos");   // D72
     expect(navSection("/explorar/")).toBe("explorar");
     expect(navSection("/pontes/carnaval-2027/porto/")).toBe("explorar");
     expect(navSection("/ferias-escolares/natal-2026-continente/lisboa/")).toBe("explorar");
@@ -63,7 +64,7 @@ describe("the menu (D67)", () => {
 describe("the footer's site map (D67)", () => {
   it("links every origin page and every section from every page", () => {
     const wanted = [...data.origins.origins.map((o) => o.path), "/promos/", "/explorar/", "/explorar/#pontes",
-      "/destinos/", "/roteiros/", "/dicas/", "/sobre/", "/privacidade/"];
+      "/destinos/", "/roteiros/", "/dicas/", "/sobre/", "/privacidade/", "/alertas/"];
     for (const path of builtPages()) {
       const map = page(path).querySelector("footer [data-site-map]");
       expect(map !== null, path).toBe(true);
