@@ -813,6 +813,9 @@ def test_pontes_are_every_long_weekend_with_a_page_per_origin(ctx, tmp_path):  #
     pages = {o["iata"]: o for o in read(out, "origins.json")["origins"]}
     assert all(o["path"].endswith(f"/{pages[o['iata']]['slug']}/") for o in first["origins"])
     assert pages["OPO"]["path"] == "/partidas/porto/"
+    # D68: the prices-by-month page sits under the origin page, on the same slug.
+    assert pages["OPO"]["months_path"] == "/partidas/porto/meses/"
+    assert all(o["months_path"] == o["path"] + "meses/" for o in pages.values())
     # The article for "desde o Porto" comes from config (origins_article), not from code.
     assert (pages["OPO"]["article"], pages["LIS"]["article"]) == ("o", None)
     assert "Código do Trabalho" in doc["source"]

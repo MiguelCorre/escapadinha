@@ -4099,3 +4099,57 @@ so nothing has to be hosted.
   the home page equals its own page's) and `scale.test.ts` (the compact list on the
   full-size build, whose data has destinations without a price; the fixtures have none).
 
+## D68: The prices of now, by departure month, for every origin (2026-12-04)
+- **Context:** after D67 the site still had little to show next to deferias.pt on most days:
+  7 low-price rows to 5 destinations on 2026-12-04, none from four of the six origins.
+  `docs/research/2026-12-04-low-price-tier.md` (`scripts/low_price_funnel.py`, three backups)
+  measured why: about four routes in five that the detector can judge have their best current
+  price above the typical low. No rule hides low prices; there are few. A threshold of 10 %
+  adds 2 to 4 destinations, none from Faro, Madeira, Ponta Delgada or Terceira, and the one
+  variant that triples the list (`min_dates_per_day` 1) is the outlier guard D40 added.
+- **Decision: the low-price rules stay, and the site shows the prices of now as what they
+  are.** `routes.json` already carries the cheapest fresh offer per departure day of every
+  active route (`calendar`, 127 routes on 2026-12-04). One page per origin,
+  `/partidas/<origem>/meses/`, lists them by departure month: in a month, each destination at
+  its cheapest day, the cheapest destination first (then the busier route, D45), each row a
+  link to its route page with the dates, the nights and the price on its `data-obs`
+  (`src/lib/months.ts` `pricesByMonth`, pure; `MonthPriceRows.astro`). Where the month can
+  judge the price (D58: mature, confidence medium or high) the row says "Preço baixo /
+  habitual / alto" with the typical low on `data-route`; where it cannot, nothing. A month
+  shows `months.MONTH_ROWS_SHOWN` destinations and folds the rest into a native `<details>`.
+- **It is not a third tier.** D24's two tiers stand: low prices are the automatic tier,
+  promotions the reviewed one. These rows are neither, and the page says so ("São os preços de
+  agora, não promoções"). No booking link on the page (the route page has it, with its
+  disclosure), so no partner link is created for it and no disclosure is needed. The explorer,
+  the ponte pages and the school-holiday pages keep listing low prices only.
+- **The verdict's compact form (amends D58):** `PriceVerdict.astro` takes `compact` for a row
+  under its month's own heading: the tag without the month (`format.priceVerdict(verdict)`,
+  the words still only there) and "habitual X €" on `data-route`; the page gives the one-line
+  explanation (`VERDICT_NOTE`) once.
+- **The path comes from the contract (additive, v1):** `origins.json` `months_path`
+  (`website.origin_months_path`, `/partidas/<slug>/meses/`); an export without it builds no
+  such page and no link. `website/routing.current_pages` records it as `origin-months:<iata>`,
+  so a renamed origin slug gets its 301 like the origin page. The committed fixture was
+  hand-edited with the value a regeneration writes (three origins), as D34 and D37 did: a
+  regeneration would repin the web tests' expected values for nothing else.
+- **Indexing (D34, D55):** the page is indexed while it has a row; with none it stays online,
+  `noindex`, and says so. The sitemap follows by itself.
+- **Wayfinding:** the origin page's header, `/partidas/`, the home page's origin cards (D67)
+  and the explorer ("Todos os preços de agora, mês a mês (não só os baixos)") link each
+  origin's page; each page names the other origins'. The menu's Partidas section covers it.
+- **Not done:** no change to `detector` config. The airlines' own offers still stay out of the
+  low-price rows (they would add dates on routes already listed; the rows need a link kind
+  first, D47). The explorer's filters do not read the calendar: the month pages work without
+  JavaScript, and one list of low prices keeps the explorer's promise simple.
+- **Content drafts, same day:** nine unreviewed MDX drafts (itineraries for Londres, Madrid,
+  Amesterdão, Milão, Lisboa and Porto; tips on travel documents, secondary airports and online
+  check-in), each from official pages read on 2026-12-04, each with its `# TODO Miguel` lines.
+  `reviewed: false`: not built, not listed (D33). `docs/runbooks/rever-conteudo.md` lists them.
+- **Fingerprint:** the contract's new field and the web sources: the next run takes the full
+  path and deploys.
+- **Tests:** `web/test/months.test.ts` (the rule on made-up routes: one row per destination at
+  its cheapest day, ties, dormant routes and other origins left out, the verdict; the built
+  pages against the fixtures: every row, price, verdict and fold, no tracked link, the links
+  to the page), `scale.test.ts` (the full-size build: every origin's months, the fold, sorted
+  prices), `price-insight.test.ts` (the short verdict), `tests/test_site_data.py`
+  (`months_path`), `tests/test_web_build.py` (the page is built; a renamed slug redirects).

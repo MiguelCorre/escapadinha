@@ -38,6 +38,11 @@ def origin_slug(origin_city: str) -> str:
     return slugify(origin_city)
 
 
+def origin_months_path(origin_city: str) -> str:
+    """An origin's prices-by-month page: /partidas/porto/meses/ (D68), under its origin page."""
+    return f"/partidas/{origin_slug(origin_city)}/meses/"
+
+
 def ponte_path(ponte_slug: str, origin_city: str) -> str:
     """A long weekend's page for one origin: /pontes/1-dezembro-2026/porto/ (D31)."""
     return f"/pontes/{ponte_slug}/{origin_slug(origin_city)}/"

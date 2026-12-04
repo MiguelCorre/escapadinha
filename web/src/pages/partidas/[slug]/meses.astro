@@ -1,0 +1,98 @@
+---
+// An origin's prices by departure month (D68), at the path origins.json gives (`months_path`,
+// /partidas/<origem>/meses/): for each month with a price found now, every destination at its
+// cheapest (routes.json `calendar`), the cheapest first, each a link to its route page, with the
+// price on its observation and the verdict against the month's typical low when there is one
+// (D58). These are the prices of now, not promotions and not the low-price tier: the page says
+// so, and it has no booking link (the route page has it, with its disclosure). A month lists
+// months.MONTH_ROWS_SHOWN destinations and folds the rest into a native <details>. Without any
+// price the page stays online, noindex.
+import type { GetStaticPaths } from "astro";
+import data from "virtual:site-data";
+import Base from "../../../layouts/Base.astro";
+import Breadcrumbs from "../../../components/Breadcrumbs.astro";
+import MonthPriceRows from "../../../components/MonthPriceRows.astro";
+import type { Origin } from "../../../lib/contract";
+import { BRAND } from "../../../lib/brand";
+import { atPlace, capitalized, count, fromPlace, monthYear } from "../../../lib/format";
+import { MONTH_ROWS_SHOWN, pricedDestinations, pricesByMonth } from "../../../lib/months";
+import { VERDICT_NOTE } from "../../../lib/price-insight";
+
+export const getStaticPaths = (() => {
+  return data.origins.origins.flatMap((origin) => {
+    if (!origin.months_path) return [];          // an export from before the field: no page
+    const match = /^\/partidas\/([a-z0-9-]+)\/meses\/$/.exec(origin.months_path);
+    if (!match) throw new Error(`origin ${origin.iata}: unexpected months path ${origin.months_path}`);
+    return [{ params: { slug: match[1] }, props: { origin } }];
+  });
+}) satisfies GetStaticPaths;
+
+interface Props {
+  origin: Origin;
+}
+
+const { origin } = Astro.props;
+const det = data.meta.detector;
+const groups = pricesByMonth(data, origin.iata);
+const destinations = pricedDestinations(groups);
+const from = fromPlace(origin.name, origin.article);
+const path = origin.months_path!;
+const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.months_path);
+---
+<Base
+  title={`Voos ${from} mês a mês: os preços de agora · ${BRAND}`}
+  description={`Para onde voar ${from} em cada mês: o preço de ida e volta mais baixo encontrado agora para cada destino, do mais barato ao mais caro.`}
+  path={path}
+  noindex={groups.length === 0}
+>
+  <Breadcrumbs crumbs={[{ name: "Partidas", path: "/partidas/" }, { name: origin.name, path: origin.path }, { name: "Mês a mês", path }]} />
+
+  <header class="mt-lg max-w-measure">
+    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Voos {from}, mês a mês</h1>
+    {groups.length > 0 ? (
+      <p class="mt-md text-lead text-muted">{count(destinations, "destino", "destinos")} com preço agora {atPlace("a partir de", origin)}. Em cada mês de partida, cada destino aparece pelo preço de ida e volta mais baixo que um viajante encontrou nos últimos {det.max_offer_age_days} dias, do mais barato ao mais caro.</p>
+    ) : (
+      <p class="mt-md text-lead text-muted" data-no-month-prices>Nenhum viajante encontrou um preço {atPlace("a partir de", origin)} nos últimos {det.max_offer_age_days} dias. <a href={origin.path}>Todos os destinos {from}</a>.</p>
+    )}
+    {groups.length > 0 && (
+      <p class="mt-sm text-small text-muted">São os preços de agora, não promoções: mudam depressa, por isso abre a rota para veres o calendário e a ligação de reserva. Quando temos histórico da rota, a etiqueta diz se o preço é baixo, habitual ou alto para esse mês, {VERDICT_NOTE}.</p>
+    )}
+  </header>
+
+  {groups.length > 1 && (
+    <nav class="mt-lg" aria-label="Meses de partida">
+      <ul class="flex flex-wrap gap-x-lg gap-y-xs">
+        {groups.map((g) => <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href={`#mes-${g.month}`}>{capitalized(monthYear(g.month))} ({g.rows.length})</a></li>)}
+      </ul>
+    </nav>
+  )}
+
+  {groups.map((g) => (
+    <section class="mt-2xl" aria-labelledby={`mes-${g.month}`} data-month={g.month}>
+      <h2 id={`mes-${g.month}`} class="font-display text-headline">{capitalized(monthYear(g.month))}</h2>
+      <p class="mt-2xs text-small text-muted">{count(g.rows.length, "destino", "destinos")} com partida neste mês</p>
+      <div class="mt-sm">
+        <MonthPriceRows rows={g.rows.slice(0, MONTH_ROWS_SHOWN)} det={det} />
+      </div>
+      {g.rows.length > MONTH_ROWS_SHOWN && (
+        <details class="mt-sm" data-month-more>
+          <summary class="inline-flex min-h-[44px] cursor-pointer items-center text-small font-semibold md:min-h-6">Mais {count(g.rows.length - MONTH_ROWS_SHOWN, "destino", "destinos")} em {monthYear(g.month)}</summary>
+          <MonthPriceRows rows={g.rows.slice(MONTH_ROWS_SHOWN)} det={det} />
+        </details>
+      )}
+    </section>
+  ))}
+
+  <section class="mt-2xl max-w-measure" aria-labelledby="titulo-ver-tambem">
+    <h2 id="titulo-ver-tambem" class="font-display text-title">Ver também</h2>
+    <ul class="mt-sm grid gap-2xs">
+      <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href={origin.path}>Todos os destinos {from}, por tipo de rota</a></li>
+      <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href="/explorar/">Explorador: só os preços abaixo do habitual, por orçamento e noites</a></li>
+    </ul>
+    {others.length > 0 && (
+      <p class="mt-sm flex flex-wrap gap-x-md gap-y-xs text-small" data-other-origins><span class="font-semibold">Mês a mês de outras partidas:</span>
+        {others.map((o) => <a class="inline-flex min-h-6 items-center" href={o.months_path}>{o.name}</a>)}
+      </p>
+    )}
+  </section>
+</Base>

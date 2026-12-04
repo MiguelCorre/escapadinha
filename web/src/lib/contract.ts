@@ -96,6 +96,9 @@ export interface Origin {
   slug: string;
   /** The origin page, /partidas/<slug>/ (D30). */
   path: string;
+  /** Its prices-by-month page, /partidas/<slug>/meses/ (D68); absent in older exports: the
+   * site then builds no such page and links none. */
+  months_path?: string;
   routes: { active: number; dormant: number };
   low_prices: number;
   promotions_live: number;

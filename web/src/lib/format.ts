@@ -263,9 +263,10 @@ export function publishedText(approvedN: number, stillValidPct: number, hours: n
 }
 
 /** The price verdict's words (D58, src/lib/price-insight.ts): ("baixo", "2026-12") →
- * "Preço baixo para dezembro". */
-export function priceVerdict(verdict: "baixo" | "habitual" | "alto", month: string): string {
-  return `Preço ${verdict} para ${monthName(month)}`;
+ * "Preço baixo para dezembro"; without the month (D68: a row under that month's own heading)
+ * "Preço baixo". */
+export function priceVerdict(verdict: "baixo" | "habitual" | "alto", month?: string): string {
+  return month ? `Preço ${verdict} para ${monthName(month)}` : `Preço ${verdict}`;
 }
 
 /** (1, "noite", "noites") -> "1 noite"; 0 and 2+ take the plural. */

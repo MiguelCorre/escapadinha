@@ -50,5 +50,8 @@ const from = fromPlace(origin.name, origin.article);
       )}
     </>
   )}
-  <p class="mt-auto pt-md text-small"><a href={origin.path} class="inline-flex min-h-6 items-center">{count(destinationsFrom(origin), "destino", "destinos")} {from}</a></p>
+  <p class="mt-auto flex flex-wrap gap-x-md gap-y-xs pt-md text-small">
+    <a href={origin.path} class="inline-flex min-h-6 items-center">{count(destinationsFrom(origin), "destino", "destinos")} {from}</a>
+    {origin.months_path && <a href={origin.months_path} class="inline-flex min-h-6 items-center" data-months-link>Preços mês a mês</a>}
+  </p>
 </article>

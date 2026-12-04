@@ -56,7 +56,10 @@ def current_pages(data: Path) -> dict[str, str]:
     pages = {f"page:{p}": p for p in STATIC}
     pages |= {f"deal:{p['id']}": p["path"] for p in _read(data, "promotions.json")["promotions"]}
     pages |= {f"route:{r['key']}": r["path"] for r in _read(data, "routes.json")["routes"]}
-    pages |= {f"origin:{o['iata']}": o["path"] for o in _read(data, "origins.json")["origins"]}
+    origins = _read(data, "origins.json")["origins"]
+    pages |= {f"origin:{o['iata']}": o["path"] for o in origins}
+    pages |= {f"origin-months:{o['iata']}": o["months_path"]          # D68; absent in old exports
+              for o in origins if o.get("months_path")}
     pages |= {f"{DESTINATION_KEY}{d['code']}": d["path"]
               for d in _read(data, "destinations.json")["destinations"]}
     return pages

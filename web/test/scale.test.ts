@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "node-html-parser";
 import { cheapestTo } from "../src/lib/highlights";
 import { routeIndexable } from "../src/lib/indexable";
+import { MONTH_ROWS_SHOWN, pricesByMonth } from "../src/lib/months";
 import { loadSiteData } from "../src/lib/site-data";
 import { brokenLinks, builtPagesIn, pageSource, text } from "./html";
 import { writeSyntheticData, type Synthetic } from "./synthetic-data";
@@ -136,6 +137,30 @@ describe("full-size build (synthetic data)", () => {
       counted += n;
     }
     expect(counted).toBe(without.length);
+  });
+
+  it("builds every origin's prices by month, the long months folded, every row traced (D68)", () => {
+    const data = loadSiteData(dataDir);
+    let folded = 0;
+    for (const origin of data.origins.origins) {
+      const groups = pricesByMonth(data, origin.iata);
+      const index = doc(origin.months_path!);
+      const sections = index.querySelectorAll("[data-month]");
+      expect(sections.map((s) => s.getAttribute("data-month"))).toEqual(groups.map((g) => g.month));
+      groups.forEach((g, i) => {
+        const rows = sections[i].querySelectorAll("[data-month-price]");
+        expect(rows.map((li) => li.getAttribute("data-route"))).toEqual(g.rows.map((r) => r.route.key));
+        expect(rows.map((li) => li.querySelector("[data-obs]")!.getAttribute("data-obs"))).toEqual(g.rows.map((r) => String(r.day.obs)));
+        const more = sections[i].querySelectorAll("[data-month-more] [data-month-price]").length;
+        expect(more).toBe(Math.max(0, g.rows.length - MONTH_ROWS_SHOWN));
+        folded += more;
+        const prices = g.rows.map((r) => r.day.price);
+        expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+      });
+      expect(index.querySelectorAll('a[rel~="sponsored"]')).toHaveLength(0);
+      expect(noindex(origin.months_path!)).toBe(groups.length === 0);
+    }
+    expect(folded).toBeGreaterThan(0);          // the full-size data has months past the fold
   });
 
   it("says a route was never seen with a price, once, and only there (#76)", () => {

@@ -149,6 +149,7 @@ export function writeSyntheticData(dir: string, seed = 14): Synthetic {
     const mine = routes.filter((r) => r.origin === iata);
     return {
       iata, name: NAMES[iata], slug: slug(NAMES[iata]), path: `/partidas/${slug(NAMES[iata])}/`,
+      months_path: `/partidas/${slug(NAMES[iata])}/meses/`,
       routes: { active: mine.filter((r) => r.status === "active").length, dormant: mine.filter((r) => r.status === "dormant").length },
       low_prices: lowRows[iata].length, promotions_live: iata === "LIS" ? 1 : 0,
     };

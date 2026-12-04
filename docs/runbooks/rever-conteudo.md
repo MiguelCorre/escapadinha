@@ -21,6 +21,28 @@ servidor local, com o aviso "Rascunho". Só tu mudas um ficheiro para `reviewed:
 | `tips/direitos-dos-passageiros.mdx` | `/dicas/direitos-dos-passageiros/` |
 | `tips/voos-baratos.mdx` (o antigo "guia rápido", #17, ainda sem fontes) | `/dicas/voos-baratos/` |
 
+## Rascunhos de 4 de dezembro de 2026 (D68)
+
+Nove rascunhos novos, todos com `reviewed: false` e sem `last_checked`. Cada um foi escrito a
+partir de páginas oficiais lidas nesse dia; as linhas `# TODO Miguel` no topo de cada ficheiro
+dizem o que não foi possível confirmar na página oficial (vários sites recusam leitura
+automática) e o que perde validade.
+
+| Ficheiro | Página no servidor local |
+|---|---|
+| `itineraries/londres-em-3-dias.mdx` | `/roteiros/londres-em-3-dias/` |
+| `itineraries/madrid-em-3-dias.mdx` | `/roteiros/madrid-em-3-dias/` |
+| `itineraries/amesterdao-em-3-dias.mdx` | `/roteiros/amesterdao-em-3-dias/` |
+| `itineraries/milao-em-2-dias.mdx` | `/roteiros/milao-em-2-dias/` |
+| `itineraries/lisboa-em-3-dias.mdx` | `/roteiros/lisboa-em-3-dias/` |
+| `itineraries/porto-em-2-dias.mdx` | `/roteiros/porto-em-2-dias/` |
+| `tips/documentos-para-viajar.mdx` | `/dicas/documentos-para-viajar/` |
+| `tips/aeroportos-secundarios.mdx` | `/dicas/aeroportos-secundarios/` |
+| `tips/check-in-online.mdx` | `/dicas/check-in-online/` |
+
+Para publicar um: segue os passos 1 a 3 abaixo, põe `reviewed: true` e `last_checked` com o dia
+em que confirmaste os factos, e faz commit. A corrida seguinte do pipeline publica-o.
+
 ## 1. Abrir os rascunhos no browser
 
 - [ ] Na pasta do projeto: `cd web`.

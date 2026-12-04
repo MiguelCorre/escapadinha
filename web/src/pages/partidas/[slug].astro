@@ -53,6 +53,9 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
   <header class="mt-lg max-w-measure">
     <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Voos {fromPlace(origin.name, origin.article)}</h1>
     <p class="mt-md text-lead text-muted">{count(total, "destino", "destinos")} que acompanhamos {atPlace("a partir de", origin)}, com o preço de ida e volta mais baixo encontrado por viajantes nos últimos {data.meta.detector.max_offer_age_days} dias. Abre uma rota para veres o calendário de preços e o que é habitual em cada mês.</p>
+    {origin.months_path && (
+      <p class="mt-sm" data-months-link><a class="inline-flex min-h-[44px] items-center font-semibold md:min-h-6" href={origin.months_path}>Preços {fromPlace(origin.name, origin.article)}, mês a mês →</a></p>
+    )}
     {ferias.length > 0 && (
       <p data-school-holidays class="mt-sm flex flex-wrap gap-x-md gap-y-xs text-small"><span class="font-semibold">Férias escolares:</span>
         {ferias.map((f) => <a class="inline-flex min-h-6 min-w-6 items-center" href={f.path}>{f.label}</a>)}
