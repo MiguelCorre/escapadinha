@@ -75,7 +75,7 @@ const title = view.live
 const description = view.live
   ? `${view.headline}, ${view.datesProse} (${view.nights}), ${view.price.text} ida e volta`
     + (view.discount ? `, ${view.discount.value} abaixo do habitual em ${view.month}` : "")
-    + (view.foundOn ? `. Encontrado por um viajante a ${view.foundOn}.` : ".")
+    + (view.foundOn ? `. ${view.foundBy} ${view.foundOn}.` : ".")
   : `Promoção expirada: ${view.headline}, ${view.datesProse}. Fica como registo, sem ligação de reserva.`;
 // Live only (D34): a Trip with its Offer, the offer's own price, traced through data-obs/data-deal.
 const trip = promotionLd(data, promotion, view, description);
@@ -230,7 +230,7 @@ const trip = promotionLd(data, promotion, view, description);
   {route && moreDates.length > 0 && (
     <section class="mt-2xl" aria-labelledby="titulo-mais-datas" data-more-dates>
       <h2 id="titulo-mais-datas" class="font-display text-headline">Mais datas baratas {routeName}</h2>
-      <p class="mt-xs max-w-measure text-small text-muted">Outros preços de ida e volta desta rota encontrados por viajantes nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: confirma o preço antes de pagar. <a href={route.path}>Calendário e todos os preços da rota</a>.</p>
+      <p class="mt-xs max-w-measure text-small text-muted">Outros preços de ida e volta desta rota, encontrados por viajantes ou publicados pela companhia aérea nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: confirma o preço antes de pagar. <a href={route.path}>Calendário e todos os preços da rota</a>.</p>
       <LowPriceList lows={moreDates} routeKey={route.key} labels={data.labels} />
     </section>
   )}

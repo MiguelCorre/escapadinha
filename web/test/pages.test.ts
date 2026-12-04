@@ -166,6 +166,10 @@ describe("live promotion page", () => {
     // D59: the exact Lisbon hour (obs 71428, found_at 21:53:44Z, Lisbon = UTC in November) with
     // the instant on data-found-at for the browser's "(há x h)"; the build writes no relative time.
     expect(body).toContain("Encontrado por um viajante a 01/11/2026 às 21:53");
+    // An airline-source promotion (411, Ryanair's own fare): the time is the airline's update.
+    const own = text(page("/promos/411-lisboa-madeira/").querySelector("main")!);
+    expect(own).toContain("Preço atualizado pela Ryanair a 01/11/2026 às 23:04");
+    expect(own).not.toContain("Encontrado por um viajante a 01/11/2026 às 23:04");
     const found = doc().querySelector('main [data-found-at="2026-11-01T21:53:44Z"]')!;
     expect(text(found)).toBe("01/11/2026 às 21:53");
     expect(body).toContain("o preço foi encontrado a 01/11/2026 às 21:53 e verificado por nós a");

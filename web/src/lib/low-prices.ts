@@ -10,7 +10,7 @@ import type { LowPriceRow } from "./contract";
 import { airlineLink, bookingLink, NO_LINK_NOTE, type BookingLink } from "./cta";
 import { daysBetween } from "./dates";
 import {
-  baggageText, count, discountParts, eur, eurParts, foundAt, lisbonTimestamp, monthName, nights,
+  baggageText, count, discountParts, eur, eurParts, foundAt, foundBy, lisbonTimestamp, monthName, nights,
   shortDate, stopsText, type EurParts,
 } from "./format";
 
@@ -108,9 +108,9 @@ export function lowPriceHtml(v: LowPriceView, { headline }: { headline: boolean 
   const carrier = [v.airline, v.stops].filter(Boolean).join(" · ");
   const foundAttr = v.foundAtUtc ? ` data-found-at="${esc(v.foundAtUtc)}"` : "";
   // An airline's own offer was not found by a traveller: the time is the airline's own update.
-  const foundBy = v.own ? `Preço atualizado pela ${esc(v.airline ?? "companhia aérea")} a` : "Encontrado por um viajante a";
+  const by = esc(foundBy(v.own, v.airline));
   const found = v.foundOn
-    ? `${foundBy} <span class="num font-semibold text-ink"${foundAttr}>${esc(v.foundOn)}</span> · `
+    ? `${by} <span class="num font-semibold text-ink"${foundAttr}>${esc(v.foundOn)}</span> · `
     : "";
   return [
     `<li data-obs="${esc(v.obs)}" data-route="${esc(v.route)}" class="flex flex-col gap-xs border-t-[3px] border-double border-ink bg-surface p-md">`,

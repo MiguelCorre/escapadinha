@@ -4229,7 +4229,12 @@ rows Faro has 2 or 3 and Madeira 1 on two of them.
   not notes. Without the label the row has no button (an airline link never shows without
   its disclosure) and `explorer-data.placesFor` fails the build when a row needs it. The
   row's time reads "Preço atualizado pela <companhia> a …": the airline's own `priceUpdated`
-  (D47), not a traveller's sighting. A route page's list (`LowPriceList.astro`) shows the
+  (D47), not a traveller's sighting. The words come only from `format.foundBy`, and an
+  airline-source promotion (card, page, description, feed: `PromotionView.foundBy`) reads
+  the same; before, those said "Encontrado por um viajante". A route page's "Mais barato
+  agora" says "Encontrado a …" (the route's offer names no source), and the footer, the
+  search section and the pages' leads say "encontrados por viajantes ou publicados pela
+  companhia aérea". A route page's list (`LowPriceList.astro`) shows the
   partner's disclosure and note only when it has a partner row, and the airline note when it
   has an airline row.
 - **Size (D27):** an airline's row is about 330 bytes (the airline's page for the dates is a
@@ -4254,3 +4259,34 @@ rows Faro has 2 or 3 and Madeira 1 on two of them.
   the label or the link; a non-https link refused), `web/test/scale.test.ts` (every low-price
   row of the full-size build: the right button and line per kind, the list's notes per the
   kinds it holds, the explorer's list).
+
+## D71: "De → Para" on the home page (2026-12-04)
+
+**Context.** deferias.pt opens with a flight search (De, Para, Datas, Passageiros): a visitor
+who knows where they want to go starts there. On our home page that visitor had to open
+Destinos, find the city, open its hub and then the route. The route page is the best answer
+we have (the cheapest price of now, the calendar by day, the typical low per month, the
+partner's search), and nothing on the home page led to it by name.
+
+**Decision.**
+
+- **A route finder under the home page's heading:** two fields, "De" (every origin with an
+  active route) and "Para" (that origin's active routes, A to Z), and "Ver preços", which opens
+  the route's page. Pure rule `src/lib/route-finder.ts` (`finderOrigins`), component
+  `RouteFinder.astro`: one destination `<select>` per origin, built at build time, every
+  option's value the route's contract `path` (the web package builds no page path).
+- **Not the partner's widget (D34 stands):** no dates, no passengers, no request to anyone,
+  no price and no booking link in the box; it only moves the visitor to our own route page,
+  where the dates' prices are, each on its observation. The search widget stays on route and
+  destination pages, loaded only on a press.
+- **The script is ours and small (`startRouteFinder`):** it shows the chosen origin's list and
+  opens the chosen path; it reads the page only, stores nothing and calls nobody (tested on
+  its sources, as the found-ago script is). Without JavaScript the form stays hidden and a
+  line links every origin page with its count of destinations.
+- **Size:** one `<option>` per active route (about 300 on the real data) on the home page;
+  the repeated paths compress well.
+- **Fingerprint:** web sources only: the next run takes the full path.
+- **Tests:** `web/test/route-finder.test.ts` (the rule on made-up routes; the built home page:
+  position, every origin, every option an existing route page, hidden lists, the fallback
+  links, no price, the script's sources), `scale.test.ts` (the full-size build: every active
+  route is an option, every option a built page).

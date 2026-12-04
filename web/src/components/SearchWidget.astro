@@ -19,7 +19,7 @@ const src = data.meta.search_widget ?? null;
 {src && (
   <section data-search-widget-section class="mt-2xl max-w-measure" aria-labelledby="titulo-pesquisa">
     <h2 id="titulo-pesquisa" class="font-display text-title">Pesquisar outras datas</h2>
-    <p class="mt-xs text-small text-muted">Os preços acima foram encontrados por viajantes. Para ver preços ao vivo de voos {about} noutras datas, pesquisa no Aviasales, o nosso parceiro: os preços, a reserva e o pagamento são dele.</p>
+    <p class="mt-xs text-small text-muted">Os preços acima foram encontrados por viajantes ou publicados pela companhia aérea. Para ver preços ao vivo de voos {about} noutras datas, pesquisa no Aviasales, o nosso parceiro: os preços, a reserva e o pagamento são dele.</p>
     <div data-search-widget data-src={src} class="mt-md">
       <button type="button" class="btn" data-search-widget-load>{SEARCH_BUTTON}</button>
       <div data-search-widget-slot tabindex="-1" class="data-[loaded=true]:min-h-[22rem]"></div>

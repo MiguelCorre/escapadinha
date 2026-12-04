@@ -166,7 +166,7 @@ describe("full-size build (synthetic data)", () => {
   it("says a route was never seen with a price, once, and only there (#76)", () => {
     const quiet = synthetic.neverSeen.find((r) => !r.demand || r.demand.pax_month >= 5000)!;
     expect(text(doc(quiet.path).querySelector("[data-never-seen]")!))
-      .toBe("Ainda não vimos preços nesta rota: aparece aqui assim que um viajante encontrar um.");
+      .toBe("Ainda não vimos preços nesta rota: aparece aqui assim que encontrarmos um.");
     const thin = synthetic.neverSeen.find((r) => r.demand && r.demand.pax_month < 5000);
     if (thin) expect(doc(thin.path).querySelector("[data-never-seen]")).toBeNull();   // the thin note says it
     expect(doc(synthetic.dormant[0].path).querySelector("[data-never-seen]")).toBeNull();
@@ -287,6 +287,14 @@ describe("full-size build (synthetic data)", () => {
       const href = li.querySelector("a.btn")?.getAttribute("href") ?? "";
       expect(li.querySelector("[data-direct]") !== null).toBe(href.startsWith(AIRLINE_PAGE));
     }
+  });
+
+  it("offers every active route in the home page's route finder, each an existing page (D71)", () => {
+    const options = doc("/").querySelectorAll("form[data-route-finder] select[data-finder-destinations] option");
+    const active = synthetic.routes.filter((r) => r.status === "active");
+    expect(options.map((o) => o.getAttribute("value")).sort()).toEqual(active.map((r) => r.path).sort());
+    const built = new Set(builtPagesIn(distDir));
+    for (const o of options) expect(built.has(o.getAttribute("value")!), o.getAttribute("value")).toBe(true);
   });
 
   it("only links to pages that exist", () => {

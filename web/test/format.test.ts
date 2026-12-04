@@ -16,6 +16,7 @@ import {
   eurParts,
   eurPlain,
   foundAt,
+  foundBy,
   fromPlace,
   atPlace,
   atPlaces,
@@ -157,6 +158,12 @@ describe("pt-PT formats", () => {
     expect(foundAt(null, "2026-11-01")).toBe("01/11/2026");
     expect(foundAt(undefined, "2026-11-01")).toBe("01/11/2026");
     expect(foundAt(null, null)).toBeNull();
+  });
+
+  it("says who found a price: a traveller, or the airline's own update (D70)", () => {
+    expect(foundBy(false, "Ryanair")).toBe("Encontrado por um viajante a");
+    expect(foundBy(true, "Ryanair")).toBe("Preço atualizado pela Ryanair a");
+    expect(foundBy(true, null)).toBe("Preço atualizado pela companhia aérea a");
   });
 
   it("prints the promotion pages' line on the approved promotions: a count, a rate and hours (#79)", () => {
