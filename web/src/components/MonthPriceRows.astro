@@ -1,0 +1,31 @@
+---
+// The rows of one departure month on an origin's prices-by-month page (D68): the destination as
+// the link to its route page, the trip's dates and nights, the price on its observation and,
+// when the month can judge it, the verdict with the typical low on data-route (PriceVerdict,
+// D58). No booking link: the route page has it, with its disclosure.
+import PriceVerdict from "./PriceVerdict.astro";
+import type { Detector } from "../lib/contract";
+import { eur, nights, shortDate } from "../lib/format";
+import type { MonthPrice } from "../lib/months";
+
+interface Props {
+  rows: MonthPrice[];
+  det: Detector;
+}
+
+const { rows, det } = Astro.props;
+---
+<ul class="grid max-w-measure">
+  {rows.map((r) => (
+    <li data-month-price data-route={r.route.key} class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
+      <span class="min-w-0">
+        <a href={r.route.path} class="font-semibold">{r.route.city}</a>
+        <span class="block num text-small text-muted">{shortDate(r.day.dep)} → {shortDate(r.day.ret)} · {nights(r.nights)}</span>
+      </span>
+      <span class="shrink-0 text-right">
+        <span class="num font-display text-title" data-obs={r.day.obs}>{eur(r.day.price)}</span>
+        <PriceVerdict compact price={r.day.price} route={r.route} departure={r.day.dep} det={det} />
+      </span>
+    </li>
+  ))}
+</ul>

@@ -46,8 +46,8 @@ from escapadinha.presentation import (
 from escapadinha.storage import db
 from escapadinha.website import (
     DESTINATION_KEY, DESTINATIONS, LIVE, deal_image_paths, destination_path, destination_slugs, node,
-    origin_slug, ponte_path, promo_slug, promotion_path, public_deal_rows, redirects, route_slug,
-    school_holiday_path,
+    origin_months_path, origin_slug, ponte_path, promo_slug, promotion_path, public_deal_rows,
+    redirects, route_slug, school_holiday_path,
 )
 
 VERSION = 1
@@ -464,7 +464,7 @@ def _origin(ctx: Context, code: str, all_routes: list[Route], low_count, promo_c
     name = ctx.config.origin_name(code)
     slug = origin_slug(name)
     return {"iata": code, "name": name, "article": ctx.config.origin_article(code), "slug": slug,
-            "path": f"/partidas/{slug}/",
+            "path": f"/partidas/{slug}/", "months_path": origin_months_path(name),
             "routes": {"active": sum(r.status == "active" for r in mine),
                        "dormant": sum(r.status == "dormant" for r in mine)},
             "low_prices": sum(low_count[r.key] for r in mine),

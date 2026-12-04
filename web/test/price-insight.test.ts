@@ -41,6 +41,7 @@ describe("price verdict", () => {
     expect(priceVerdict("baixo", "2026-12")).toBe("Preço baixo para dezembro");
     expect(priceVerdict("habitual", "2027-02")).toBe("Preço habitual para fevereiro");
     expect(priceVerdict("alto", "2026-11")).toBe("Preço alto para novembro");
+    expect(priceVerdict("habitual")).toBe("Preço habitual");             // D68: under the month's heading
     expect(VERDICT_NOTE).toBe("comparado com o mínimo habitual que medimos nesta rota para esse mês");
   });
 });

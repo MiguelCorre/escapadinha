@@ -97,6 +97,17 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `pn:obs` / `pn:deal` and its summary's price sits on `data-obs`: `web/test/feed.test.ts` is
   the feed's traceability check, since the pages' checker reads HTML only), linked from every
   `<head>` and footer. The search widget stays where D34 put it.
+- **The prices of now, by month (D68):** `/partidas/<origem>/meses/` (path only from
+  `origins.json` `months_path`, `website.origin_months_path`; routing key
+  `origin-months:<iata>`) lists, per departure month, every destination at its cheapest
+  `routes.json` `calendar` day, the cheapest first, only through `src/lib/months.ts`
+  (`pricesByMonth`) and `MonthPriceRows.astro`: price on `data-obs`, the verdict only through
+  `PriceVerdict.astro` `compact` (typical low on `data-route`), **no booking link**, and the
+  sentence that these are not promotions. It is not a third tier (D24): the explorer, the
+  ponte pages and the school-holiday pages list low prices only. The low-price rules were
+  measured and kept (`docs/research/2026-12-04-low-price-tier.md`,
+  `scripts/low_price_funnel.py <copy.db>`: read-only, the export's own computation with the
+  count at every gate); rerun it before touching `low_threshold` or the maturity gate.
 - **The price verdict (D58):** "Preço baixo / habitual / alto para <mês>" next to a route page's
   "Mais barato agora" and a live promotion's price, judged against the departure month's typical
   low in `routes.json` (`months[].confidence` = `detector.confidence`, `meta.detector.high_margin`
@@ -679,7 +690,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `itinerary.ts` + `related.ts`, `affiliates.ts` (blocks D37, components in
   `src/components/mdx-components.ts`); SEO D34: `structured-data.ts`, `sitemap.ts` (Astro integration),
   `indexable.ts` (D55),
-  `search-widget.ts`; D67: `nav.ts`, `highlights.ts`, `list-filter.ts`, `feed.ts` + `pages/promos/feed.xml.ts`),
+  `search-widget.ts`; D67: `nav.ts`, `highlights.ts`, `list-filter.ts`, `feed.ts` + `pages/promos/feed.xml.ts`;
+  D68: `months.ts` + `pages/partidas/[slug]/meses.astro`),
   `src/content.config.ts` + `src/collections.ts` (MDX collections + review gate), tests in
   `web/test/` (fixture build + a configured build with fake analytics/widget values in
   `build-site.ts`, `scale.test.ts` full-size synthetic build, traceability, internal links,

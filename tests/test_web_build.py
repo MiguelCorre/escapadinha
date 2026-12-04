@@ -24,6 +24,7 @@ def contract_pages(data: Path) -> list[str]:
     read = lambda name: json.loads((data / name).read_text("utf-8"))  # noqa: E731
     paths = list(STATIC_PAGES)
     paths += [o["path"] for o in read("origins.json")["origins"]]
+    paths += [o["months_path"] for o in read("origins.json")["origins"]]                # D68
     paths += [r["path"] for r in read("routes.json")["routes"]]
     paths += [d["path"] for d in read("destinations.json")["destinations"]]
     paths += [p["path"] for p in read("promotions.json")["promotions"]]
@@ -286,6 +287,7 @@ def test_old_promotion_links_and_renamed_slugs_redirect_to_the_current_pages(ctx
         f"deal:{deal_id}": [f"/promos/{deal_id}-lisboa-londres-antigo/"],
         "route:LIS-LON": ["/voos/lisboa-londres-antigo/"],
         "destination:LON": ["/destinos/londres-antigo/"],
+        "origin-months:LIS": ["/partidas/lisboa-antiga/meses/"],
         "route:LIS-XXX": ["/voos/lisboa-desaparecido/"],          # route gone: an honest 404
     })
     site_data.export_site_data(ctx, conn, site_data.default_dir(ctx), new_links=False)
@@ -297,6 +299,7 @@ def test_old_promotion_links_and_renamed_slugs_redirect_to_the_current_pages(ctx
     assert r[f"/promos/{deal_id}-lisboa-londres-antigo"] == promo
     assert r["/voos/lisboa-londres-antigo/"] == "/voos/lisboa-londres/"
     assert r["/destinos/londres-antigo/"] == "/destinos/londres/"
+    assert r["/partidas/lisboa-antiga/meses/"] == "/partidas/lisboa/meses/"            # D68
     assert "/voos/lisboa-desaparecido/" not in r
     assert not any(source in (promo, "/voos/lisboa-londres/", "/") for source in r)  # never a page
     assert summary.redirects == len(r) and summary.skipped_redirects == []

@@ -19,7 +19,7 @@ import { destinationsFrom } from "../../lib/routes";
     {data.origins.origins.map((o) => (
       <li class="flex flex-wrap items-baseline justify-between gap-x-md border-b-2 border-rule py-sm">
         <a href={o.path} class="font-display text-title">{o.name}</a>
-        <span class="text-small text-muted">{count(destinationsFrom(o), "destino", "destinos")}</span>
+        <span class="text-small text-muted">{count(destinationsFrom(o), "destino", "destinos")}{o.months_path && <> · <a href={o.months_path} class="inline-flex min-h-6 items-center" data-months-link>mês a mês</a></>}</span>
       </li>
     ))}
   </ul>

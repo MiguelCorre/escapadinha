@@ -1040,6 +1040,12 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   `/destinos/` is grouped by kind, the destinations with a price found now first (the
   cheapest from any origin), the others as a compact list of names, and has a search box
   (`src/lib/list-filter.ts`).
+- **The prices of now, by month (D68):** `/partidas/<origem>/meses/` lists, for each departure
+  month, every destination at its cheapest price found now (`routes.json` `calendar`), the
+  cheapest first, with "Preço baixo / habitual / alto" where the route's history can judge.
+  They are not promotions and the page has no booking link: each row opens its route page.
+  `uv run python scripts/low_price_funnel.py <copy.db>` measures, read-only, why the low-price
+  list is the length it is (`docs/research/2026-12-04-low-price-tier.md`).
 - **SEO (D34):** every page has its canonical URL (contract `base_url` + path), OpenGraph and
   Twitter tags (`og:type` `article` on itineraries and tips). `sitemap.xml` is written after the
   build from the built pages themselves (`src/lib/sitemap.ts`): every page with a canonical URL

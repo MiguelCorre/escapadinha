@@ -24,6 +24,8 @@ const config = islandConfig(data);
 const pontes = ponteItems(data);
 // D61: the reviewed calendar's upcoming school breaks, each named with its network.
 const ferias = breakItems(data);
+// D68: the explorer lists only the low-price tier; each origin's prices-by-month page has the rest.
+const monthPages = data.origins.origins.filter((o) => o.months_path);
 ---
 <Base
   title={`Explorador de voos baratos desde Portugal · ${BRAND}`}
@@ -81,6 +83,12 @@ const ferias = breakItems(data);
 
   <ExplorerResults heading="Destinos" results={results} places={placesFor(data, origin)} disclosure={data.labels.disclosure.site}
     status={statusText(results.length, originName)} />
+
+  {monthPages.length > 0 && (
+    <p class="mt-xl flex max-w-measure flex-wrap gap-x-md gap-y-xs text-small" data-month-pages><span class="font-semibold">Todos os preços de agora, mês a mês (não só os baixos):</span>
+      {monthPages.map((o) => <a class="inline-flex min-h-[44px] items-center md:min-h-6" href={o.months_path}>{o.name}</a>)}
+    </p>
+  )}
 
   {pontes.length > 0 && (
     <section id="pontes" class="mt-2xl" aria-labelledby="titulo-pontes">
