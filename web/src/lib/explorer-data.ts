@@ -4,6 +4,7 @@
 import type { LowPriceRow, Ponte, SchoolHoliday, SiteData } from "./contract";
 import { bookingLink } from "./cta";
 import { lisbonDay } from "./dates";
+import { dateRange, ponteTitle, schoolHolidayName, schoolHolidayTitle } from "./format";
 import { NO_FILTERS, explore, type BreakWindow, type Demand, type ExploreResult, type PonteWindow } from "./explorer";
 import type { Places } from "./low-prices";
 import { arrivalAirport } from "./promotion";
@@ -106,6 +107,48 @@ export function ponteResults(data: SiteData, ponte: Ponte, iata: string): Explor
 export function breakResults(data: SiteData, holiday: SchoolHoliday, iata: string): ExploreResult[] {
   const rows = isPastBreak(holiday, data) ? [] : data.lowPrices[iata]?.rows ?? [];
   return explore(rows, { ...NO_FILTERS, ferias: holiday.slug }, [], demandFor(data, iata), [holiday]);
+}
+
+/** A long weekend or a school break as a list shows it (the explorer, the home page, D67): its
+ * name, the days off as one date range (D66) and every origin with its page, `priced` when that
+ * page lists a price (ponteResults / breakResults: only then is it a link, D66). */
+export interface WindowItem {
+  kind: "ponte" | "ferias";
+  slug: string;
+  label: string;
+  range: string;
+  origins: { iata: string; name: string; path: string; priced: boolean; title: string }[];
+}
+
+/** The upcoming pontes as list items, by date. */
+export function ponteItems(data: SiteData): WindowItem[] {
+  const origins = new Map(data.origins.origins.map((o) => [o.iata, o]));
+  return upcomingPontes(data).map((p) => ({
+    kind: "ponte", slug: p.slug, label: p.name, range: dateRange(p.days_off.first, p.days_off.last),
+    origins: p.origins.map((o) => {
+      const origin = origins.get(o.iata) ?? { name: o.iata };
+      return { iata: o.iata, name: origin.name, path: o.path, priced: ponteResults(data, p, o.iata).length > 0,
+        title: ponteTitle(p.name, origin) };
+    }),
+  }));
+}
+
+/** The reviewed calendar's upcoming school breaks as list items (D61), each named with its
+ * network: "Férias de Natal 2026 (Madeira)". */
+export function breakItems(data: SiteData): WindowItem[] {
+  const origins = new Map(data.origins.origins.map((o) => [o.iata, o]));
+  const networks = new Map(data.schoolHolidays.networks.map((n) => [n.key, n.name]));
+  return upcomingSchoolHolidays(data).map((b) => {
+    const network = networks.get(b.network) ?? b.network;
+    return {
+      kind: "ferias", slug: b.slug, label: schoolHolidayName(b.name, b.start, network), range: dateRange(b.start, b.end),
+      origins: b.origins.map((o) => {
+        const origin = origins.get(o.iata) ?? { name: o.iata };
+        return { iata: o.iata, name: origin.name, path: o.path, priced: breakResults(data, b, o.iata).length > 0,
+          title: schoolHolidayTitle(b.name, b.start, network, origin) };
+      }),
+    };
+  });
 }
 
 /** The pontes the explorer offers: those not past yet, by date. */

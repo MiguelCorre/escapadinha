@@ -1,11 +1,31 @@
 ---
-// Every destination hub from A to Z, plus the origin pages (D30). The nav's "Destinos" link.
+// Every destination hub (D30), the nav's "Destinos" link. D67: grouped by kind (routes.KIND_ORDER,
+// the origin pages' order), from A to Z inside a group, each with the cheapest price found now
+// from any origin (highlights.cheapestTo, routes.json `cheapest` on its data-obs), a mark when
+// it has a live promotion or a reviewed itinerary, and a search box that hides the names that
+// do not match (list-filter.ts: ours, no storage, no request; without JavaScript the box is
+// hidden and the whole list stays). Then the origin pages.
 import data from "virtual:site-data";
+import { itineraries } from "../../collections";
 import Base from "../../layouts/Base.astro";
+import type { Kind } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
-import { capitalized, fromPlace } from "../../lib/format";
+import { capitalized, count, eur, fromPlace } from "../../lib/format";
+import { cheapestTo } from "../../lib/highlights";
+import { itineraryFor } from "../../lib/itinerary";
+import { pagePromotions } from "../../lib/promotion";
+import { KIND_ORDER } from "../../lib/routes";
 
-const destinations = [...data.destinations.destinations].sort((a, b) => a.city.localeCompare(b.city, "pt"));
+const guides = await itineraries();
+const promoted = new Set(pagePromotions(data).filter((p) => p.live).map((p) => p.route.split("-")[1]));
+const destinations = [...data.destinations.destinations]
+  .sort((a, b) => a.city.localeCompare(b.city, "pt"))
+  .map((d) => ({ ...d, cheapest: cheapestTo(data, d), promotion: promoted.has(d.code),
+    itinerary: itineraryFor(d.code, guides) !== null }));
+// A destination sits in the first of its kinds in the page's order (one place each).
+const kindOf = (kinds: Kind[]) => KIND_ORDER.find((k) => kinds.includes(k)) ?? kinds[0];
+const groups = KIND_ORDER.map((kind) => ({ kind, label: data.labels.kinds[kind],
+  items: destinations.filter((d) => kindOf(d.kinds) === kind) })).filter((g) => g.items.length > 0);
 ---
 <Base
   title={`Destinos: voos baratos desde Portugal · ${BRAND}`}
@@ -14,25 +34,53 @@ const destinations = [...data.destinations.destinations].sort((a, b) => a.city.l
 >
   <header class="max-w-measure">
     <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Destinos</h1>
-    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Cada um mostra de onde partir, o preço mais baixo encontrado agora e os melhores meses para ir.</p>
+    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal, com o preço de ida e volta mais baixo encontrado agora a partir de qualquer aeroporto. Abre um destino para veres de onde partir e os melhores meses para ir.</p>
   </header>
 
-  <section class="mt-xl" aria-labelledby="titulo-partidas">
+  <nav class="mt-lg" aria-label="Grupos de destinos">
+    <ul class="flex flex-wrap gap-x-lg gap-y-xs">
+      {groups.map((g) => <li><a class="inline-flex min-h-6 items-center" href={`#grupo-${g.kind}`}>{g.label} ({g.items.length})</a></li>)}
+      <li><a class="inline-flex min-h-6 items-center" href="#titulo-partidas">Por aeroporto de partida</a></li>
+    </ul>
+  </nav>
+
+  <div id="filtro-destinos" class="mt-lg max-w-measure" hidden data-list-filter="[data-destination]" data-list-groups="[data-destination-group]">
+    <label class="flex flex-col gap-2xs text-small font-semibold">Procurar um destino
+      <input type="search" class="field" autocomplete="off" placeholder="Paris, Madeira, Marraquexe…" />
+    </label>
+    <p class="mt-xs text-small text-muted" role="status" aria-live="polite" data-list-status></p>
+  </div>
+
+  {groups.map((g) => (
+    <section class="mt-2xl" aria-labelledby={`grupo-${g.kind}`} data-destination-group={g.kind}>
+      <h2 id={`grupo-${g.kind}`} class="font-display text-headline">{g.label}</h2>
+      <p class="mt-2xs text-small text-muted">{count(g.items.length, "destino", "destinos")}, de A a Z</p>
+      <ul class="mt-md grid gap-x-xl sm:grid-cols-2 lg:grid-cols-3">
+        {g.items.map((d) => (
+          <li class="flex items-baseline justify-between gap-sm border-b-2 border-rule py-xs" data-destination={d.city}>
+            <span class="min-w-0">
+              <a href={d.path}>{d.city}</a>
+              {d.promotion && <> <span class="tag tag-success" data-has-promotion>promoção</span></>}
+              {d.itinerary && <> <span class="tag bg-surface text-muted" data-has-itinerary>roteiro</span></>}
+            </span>
+            {d.cheapest
+              ? <span class="shrink-0 text-right" data-obs={d.cheapest.offer.obs} data-route={d.cheapest.route.key}><span class="text-small text-muted">desde </span><span class="num font-semibold">{eur(d.cheapest.offer.price)}</span></span>
+              : <span class="shrink-0 text-small text-muted">sem preços recentes</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+
+  <section class="mt-2xl" aria-labelledby="titulo-partidas">
     <h2 id="titulo-partidas" class="font-display text-title">Por aeroporto de partida</h2>
     <ul class="mt-sm flex flex-wrap gap-x-lg gap-y-xs">
-      {data.origins.origins.map((o) => <li><a href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
-    </ul>
-  </section>
-
-  <section class="mt-2xl" aria-labelledby="titulo-az">
-    <h2 id="titulo-az" class="font-display text-headline">De A a Z</h2>
-    <ul class="mt-md grid gap-x-xl sm:grid-cols-2 lg:grid-cols-3">
-      {destinations.map((d) => (
-        <li class="flex items-baseline justify-between gap-sm border-b-2 border-rule py-xs">
-          <a href={d.path}>{d.city}</a>
-          <span class="text-small text-muted">{d.kinds.map((k) => data.labels.kinds[k]).join(" · ")}</span>
-        </li>
-      ))}
+      {data.origins.origins.map((o) => <li><a class="inline-flex min-h-6 items-center" href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
     </ul>
   </section>
 </Base>
+
+<script>
+  import { startListFilter } from "../../lib/list-filter";
+  startListFilter(document);
+</script>

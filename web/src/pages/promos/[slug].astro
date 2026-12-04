@@ -1,20 +1,27 @@
 ---
 // One page per promotion at the path the contract gives (/promos/<id>-<origem>-<destino>/, the
 // current site's URLs). Live: price block, ficha, booking button with the disclosure. Expired:
-// noindex, no button, says why (D15); the page stays so shared links never break.
+// noindex, no button, says why (D15); the page stays so shared links never break. Under the
+// promotion (D67): while it is live, the route's other low prices (the automatic tier, with
+// their own links and disclosure); "Planeia a viagem" (the itinerary, the route's pages, the tips
+// to read before the booking); and the other live promotions, on an expired page too.
 import type { GetStaticPaths } from "astro";
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import BookingCta from "../../components/BookingCta.astro";
+import LowPriceList from "../../components/LowPriceList.astro";
+import PromotionCard from "../../components/PromotionCard.astro";
+import TripPlanning from "../../components/TripPlanning.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import PriceBlock from "../../components/PriceBlock.astro";
 import PriceVerdict from "../../components/PriceVerdict.astro";
 import type { Promotion } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
 import { bookingCta } from "../../lib/cta";
-import { eur, publishedText } from "../../lib/format";
+import { atPlace, eur, publishedText } from "../../lib/format";
+import { otherPromotions } from "../../lib/highlights";
 import { airportLabel, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
-import { bestMonths } from "../../lib/routes";
+import { bestMonths, routeLowPrices } from "../../lib/routes";
 import { promotionLd } from "../../lib/structured-data";
 
 export const getStaticPaths = (() => {
@@ -51,6 +58,16 @@ const slides = promotion.images?.slides ?? [];
 const route = data.routes.routes.find((r) => r.key === promotion.offer.route) ?? null;
 const months = route ? bestMonths(route).map((m) => m.label) : [];
 const monthsText = months.length < 2 ? months.join("") : `${months.slice(0, -1).join(", ")} e ${months.at(-1)}`;
+// D67: the route's other low prices while the promotion is live (never the dates the promotion
+// lists itself; an expired page has no booking link, so none there), and the other promotions.
+const origin = route ? data.origins.origins.find((o) => o.iata === route.origin) ?? null : null;
+const destination = route ? data.destinations.destinations.find((d) => d.code === route.destination) ?? null : null;
+const promoted = new Set(data.promotions.promotions.filter((p) => p.live && p.route === promotion.route).map((p) => p.offer.obs));
+const moreDates = promotion.live && route ? routeLowPrices(data, route, promoted) : [];
+const others = otherPromotions(data, promotion).map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
+const routeName = route && origin
+  ? `${atPlace("de", origin)} ${atPlace("para", { name: route.city, article: destination?.article })}` : "";
+const det = data.meta.detector;
 
 const title = view.live
   ? `${view.headline} por ${view.price.text} ida e volta · ${BRAND}`
@@ -209,4 +226,24 @@ const trip = promotionLd(data, promotion, view, description);
       )}
     </div>
   </article>
+
+  {route && moreDates.length > 0 && (
+    <section class="mt-2xl" aria-labelledby="titulo-mais-datas" data-more-dates>
+      <h2 id="titulo-mais-datas" class="font-display text-headline">Mais datas baratas {routeName}</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">Outros preços de ida e volta desta rota encontrados por viajantes nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: confirma o preço antes de pagar. <a href={route.path}>Calendário e todos os preços da rota</a>.</p>
+      <LowPriceList lows={moreDates} routeKey={route.key} labels={data.labels} />
+    </section>
+  )}
+
+  {route && <TripPlanning route={route} origin={origin} destination={destination} />}
+
+  {others.length > 0 && (
+    <section class="mt-2xl" aria-labelledby="titulo-outras" data-other-promotions>
+      <h2 id="titulo-outras" class="font-display text-headline">Outras promoções ativas</h2>
+      <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
+        {others.map((o) => <PromotionCard promotion={o.promotion} view={o.view} dates={o.dates} />)}
+      </div>
+      <p class="mt-md"><a href="/promos/">Todas as promoções recentes</a></p>
+    </section>
+  )}
 </Base>
