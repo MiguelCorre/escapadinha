@@ -4417,3 +4417,39 @@ gap in things to read, and it was hours of work for one person.
 - **Tests:** the web suite builds the fixture site with the real reviewed entries
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links),
   `tests/test_affiliate_blocks.py` reads the same front matter.
+
+## D75: twelve more itineraries published on Miguel's instruction, after the same fact check (2026-12-04)
+
+**Context.** After D74 the site had seventeen itineraries and nine tips; deferias.pt has about
+160 guides. Sixteen destinations with prices on the site still had no itinerary.
+
+**Decision.**
+
+- **Twelve itineraries for destinations with prices:** `sevilha-em-2-dias`,
+  `valencia-em-2-dias`, `malaga-em-2-dias`, `marraquexe-em-3-dias`, `veneza-em-2-dias`,
+  `napoles-em-3-dias`, `bolonha-em-2-dias`, `marselha-em-2-dias`, `edimburgo-em-3-dias`,
+  `cracovia-em-3-dias`, `budapeste-em-3-dias`, `praga-em-3-dias`. Twenty-nine itineraries and
+  nine tips in all.
+- **D74's process, whole, before Miguel was asked.** A writer per draft, from official pages
+  only, read that day (a page that refused the automated read stayed a wall, D13). Then a
+  second reader per draft, which had not written it, fetched every listed source again (384
+  of 384 read) and compared every statement with the source's text: 1401 statements, 1353
+  confirmed with a verbatim quote, 39 corrected to what the source says, 9 removed, none left
+  for a human. Then a final edit that only removes, and a review pass over what it left as
+  doubtful: a statement that rested on an inference, on an image, on the operator's own
+  claim, on a temporary notice or on official pages that disagree; hours without their
+  validity date; one source whose pages do not show it is official (the Budapest synagogue's
+  hours). No sentence says which airports the flights from Portugal use.
+- **Miguel's instruction.** The drafts were merged as drafts first (`reviewed: false`, PR 115).
+  Shown the numbers, Miguel chose "Publica os 12 agora"; the twelve are marked
+  `reviewed: true` with `last_checked: 2026-12-04`. The instruction covers these twelve.
+- **The rule does not change** (D33, D74): only a human decides that an article is
+  published. The next batch is asked again, with its own numbers. Each file's first comment
+  lines say how it was written, checked and published, and its `# Re-check:` lines (at most
+  eight) say what the next review looks at.
+- **No price** in any of them, and no change to the contract. Their destination hubs and
+  route pages link them, the hubs become indexed (D55), and the next full path creates their
+  affiliate block links (D37, within the link budget).
+- **Tests:** the web suite builds the fixture site with the real reviewed entries
+  (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
+  `tests/test_affiliate_blocks.py` reads the same front matter.
