@@ -77,11 +77,12 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
-### Sexta leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+### Sexta leva: doze roteiros, publicados a 4 de dezembro de 2026 (D78)
 
-Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
-(`reviewed: false`, sem `last_checked`): não estão no site. As instruções de D74 a D77
-valeram para os artigos de então e não cobrem estes.
+Doze roteiros novos, para destinos com preços no site e sem roteiro. Depois de veres os
+números da verificação e os avisos, decidiste publicá-los ("Publica os 12 agora"): os
+doze ficheiros têm `reviewed: true` e `last_checked: 2026-12-04`. A instrução vale para
+estes doze; um rascunho novo precisa de uma decisão nova.
 
 Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
 independente (1367 afirmações: 1338 confirmadas, 14 corrigidas, 6 removidas, 9 que a
@@ -92,7 +93,7 @@ eram do museu Isabella Stewart Gardner, em Boston, e 2 eram códigos de aeroport
 relatório é `output/review/verificacao-2026-12-04-sexta-leva.html` (fora do git). No topo de
 cada ficheiro, as linhas `# Re-check:` dizem o que ver na próxima revisão.
 
-Quatro pontos para a tua decisão:
+Quatro pontos que viste antes de decidir:
 
 - **Rio de Janeiro:** a página do Portal das Comunidades para o Brasil tem um alerta de
   segurança e desaconselha as trilhas nos morros da cidade. O roteiro manda ler essa página

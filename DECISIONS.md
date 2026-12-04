@@ -4538,3 +4538,54 @@ about 160 guides. Destinations with prices on the site still had no itinerary.
 - **Tests:** the web suite builds the fixture site with the real reviewed entries
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
   `tests/test_affiliate_blocks.py` reads the same front matter.
+
+## D78: twelve more itineraries published on Miguel's instruction (2026-12-04)
+
+**Context.** After D77 the site had fifty-two itineraries and nine tips; deferias.pt has
+about 160 guides. Destinations with prices on the site still had no itinerary, the
+long-haul ones among them.
+
+**Decision.**
+
+- **Twelve itineraries for destinations with prices:** `sao-paulo-em-3-dias`,
+  `toronto-em-3-dias`, `boston-em-3-dias`, `rio-de-janeiro-em-3-dias`,
+  `washington-em-3-dias`, `birmingham-em-2-dias`, `eindhoven-em-2-dias`, `miami-em-3-dias`,
+  `dusseldorf-em-2-dias`, `nantes-em-2-dias`, `oslo-em-3-dias`, `helsinquia-em-3-dias`.
+  Sixty-four itineraries and nine tips in all.
+- **D74's process, whole, before Miguel was asked.** A writer per draft, from official pages
+  only, read that day (a page that refused the automated read stayed a wall, D13; text on a
+  page addressed to automated readers was treated as data). Then a second reader per draft,
+  which had not written it, fetched every listed source again (392 of 394 read, 2 refused)
+  and compared every statement with the source's text: 1367 statements, 1338 confirmed with
+  the source's words, 14 corrected to what the source says, 6 removed, 9 it could not read.
+  Those 9 left the text: 7 were the Isabella Stewart Gardner Museum's, whose site refused
+  the read (the museum and its two sources left Boston's article), and 2 were airport
+  codes. Then a final edit that only removes, and a review pass over what it left as
+  doubtful: hours and closures dated December 2026 to February 2027, hours from a stale or
+  erroring page, two official pages (or two pages of one site) that disagree, an operator's
+  own frequency, counts and figures from the tourism board alone or from a page's metadata,
+  place names that came from a paraphrase, facts whose only evidence was a photo's alt
+  text. 389 sources stay listed. No sentence says which airports the flights from Portugal
+  use.
+- **Miguel's instruction.** The drafts were merged as drafts first (`reviewed: false`, PR 121).
+  Shown the numbers and the warnings (the Portal das Comunidades page for Brazil, updated in
+  May 2024, carries a security alert for Rio de Janeiro and advises against the trails on
+  the city's hills: the article tells the reader to read that page before buying the
+  flight, repeats no notice and proposes no trail; Rio's airport section is short because
+  the airport's site refused the read; Boston has no Gardner Museum; in Birmingham and
+  Toronto the airports' sites refused the read), Miguel chose "Publica os 12 agora". The
+  twelve are marked `reviewed: true` with `last_checked: 2026-12-04`.
+- **The rule does not change** (D33, D74): only a human decides that an article is
+  published. The next batch is asked again, with its own numbers; `dubai-em-3-dias` still
+  waits (D77). Each file's first comment lines say how it was written, checked and
+  published, and its `# Re-check:` lines (at most eight) say what the next review looks at.
+- **The content lint lets a place keep its own name.** The English UI word list holds
+  "Next" and Eindhoven's museum is the Next Nature Museum: `web/test/pt-lint.test.ts`
+  takes the whole names of `PLACE_NAMES` out of an article's text before the word lists
+  run. The word alone still fails.
+- **No price** in any of them, and no change to the contract. Their destination hubs and
+  route pages link them, the hubs become indexed (D55), and the next full paths create their
+  affiliate block links (D37, within the link budget).
+- **Tests:** the web suite builds the fixture site with the real reviewed entries
+  (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
+  `tests/test_affiliate_blocks.py` reads the same front matter.
