@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Route, SiteData } from "../src/lib/contract";
 import { finderOrigins } from "../src/lib/route-finder";
+import { destinationsFrom } from "../src/lib/routes";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, page, text } from "./html";
 
@@ -78,7 +79,9 @@ describe("the home page's route finder (D71)", () => {
     expect(fallback.hasAttribute("hidden")).toBe(false);
     expect(fallback.querySelectorAll("a").map((a) => a.getAttribute("href"))).toEqual(expected.map((o) => o.path));
     for (const o of expected) {
-      expect(text(fallback)).toContain(`${o.name} (${o.destinations.length} ${o.destinations.length === 1 ? "destino" : "destinos"})`);
+      // The origin page lists every route, the dormant ones too: its one count (D67).
+      const n = destinationsFrom(data.origins.origins.find((x) => x.iata === o.iata)!);
+      expect(text(fallback)).toContain(`${o.name} (${n} ${n === 1 ? "destino" : "destinos"})`);
     }
   });
 

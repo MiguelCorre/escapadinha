@@ -7,6 +7,7 @@
 import data from "virtual:site-data";
 import { atPlace, count } from "../lib/format";
 import { finderOrigins } from "../lib/route-finder";
+import { destinationsFrom } from "../lib/routes";
 
 const origins = finderOrigins(data);
 const articles = new Map(data.origins.origins.map((o) => [o.iata, o]));
@@ -30,7 +31,7 @@ const articles = new Map(data.origins.origins.map((o) => [o.iata, o]));
       <p class="text-small text-muted sm:col-span-3">Abre a página da rota: o preço mais baixo de agora, o calendário e o que é habitual pagar em cada mês.</p>
     </form>
     <p class="text-small text-muted" data-finder-fallback>Escolhe a partida para veres todos os destinos:
-      {origins.map((o, i) => <>{i > 0 && " · "}<a href={o.path}>{o.name}</a> ({count(o.destinations.length, "destino", "destinos")})</>)}.
+      {origins.map((o, i) => <>{i > 0 && " · "}<a href={o.path}>{o.name}</a> ({count(destinationsFrom(articles.get(o.iata)!), "destino", "destinos")})</>)}.
     </p>
   </div>
 )}
