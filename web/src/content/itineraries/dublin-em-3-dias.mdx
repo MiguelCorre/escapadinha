@@ -1,24 +1,20 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: museum.ie (National Museum of Ireland) answered 403 to the automated read. What the museum shows and its free entry come from Visit Dublin's page, which lists no hours: the museum's hours and closing days are missing. Add them from museum.ie.
-# TODO Miguel: no page read gives the distance or the journey time from the airport to the centre (dublinairport.com names no route; its bus page only links a "Dublin routes" list). Both are left out. aircoach.ie failed in the automated read (redirect loop), so Aircoach is not in the text, though Visit Dublin lists it as an airport option.
-# TODO Miguel: Dublin Express: "every 7 1/2 minutes" is the operator's own home page claim (it also says "as little as 14 minutes", left out); its hours of operation are not on that page. Confirm or cut the frequency.
-# TODO Miguel: Dublin Bus's airport page says "four routes" in one place and "three services" in another; the text names the four it describes (16, 19, 24, 41). The page does not say whether route 16 crosses the centre, so the text does not either.
-# TODO Miguel: Leap Visitor Card: two official pages disagree on the shops. leapcard.ie names WHSmith (Terminal 1, 24-hour cards only) and Spar (Terminal 2); dublinairport.com names the T1 Convenience Store and WHSmith (Terminal 1 Arrivals) and SPAR (Terminal 2 Arrivals). Both put shops in both terminals, which is all the text says.
-# TODO Miguel: Kilmainham Gaol's plan-a-visit page gives shorter hours on 23 December (museum until 16:30, Courthouse Visitor Centre until 16:15): not in the text.
-# TODO Miguel: Dublin Castle's home page says the whole campus is closed to the public until Monday 4 January 2027 (Ireland's EU Council presidency). The text says so in "Antes de ires": delete that sentence after that date. Visit Dublin says the Chester Beatty is closed too until the end of 2026 (not in the text).
-# TODO Miguel: visittrinity.ie showed a notice that the visit is closed from 2 to 5 December (reopens 6 December): left out as temporary. A visitor review on the same site says most Long Room shelves are empty during the renovation: not an official statement, left out. Confirm what a visitor sees now.
-# TODO Miguel: stpatrickscathedral.ie lists Sunday's visiting times without labels in the automated read, so only Monday to Saturday are in the text. Add Sunday from the page.
-# TODO Miguel: the Guinness Storehouse's own visit page was not found at the address tried; its facts come from Visit Dublin's page, which shows no hours. Hours and booking rules are missing.
-# TODO Miguel: Heritage Ireland gives St Stephen's Green's opening times only (no closing time), so none is given.
-# TODO Miguel: the Portal das Comunidades page says Cartão de Cidadão or passport and no visa; it does not mention Schengen, so the text does not either.
-# TODO Miguel: phoenixpark.ie says "a mile and a half from O'Connell Street"; the text converts it to "cerca de 2,4 km".
-# TODO Miguel: opening hours change with the season and the year: re-check them at every review.
-# TODO Miguel: best_months left out on purpose (no official source).
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: Dublin Castle is closed to the public until Monday 4 January 2027 (dublincastle.ie; Visit Dublin says "until the end of 2026"): delete that sentence in "Antes de ires" after that date.
+# Re-check: museum.ie (National Museum of Ireland) answered 403 to the automated read: the museum's hours and closing days are missing.
+# Re-check: the Guinness Storehouse's own visit page was not found at the address tried (facts from Visit Dublin's page): its hours and booking rules are missing.
+# Re-check: aircoach.ie failed in the automated read (redirect loop) and no page read gives the distance or the journey time from the airport to the centre: Aircoach and both figures are missing.
+# Re-check: stpatrickscathedral.ie lists Sunday's visiting times without labels in the automated read: Sunday's hours are missing.
+# Re-check: official pages disagreed: Leap Visitor Card shops in Terminal 1 (leapcard.ie against dublinairport.com), "Transport Zones" (Dublin Bus, the text's name) against "bus zones" (dublinairport.com), "four routes" against "three services" on Dublin Bus's airport page.
+# Re-check: visittrinity.ie sells two tickets and only the "Book of Kells Experience" one includes the Red Pavilion (out of the text); visitor reviews say most Long Room shelves are empty during the renovation: confirm what a visitor sees.
+# Re-check: opening hours change with the season and the year (Kilmainham Gaol closes earlier on 23 December; Heritage Ireland gives no closing time for St Stephen's Green): check them all at every review.
 title: Dublin em 3 dias
 description: Trinity College e o Livro de Kells, Castelo de Dublin, Kilmainham Gaol e Phoenix Park em três dias, com os autocarros do aeroporto, o Luas e os dias de fecho.
 destination: DUB
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: Aeroporto de Dublin, autocarros (site oficial, em inglês)
     url: https://www.dublinairport.com/to-from-the-airport/by-bus
@@ -69,23 +65,23 @@ sources:
   - title: Portal das Comunidades Portuguesas, conselhos aos viajantes para a Irlanda
     url: https://portaldascomunidades.mne.gov.pt/pt/vai-viajar/conselhos-aos-viajantes/europa/irlanda
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
-Os voos de Portugal para Dublin chegam ao aeroporto de Dublin, que tem dois terminais. Em três dias vês o Trinity College e o Livro de Kells, o castelo, uma antiga prisão e o Phoenix Park.
+Este roteiro começa no aeroporto de Dublin, que tem dois terminais. Em três dias vês o Trinity College e o Livro de Kells, o castelo, uma antiga prisão e o Phoenix Park.
 
 ## Do aeroporto ao centro
 
 Os autocarros saem das "Transport Zones", sinalizadas nos dois terminais.
 
 - **Autocarro da Dublin Bus:** a linha 41 liga Swords à Lower Abbey Street, no centro, passa pelo aeroporto e circula 24 horas por dia. As linhas 19 e 24 ligam o aeroporto a Merrion Square. A linha 16 segue para Ballinteer, no sul da cidade, a cada 10 a 15 minutos. Ao motorista só podes pagar em moedas: não aceita notas, cartão bancário nem pagamento com o telemóvel.
-- **Dublin Express:** autocarro entre os dois terminais e a cidade, a cada 7,5 minutos. Para, entre outras, em Eden Quay (O'Connell Street), Aston Quay (Temple Bar) e Trinity College (College Green).
+- **Dublin Express:** autocarro entre os dois terminais e a cidade. Para, entre outras, em Eden Quay (O'Connell Street), Aston Quay (Temple Bar) e Trinity College (College Green).
 - **Táxi:** há táxis à porta dos dois terminais a qualquer hora. O valor da viagem é calculado pelo taxímetro, conforme a distância, o dia e a hora.
 - **Leap Visitor Card:** dá viagens sem limite durante 1, 3 ou 7 dias nos autocarros urbanos de Dublin (Dublin Bus e Go-Ahead Ireland), no Luas, no DART e nos comboios suburbanos. O período começa na primeira utilização. Vende-se em lojas dos dois terminais. Não serve nos autocarros turísticos.
 
 ## Dia 1: Trinity College, Museu Nacional e St Stephen's Green
 
-Começa no Trinity College, em College Green. A visita ao Livro de Kells, um manuscrito com 1200 anos, inclui a Old Library e a instalação Gaia. A Long Room é muitas vezes apontada como uma das bibliotecas mais bonitas do mundo. O bilhete dá também acesso ao Red Pavilion, um segundo edifício com três exposições digitais imersivas. A entrada tem hora marcada e o Trinity recomenda que reserves online. Conta com 90 minutos. Abre de segunda a quinta das 8:30 às 18:30, à sexta e ao sábado das 8:30 às 19:00 e ao domingo das 9:00 às 18:30.
+Começa no Trinity College, em College Green. A visita ao Livro de Kells, um manuscrito com 1200 anos, inclui a Old Library e a instalação Gaia. A Long Room é muitas vezes apontada como uma das bibliotecas mais bonitas do mundo. A entrada tem hora marcada e o Trinity recomenda que reserves online. Conta com 90 minutos. Abre de segunda a quinta das 8:30 às 18:30, à sexta e ao sábado das 8:30 às 19:00 e ao domingo das 9:00 às 18:30.
 
 Depois, o Museu Nacional da Irlanda, na Kildare Street, com a coleção de arqueologia. A entrada é gratuita. Lá estão o Cálice de Ardagh, o Broche de Tara, objetos da Irlanda viking e corpos da Idade do Ferro encontrados em turfeiras.
 

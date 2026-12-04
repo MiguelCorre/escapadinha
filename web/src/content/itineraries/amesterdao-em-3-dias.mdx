@@ -1,22 +1,18 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: schiphol.nl refused the automated read (HTTP 403). The airport sentences (station
-# under the terminal, eight trains an hour, about 17 minutes, yellow card readers, bus 397 from
-# stop B17) come from the I amsterdam and NS pages in the sources, not from the airport's own page.
-# TODO Miguel: vangoghmuseum.nl renders with JavaScript and could not be read. The Van Gogh
-# sentences come from its ticket shop (valid only on the chosen date and time) and from
-# I amsterdam's page (address, "order your ticket with the starting time"). Whether tickets are
-# sold only online is not confirmed, so the text does not say it: check on the museum's own site.
-# TODO Miguel: the fact check removed the intro sentence "Os voos de Portugal para Amesterdão chegam ao aeroporto de Schiphol": no page of the sources says it. Put it back only after you check the routes the site has for AMS.
-# TODO Miguel: will go out of date: the Anne Frank House release rule (every Tuesday at 10:00 CET,
-# six weeks ahead), the Rijksmuseum hours (daily 9:00 to 17:00) and the eight trains an hour.
-# TODO Miguel: the Anne Frank House page lists exception days (closed on Yom Kippur); the text
-# only tells the reader to check the day on the site.
-# TODO Miguel: best_months left out on purpose (no official source).
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: schiphol.nl refused the automated read (HTTP 403): the airport sentences (station under the terminal, eight trains an hour, about 17 minutes, yellow card readers, bus 397 from stop B17) rest on the I amsterdam and NS pages only.
+# Re-check: vangoghmuseum.nl renders with JavaScript and could not be read, and the ticket shop's text came truncated: whether Van Gogh tickets are sold only online is not confirmed, so the text does not say it.
+# Re-check: the Anne Frank House ticket release rule (every Tuesday at 10:00 CET, six weeks ahead) can change.
+# Re-check: the Rijksmuseum hours (daily 9:00 to 17:00) and the eight trains an hour from Schiphol to Amsterdam Centraal can change.
+# Re-check: the Anne Frank House tickets page has a table of exception days (dated rows for 2027; closed on Yom Kippur); the text only tells the reader to check the day on the site.
+# Re-check: "o A'DAM Lookout também fica em Noord" rests on a listing on I amsterdam's Noord page, without a sentence that says it.
 title: Amesterdão em 3 dias
 description: Canais, Casa de Anne Frank, Rijksmuseum e Museu Van Gogh em três dias, com o comboio de Schiphol e os bilhetes que tens de reservar antes de ir.
 destination: AMS
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: I amsterdam, como ir de Schiphol a Amesterdão (turismo oficial, em inglês)
     url: https://www.iamsterdam.com/en/travel-stay/how-to-get-from-schiphol-airport-to-amsterdam
@@ -43,7 +39,7 @@ sources:
   - title: I amsterdam, Museu Van Gogh (turismo oficial, em inglês)
     url: https://www.iamsterdam.com/en/whats-on/calendar/museums-and-galleries/museums/van-gogh-museum
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
 Em três dias vês os canais, os museus do Museumplein e a outra margem do IJ, a pé, de elétrico e de ferry.

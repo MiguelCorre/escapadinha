@@ -62,13 +62,20 @@ da fonte: 722 confirmadas, 19 corrigidas, 7 removidas (a fonte não as dizia) e 
 para confirmar à mão. As correções estão nos ficheiros. O relatório, com as palavras da fonte
 ao lado de cada afirmação, é `output/review/verificacao-2026-12-04.html` (fora do git).
 
-A verificação não substitui a tua revisão: as citações vieram de uma leitura automática das
-páginas, por isso confirma por amostra, e lê sempre as linhas `# TODO Miguel` de cada
-ficheiro (factos que caducam, duas páginas oficiais que não concordam, frases sobre os voos
-de Portugal que vêm das rotas do site e não de uma fonte).
+**Publicados a 4 de dezembro de 2026 (D74).** Depois de veres estes números, decidiste
+publicar os quinze. Antes disso saíram do texto as afirmações por confirmar e as frases que
+dependiam de uma decisão tua (por exemplo, a que aeroportos chegam os voos de Portugal). Os
+quinze ficheiros têm agora `reviewed: true` e `last_checked: 2026-12-04`.
 
-Para publicar um: segue os passos 1 a 3 abaixo, põe `reviewed: true` e `last_checked` com o dia
-em que confirmaste os factos, e faz commit. A corrida seguinte do pipeline publica-o.
+O que fica para ti, sem pressa: as linhas `# Re-check:` no topo de cada ficheiro dizem o que
+ver na próxima revisão (factos com data de validade, páginas oficiais que não concordam,
+páginas que a leitura automática não abriu). As citações do relatório vieram de uma leitura
+automática: confirma por amostra. Se encontrares um erro, corrige o ficheiro ou põe
+`reviewed: false` para tirar o artigo do site na corrida seguinte.
+
+Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: true` e
+`last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
+pipeline publica-o.
 
 ## 1. Abrir os rascunhos no browser
 

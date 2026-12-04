@@ -3,30 +3,16 @@
 // a reviewed tip checked on 2026-10-12 with two sources) plus the real src/content/ files, built
 // once Miguel has reviewed them. Which real entries are reviewed is read from the files, so his
 // approving one never breaks these tests.
-import { readdirSync, readFileSync } from "node:fs";
-import { parseFrontmatter } from "@astrojs/internal-helpers/frontmatter";
 import { describe, expect, it } from "vitest";
-import { contentPath, isVisible, itinerarySchema, tipSchema, type ContentKind } from "../src/lib/content";
+import { itinerarySchema, tipSchema } from "../src/lib/content";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
+import { entries } from "./content-entries";
 import { builtPages, page, pageSource, text } from "./html";
 
 const ITINERARY = "/roteiros/paris-em-3-dias/";
 const TIP = "/dicas/dica-de-teste/";
 const HUBS = loadSiteData(FIXTURES_DIR).destinations.destinations;
 
-/** Every entry of a collection, real (src/content/) and test-only (test/fixtures/content/), with
- * its front matter as the site reads it and whether the fixture build shows it. */
-function entries<T extends { reviewed: boolean; fixture: boolean }>(kind: ContentKind,
-  schema: { parse: (front: unknown) => T }) {
-  return ["../src/content", "./fixtures/content"].flatMap((folder) => {
-    const dir = new URL(`${folder}/${kind}/`, import.meta.url);
-    return readdirSync(dir).filter((f) => f.endsWith(".mdx")).map((f) => {
-      const data = schema.parse(parseFrontmatter(readFileSync(new URL(f, dir), "utf8")).frontmatter);
-      const id = f.replace(/\.mdx$/, "");
-      return { id, path: contentPath(kind, id), data, built: isVisible(data, { dev: false, fixtureBuild: true }) };
-    });
-  });
-}
 const ITINERARIES = entries("itineraries", itinerarySchema);
 const TIPS = entries("tips", tipSchema);
 

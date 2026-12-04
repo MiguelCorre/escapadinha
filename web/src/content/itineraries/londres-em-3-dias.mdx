@@ -1,19 +1,19 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: the airports' own sites (gatwickairport.com, heathrow.com) and visitlondon.com refused the automated read (403); the four airport paragraphs come from National Rail's "Trains to London Airports" page, plus the Luton airport page for the DART. Confirm them there.
-# TODO Miguel: Stansted Express time: National Rail says the fastest journey is 45 minutes, stanstedairport.com/getting-to-and-from/by-train says 48 minutes. The text uses National Rail's figure; pick one.
-# TODO Miguel: britishmuseum.org, westminster-abbey.org, hrp.org.uk (Tower of London) and parliament.uk refused the automated read (403), so the draft leaves out Westminster, the British Museum and the Tower of London (no hours, no booking rules). Add them only after you read their pages yourself.
-# TODO Miguel: the TfL page was read only in part (it loads with JavaScript): the one sentence used is that contactless or Oyster pays on all TfL services. Daily caps and foreign-card rules were not confirmed and are left out.
-# TODO Miguel: "Royal Observatory temporarily closed for refurbishment" is dated (rmg.co.uk, read on 2026-12-04): remove the sentence when it reopens.
-# TODO Miguel: opening hours (National Gallery, St Paul's, Tate Modern, Tower Bridge, Greenwich) and the ETA rules change: re-check them at every review. The ETA fee is left out on purpose.
-# TODO Miguel: best_months left out on purpose (no official source).
-# TODO Miguel: the fact check removed "flights from Portugal arrive at four airports" from the intro (no listed source says it; National Rail's page also covers London City). Restore it only from the site's own route data.
-# TODO Miguel: the fact check removed "each traveller needs an ETA, babies and children included": gov.uk/eta/apply and the Portal das Comunidades page do not say it (read on 2026-12-04). Restore it only with the official page that says it as a source.
-# TODO Miguel: The Royal Parks' page says "bordered by three royal palaces" without naming them, so the text no longer says Buckingham Palace is one of the three.
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: Stansted Express journey time: National Rail says 45 minutes (fastest), stanstedairport.com/getting-to-and-from/by-train says 48; the text gives no time while the two pages disagree.
+# Re-check: gatwickairport.com, heathrow.com and visitlondon.com refused the automated read (403): the airport paragraphs rest only on National Rail's "Trains to London Airports" page and the Luton airport page.
+# Re-check: britishmuseum.org, westminster-abbey.org, hrp.org.uk and parliament.uk refused the automated read (403): Westminster, the British Museum and the Tower of London are missing from the itinerary.
+# Re-check: the TfL page was read only in part (it loads with JavaScript): daily caps and foreign-card rules are not confirmed and are missing.
+# Re-check: opening hours and Christmas closing days (National Gallery, St Paul's, Tate Modern, Tower Bridge, Greenwich) change: read them again at every review; Greenwich's last entry (16:15) was only in rmg.co.uk's navigation menu.
+# Re-check: St Paul's page lists sightseeing from Monday to Saturday and gives no Sunday sightseeing hours; it does not say in so many words that Sunday is closed.
+# Re-check: the ETA rules (gov.uk/eta/apply: how to apply, decision times) change: read them again at every review.
 title: Londres em 3 dias
 description: St James's Park, St Paul's, Tower Bridge e Greenwich em três dias, com o comboio certo para cada um dos quatro aeroportos e o que tratar antes de ir.
 destination: LON
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: National Rail, comboios para os aeroportos de Londres (site oficial, em inglês)
     url: https://www.nationalrail.co.uk/airports/trains-to-london-airports/
@@ -40,14 +40,14 @@ sources:
   - title: Portal das Comunidades Portuguesas, conselhos aos viajantes para o Reino Unido
     url: https://portaldascomunidades.mne.gov.pt/pt/vai-viajar/conselhos-aos-viajantes/europa/reino-unido
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
 Este roteiro cobre quatro aeroportos de Londres: Stansted, Gatwick, Luton e Heathrow. Em três dias vês o St James's Park e o Palácio de Buckingham, a St Paul's, a Tower Bridge e Greenwich.
 
 ## Do aeroporto ao centro
 
-- **Stansted:** a estação fica dentro do terminal. O Stansted Express chega a London Liverpool Street em 45 minutos, na viagem mais rápida. Não aceita contactless nem Oyster.
+- **Stansted:** a estação fica dentro do terminal. O Stansted Express liga o aeroporto a London Liverpool Street. Não aceita contactless nem Oyster.
 - **Gatwick:** a estação dá acesso direto ao Terminal Sul. O Gatwick Express chega a London Victoria em 30 minutos, na viagem mais rápida; os comboios da Southern e da Thameslink demoram um pouco mais. Todos aceitam contactless e Oyster.
 - **Luton:** o vaivém Luton DART liga o terminal à estação Luton Airport Parkway em 4 minutos. Daí, o Luton Airport Express chega a London St Pancras International em 22 minutos, na viagem mais rápida. Aceita contactless, mas não Oyster.
 - **Heathrow:** o Heathrow Express sai a cada 15 minutos e chega a London Paddington em 15 minutos, sem paragens. A Elizabeth line para em mais estações e liga ao centro de Londres. Os dois aceitam contactless e Oyster.
@@ -74,10 +74,10 @@ Acaba o dia na Tower Bridge. Abre todos os dias das 9:30 às 18:00, com última 
 
 Vai de barco. Os Uber Boat by Thames Clippers saem dos principais cais de Londres a cada 20 minutos. Chegam ao Greenwich Pier em 45 minutos desde o London Eye Pier, ou em 20 minutos desde o Tower Pier. Também podes ir no DLR até à estação Cutty Sark, a dois minutos a pé do navio.
 
-O Cutty Sark, o National Maritime Museum e a Queen's House abrem todos os dias das 10:00 às 17:00, com última entrada às 16:15. O Royal Observatory está temporariamente fechado para obras. No regresso, deixa tempo para o comboio do aeroporto.
+O Cutty Sark, o National Maritime Museum e a Queen's House abrem todos os dias das 10:00 às 17:00, com última entrada às 16:15. No regresso, deixa tempo para o comboio do aeroporto.
 
 ## Antes de ires
 
 - **Passaporte e ETA:** para entrar no Reino Unido precisas de passaporte e de uma autorização eletrónica de viagem (ETA). Pede-a na aplicação UK ETA ou no site do governo britânico. A resposta chega normalmente num dia, mas pode demorar até três dias úteis.
 - **Reserva antes:** a Tower Bridge aconselha a reserva antecipada e os museus de Greenwich, a reserva online. Na St Paul's, os horários podem mudar: vê o calendário no site.
-- **Dias de fecho:** a St Paul's só tem visitas turísticas de segunda a sábado; se o teu dia 2 for um domingo, troca-o com outro. A National Gallery fecha de 24 a 26 de dezembro e a 1 de janeiro; a Tower Bridge, de 24 a 26 de dezembro.
+- **Dias de fecho:** a St Paul's tem visitas turísticas de segunda a sábado; se o teu dia 2 for um domingo, troca-o com outro. A National Gallery fecha de 24 a 26 de dezembro e a 1 de janeiro; a Tower Bridge, de 24 a 26 de dezembro.

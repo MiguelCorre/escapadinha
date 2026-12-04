@@ -1,22 +1,20 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: no site refused the automated read, but two pages gave less than needed. wienerriesenrad.com/en/opening-times/ showed only the hours of the day of the read (the calendar loads with JavaScript), so the text gives no hours for the Riesenrad. belvedere.at links "Getting there" to Google Maps only, so the text names no tram or stop for the Belvedere (only the address). Add both if you want, from the operators' sites.
-# TODO Miguel: the airport section is written for the works on the S-Bahn trunk line (7 September 2026 to the end of October 2027, wien.info): no train stops at Wien Mitte, the CAT runs as a bus until 31 October 2027, the S7 ends at St. Marx. Rewrite the section when the works end. The airport's own S-Bahn page still shows the S7 to Wien Mitte in 25 minutes: not used.
-# TODO Miguel: Vienna Airport Bus line 2: the airport's page says "around the clock in just 20 minutes", wien.info says 22 minutes, every 30 minutes from 4:15 to 0:15. The text follows wien.info. For the CAT bus the two sites differ on the last departure from Wien Mitte (23:07 or 23:15), so the text gives only the departures from the airport (6:10 and 23:37, the same on both).
-# TODO Miguel: no official page read today gives the distance from the airport to the centre: left out.
-# TODO Miguel: stephanskirche.at answers with a 301 to stephansdom-wien.at (imprint: Dom- und Metropolitankirche zu St. Stephan in Wien). Confirm you accept the new domain as the cathedral's own site. wien.info also lists hours for the lift to the Pummerin and for the catacomb tours: left out, since the cathedral's pages read today do not give them.
-# TODO Miguel: Kunsthistorisches Museum: khm.at says "Open daily", wien.info lists "open daily" only for periods (5 October 2026 to 4 January 2027, then others in 2027). The text says daily until 4 January 2027 and tells the reader to check the opening days after that (the fact check on 2026-12-04 found no page that names Monday as a closing day, so "segunda-feira" was taken out). Confirm on khm.at.
-# TODO Miguel: Vienna Airport Bus line 4 to Karlsplatz: the airport's page says 25 minutes, wien.info says 26 minutes. The text follows wien.info.
-# TODO Miguel: belvedere.at lists longer hours for the Upper Belvedere from 19 December 2026 to 3 January 2027 (9:00 to 19:00): left out, the text gives the regular hours. The 24 December 2026 hours in the text (Kunsthistorisches Museum, Belvedere) expire after that day: remove the sentence at the next review.
-# TODO Miguel: Schönbrunn's hours come from schoenbrunn.at (wien.info's page shows older hours: not used). The palace closes at 17:30 on some days of December 2026 and from 25 December to 6 January: left out for length.
-# TODO Miguel: the Portal das Comunidades page does not mention visas, so the text does not either. It also reports temporary controls on Austria's land borders with Slovenia, Hungary, Slovakia and Czechia: left out (the article is about flights).
-# TODO Miguel: "O Beijo" and "A Torre de Babel" are my translations of the German titles on wien.info ("Der Kuss", "Turmbau zu Babel"). Confirm the Portuguese names.
-# TODO Miguel: opening hours change with the season and the year: re-check them at every review.
-# TODO Miguel: best_months left out on purpose (no official source).
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: the airport section is written for the S-Bahn trunk line works (7 September 2026 to the end of October 2027, wien.info; CAT as a bus until 31 October 2027): rewrite it when the works end. viennaairport.com's S-Bahn page and the Sisi Museum's directions still show the S7 to Wien Mitte.
+# Re-check: Vienna Airport Bus: viennaairport.com and wien.info disagreed on line 2 (20 or 22 minutes; "around the clock" or 4:15 to 0:15) and line 4 (25 or 26 minutes), and on the CAT bus's last departure from Wien Mitte (23:07 or 23:15): the text gives none of these.
+# Re-check: Kunsthistorisches Museum: khm.at says "Open daily", wien.info lists "open daily" only for periods; the text's "todos os dias até 4 de janeiro de 2027" expires on 4 January 2027.
+# Re-check: the sentence with the 24 December 2026 hours (Kunsthistorisches Museum, Belvedere) expires after 24 December 2026: remove it. belvedere.at's longer Upper Belvedere hours (19 December 2026 to 3 January 2027) are not in the text.
+# Re-check: wienerriesenrad.com/en/opening-times/ loads its calendar with JavaScript, so the text has no Riesenrad hours; belvedere.at's "Getting there" links only to Google Maps, so the text names no tram or stop for the Belvedere.
+# Re-check: Schönbrunn's hours come from schoenbrunn.at, which prints the date ranges without a year (wien.info's page showed 2023-2025 hours); the later closing on some December 2026 days and from 25 December to 6 January is not in the text.
+# Re-check: stephanskirche.at answers with a 301 to stephansdom-wien.at (imprint: Dom- und Metropolitankirche zu St. Stephan in Wien): confirm the domain is still the cathedral's own site.
+# Re-check: opening hours and the Prater's season dates (15 March to 31 October) change with the season and the year: re-check all of them.
 title: Viena em 3 dias
 description: Catedral de Santo Estêvão, Hofburg, Schönbrunn, Belvedere e Prater em três dias, com as ligações do aeroporto de Viena durante as obras na linha de comboio e os dias de fecho.
 destination: VIE
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: Aeroporto de Viena, City Airport Train em autocarro (site oficial, em inglês)
     url: https://www.viennaairport.com/en/passengers/arrival__parking/city_airport_train_cat
@@ -75,10 +73,10 @@ sources:
   - title: Portal das Comunidades Portuguesas, conselhos aos viajantes para a Áustria
     url: https://portaldascomunidades.mne.gov.pt/pt/vai-viajar/conselhos-aos-viajantes/europa/austria
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
-Os voos de Portugal para Viena chegam ao aeroporto de Viena (Flughafen Wien). Em três dias vês a catedral e o palácio imperial do centro, o Palácio de Schönbrunn, dois museus e o Prater.
+Este roteiro começa no aeroporto de Viena (Flughafen Wien). Em três dias vês a catedral e o palácio imperial do centro, o Palácio de Schönbrunn, dois museus e o Prater.
 
 ## Do aeroporto ao centro
 
@@ -86,7 +84,7 @@ Até ao fim de outubro de 2027 há obras na linha de comboios suburbanos que atr
 
 - **Comboio:** os comboios Railjet e Intercity da ÖBB vão sem paragens do aeroporto à estação Wien Hauptbahnhof em cerca de 15 minutos, duas vezes por hora. Saem do aeroporto todos os dias das 6:33 às 23:02, a cada 30 minutos, e ainda às 0:02. Na Hauptbahnhof apanhas a linha U1 do metro.
 - **CAT:** até 31 de outubro de 2027, o City Airport Train circula em autocarro ("CAT by bus"). Vai sem paragens até Wien Mitte em 21 minutos. Passa a cada 12 minutos entre as 7:00 e as 19:00 e a cada 15 minutos fora dessas horas. O primeiro sai do aeroporto às 6:10 e o último às 23:37. A paragem de Wien Mitte fica a 10 minutos a pé da catedral.
-- **Autocarro:** a linha 2 do Vienna Airport Bus vai até Morzinplatz/Schwedenplatz (metro U1 e U4) em 22 minutos, a cada 30 minutos, das 4:15 às 0:15. A linha 4 vai sem paragens até Karlsplatz (metro U1, U2 e U4) em 26 minutos, a cada 30 minutos, das 4:30 à 1:00.
+- **Autocarro:** a linha 2 do Vienna Airport Bus vai até Morzinplatz/Schwedenplatz (metro U1 e U4), a cada 30 minutos. A linha 4 vai sem paragens até Karlsplatz (metro U1, U2 e U4), a cada 30 minutos, das 4:30 à 1:00.
 - **Comboio suburbano S7:** durante as obras só vai até à estação St. Marx, fora do centro. Dali, o elétrico 71 segue para o centro.
 
 ## Dia 1: Catedral de Santo Estêvão, Hofburg e Ópera

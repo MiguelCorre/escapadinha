@@ -1,18 +1,19 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: metromadrid.es refused the automated read (blocked by its security system) and museodelprado.es answered 403. The metro paragraph comes from Aena's page (no journey time there, so none is given); the Prado's hours and closing days come from Madrid's official tourism page. Confirm both on the operators' own sites.
-# TODO Miguel: esmadrid.com now redirects to madridcitytourism.com (footer: Madrid Destino Cultura Turismo y Negocio S. A., the city's company). Confirm you accept the new domain as the official tourism source.
-# TODO Miguel: Exprés Aeropuerto at night: EMT's page lists Atocha 6:00-23:30 and Cibeles 0:00-5:40; the text reads that as "at night it leaves from Cibeles". Confirm on the EMT page.
-# TODO Miguel: EMT's page gives Cibeles only night hours (0:00-5:40) and has no sentence that says the daytime bus stops there; Day 3 tells the reader to catch it at Cibeles or Atocha. Confirm the daytime stop at Cibeles or keep only Atocha.
-# TODO Miguel: Aena's page names only line C1 at T4 (not C10); the text follows Aena. Aena also says an airport supplement applies on the metro: the amount is left out on purpose.
-# TODO Miguel: museoreinasofia.es lists its daily hours without labels in the automated read, so only the Tuesday closing, the timed ticket and the quieter hours (14:00 to 18:00) are used. Its yearly closed days (1 and 6 January, 1 May, 24, 25 and 31 December, plus two local holidays) are left out for length: add them if you want.
-# TODO Miguel: patrimonionacional.es showed no hours in the automated read (the page loads them with JavaScript); the Palácio Real's hours and closed days come from the tourism page. Confirm them on the Patrimonio Nacional site.
-# TODO Miguel: opening hours change with the season and the year: re-check them at every review.
-# TODO Miguel: best_months left out on purpose (no official source).
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: metromadrid.es refused the automated read and museodelprado.es answered 403, so the metro paragraph rests on Aena's page and the Prado's hours and closed days on Madrid's tourism page; confirm both on the operators' own sites.
+# Re-check: esmadrid.com redirects to madridcitytourism.com (footer names Madrid Destino, the city's company); confirm it is still the city's official tourism domain.
+# Re-check: EMT's Exprés Aeropuerto table lists Atocha 6:00-23:30 and Cibeles 0:00-5:40 and has no sentence on the night service or on a daytime stop at Cibeles; the text names no night departure point and only Atocha for the return.
+# Re-check: Aena's train page names only line C1 at T4 (not C10); the text follows Aena.
+# Re-check: museoreinasofia.es showed its daily hours without labels in the automated read, so the text gives no daily hours for the museum.
+# Re-check: patrimonionacional.es loads its hours with JavaScript (not read), so the Palácio Real's hours and closed days rest on the tourism page.
+# Re-check: opening hours change with the season and the year (metro, bus, Palácio Real, Prado, Retiro); check them at every review.
 title: Madrid em 3 dias
 description: Puerta del Sol, Palácio Real, Prado e Retiro em três dias, com o metro, o comboio e o autocarro do aeroporto de Barajas e os dias de fecho.
 destination: MAD
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: Aena, aeroporto Adolfo Suárez Madrid-Barajas, chegar de metro (site oficial, em inglês)
     url: https://www.aena.es/en/adolfo-suarez-madrid-barajas/getting-there/underground.html
@@ -45,7 +46,7 @@ sources:
   - title: Portal das Comunidades Portuguesas, conselhos aos viajantes para Espanha
     url: https://portaldascomunidades.mne.gov.pt/pt/vai-viajar/conselhos-aos-viajantes/europa/espanha
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
 Os voos de Portugal para Madrid chegam ao aeroporto Adolfo Suárez Madrid-Barajas, a cerca de 12 km do centro. Em três dias vês o centro histórico, o Palácio Real, dois museus e o Parque do Retiro.
@@ -56,7 +57,7 @@ O aeroporto tem quatro terminais: vê primeiro a qual chegas.
 
 - **Metro:** a linha 8 liga Nuevos Ministerios às estações Aeropuerto T1-T2-T3, no Terminal 2, e Aeropuerto T4. Funciona todos os dias das 6:05 às 2:00. Nas estações do aeroporto aplica-se um suplemento ao bilhete.
 - **Comboio:** a linha C1 dos comboios suburbanos sai do T4, no piso -1, e passa por Chamartín, Atocha e Príncipe Pío.
-- **Autocarro:** o Exprés Aeropuerto (linha 203) liga os terminais T1, T2 e T4 a Cibeles e à estação de Atocha, 24 horas por dia. De dia passa a cada 15 a 20 minutos e demora 30 a 40 minutos desde Atocha, conforme o terminal. Entre as 0:00 e as 5:40 parte de Cibeles, a cada 35 minutos.
+- **Autocarro:** o Exprés Aeropuerto (linha 203) liga os terminais T1, T2 e T4 a Cibeles e à estação de Atocha, 24 horas por dia. De dia passa a cada 15 a 20 minutos e demora 30 a 40 minutos desde Atocha, conforme o terminal. À noite passa a cada 35 minutos.
 
 ## Dia 1: Puerta del Sol, Plaza Mayor e Palácio Real
 
@@ -78,7 +79,7 @@ O Prado abre de segunda a sábado das 10:00 às 20:00 e, ao domingo e nos feriad
 
 No Museu Reina Sofía está exposto o Guernica, de Picasso. Escolhes a hora da visita quando compras o bilhete. O museu aconselha o período entre as 14:00 e as 18:00 a quem prefere uma visita mais calma.
 
-Depois, segue até à Fonte de Cibeles, onde começa o Paseo del Arte, e à Porta de Alcalá, um monumento do século XVIII. O Exprés Aeropuerto para em Cibeles e em Atocha: apanha-o aí para voltar ao aeroporto.
+Depois, segue até à Fonte de Cibeles, onde começa o Paseo del Arte, e à Porta de Alcalá, um monumento do século XVIII. O Exprés Aeropuerto para em Atocha: apanha-o aí para voltar ao aeroporto.
 
 ## Antes de ires
 
