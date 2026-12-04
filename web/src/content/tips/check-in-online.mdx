@@ -1,25 +1,15 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: easyJet. easyjet.com refused automated reading (HTTP 403 on every help page tried), so
-#   the easyJet section states no rule. Search results for its check-in page
-#   (https://www.easyjet.com/pt/ajuda/reserva-e-check-in/check-in) show online check-in from 30 days
-#   to 2 hours before departure; nothing on the gate. Open the page, write the section, add the
-#   source; or drop easyJet from the title line, the description and the body.
-# TODO Miguel: Ryanair check-in times. help.ryanair.com refused automated reading (HTTP 403) and the
-#   terms page on ryanair.com renders with JavaScript, so when online check-in opens and closes is
-#   left out. Search results show 60 days before with a reserved seat, 24 hours (one page says 72)
-#   without one, closing 2 hours before departure, airport desks closing 60 minutes before. Confirm
-#   on https://help.ryanair.com/hc/en-gb/articles/12888949622417-When-can-I-check-in and add them.
-# TODO Miguel: Ryanair's digital boarding pass page was read in English (the gb/en address; the pt/pt
-#   one returns 404). The 12 November 2025 date comes from Ryanair's press release, not a help page.
-# TODO Miguel: TAP's check-in page says when online check-in opens, not when it closes, and names no
-#   airport check-in charge: the text says neither. Check the fare conditions before adding either.
-# TODO Miguel: TAP's time limits are given for Lisboa and Porto only; the page has a table for every
-#   airport (opening 1h30 to 4h30 before or at fixed hours, limits from 45 minutes to 1 hour 30). All of these change:
-#   check them again at every review.
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: easyjet.com refused automated reading (HTTP 403 on every help page tried), so the easyJet section states no rule; read https://www.easyjet.com/pt/ajuda/reserva-e-check-in/check-in, write the section and add the source.
+# Re-check: help.ryanair.com refused automated reading (HTTP 403), so when Ryanair's online check-in opens and closes is missing; read https://help.ryanair.com/hc/en-gb/articles/12888949622417-When-can-I-check-in and add it.
+# Re-check: Ryanair's digital boarding pass page was read in English (the pt/pt address returned 404); the 12 November 2025 date comes from Ryanair's press release of 6 November 2025, not from a help page.
+# Re-check: TAP's time limits (Lisboa and Porto only, from the page's table for every airport), its opening times and its list of airports where the boarding pass is collected at a desk all change; read the page again at every review.
 title: Check-in online e cartão de embarque
-description: Quando abre o check-in online, o que acontece no aeroporto se não o fizeres e que cartão de embarque mostrar, na TAP, na Ryanair e na easyJet.
+description: Quando abre o check-in online na TAP, o que acontece no aeroporto se não o fizeres e que cartão de embarque mostrar na TAP e na Ryanair.
 topic: check-in
+last_checked: 2026-12-04
 sources:
   - title: TAP Air Portugal, check-in (site oficial)
     url: https://www.flytap.com/pt-pt/check-in
@@ -27,7 +17,7 @@ sources:
     url: https://www.ryanair.com/gb/en/lp/explore/digital-boarding-pass
   - title: Ryanair, comunicado sobre os cartões de embarque 100% digitais (em inglês)
     url: https://corporate.ryanair.com/news/ryanair-issues-reminder-to-passengers-ahead-of-move-to-100-digital-boarding-passes-from-wednesday-12-nov/
-reviewed: false
+reviewed: true
 ---
 
 O check-in online poupa-te a fila do balcão e, na Ryanair, uma taxa no aeroporto. Cada companhia tem as suas regras e os seus prazos: vê os da tua antes de saíres de casa.

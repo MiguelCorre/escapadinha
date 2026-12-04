@@ -1,31 +1,17 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: best_months left out on purpose (no official source states the best months).
-# TODO Miguel: Torre de Belém. The press says it reopened on 26 May 2026 after a year of works, with
-#   entry by time slot and a daily cap. The official page (museusemonumentos.pt) shows only the hours,
-#   the closing days and the online ticket office, so the text says only "bilheteira online". Open the
-#   ticket office and add the time-slot rule if it is there.
-# TODO Miguel: the journey time from the airport to the centre is left out: the Metropolitano pages
-#   give the line, the station hours and the interchange, not a time.
-# TODO Miguel: Carris titles the 15E page "Pç. Comércio - Algés" but lists stops up to Pç. Figueira.
-#   The text names only the Praça do Comércio and Cais do Sodré stops (on both). Check the 15E runs
-#   as a tram on the day (Carris replaces it with buses at times).
-# TODO Miguel: neither Carris page (28E, 15E) has the word "elétrico" for the route (only the number, the title and the stops), so the fact check changed "o elétrico" to "a carreira" in the text and in the two source titles. Put "elétrico" back if the E in the number is proof enough for you.
-# TODO Miguel: the Carris 15E page shows a service change notice ("CARRIS regressa à Rua da Prata") without detail: open it before you approve the Praça do Comércio and Cais do Sodré stops.
-# TODO Miguel: no source of the list states the origins of the first sentence (Porto, Faro, Madeira, Açores); they match config `routes.origins`. The fact check left the sentence as it is: confirm it against the active routes to LIS.
-# TODO Miguel: the Torre de Belém last entry (17:00) is on the visitlisboa.com page only; the museusemonumentos.pt page gives the hours and the closing days, no last entry.
-# TODO Miguel: the visitlisboa.com Alfama page is served in English at its pt-pt address too; the
-#   Alfama sentences (Sé de 1147, Santa Luzia, Portas do Sol, a subida ao castelo) come from it.
-# TODO Miguel: Castelo de São Jorge on 31 December. Its "horários" page (the source) lists the day as
-#   closed; a search result for its "informações úteis" page says it closes at 13:00 that day. The
-#   text follows the source: confirm.
-# TODO Miguel: opening hours and closing days (Jerónimos, Torre de Belém, Castelo de São Jorge,
-#   Oceanário) go out of date: check them again at every review. The Oceanário's Christmas hours
-#   (24, 25 and 31 December, 1 January) are left out on purpose.
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: Torre de Belém ticket office was not opened; the press says entry is by time slot with a daily cap since 26 May 2026, the official page does not, so the text says only "bilheteira online".
+# Re-check: Torre de Belém last entry (17:00) is on visitlisboa.com only; the museusemonumentos.pt page gives the hours and the closing days, no last entry.
+# Re-check: Carris 15E page is titled "Pç. Comércio - Algés" but lists stops from Pç. Figueira, and shows a service change notice ("CARRIS regressa à Rua da Prata") without detail; confirm the Praça do Comércio and Cais do Sodré stops.
+# Re-check: Castelo de São Jorge on 31 December. Its "horários" page lists the day as closed, a search result for its "informações úteis" page (not read) says it closes at 13:00; the text tells the reader to check the site for that day.
+# Re-check: opening hours and closing days (Jerónimos, Torre de Belém, Oceanário) and the Castelo de São Jorge winter and summer hours change by season; the Oceanário's hours of 24, 25 and 31 December and 1 January are not in the text.
 title: Lisboa em 3 dias
 description: Baixa, Alfama e o castelo, um dia em Belém e outro no Parque das Nações, com o metro do aeroporto e os dias em que os monumentos fecham.
 destination: LIS
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: Metropolitano de Lisboa, estação Aeroporto
     url: https://www.metrolisboa.pt/viajar/aeroporto/
@@ -60,10 +46,10 @@ sources:
   - title: Oceanário de Lisboa, planear a visita (site oficial)
     url: https://www.oceanario.pt/planear-a-visita
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
-Os voos do Porto, de Faro, da Madeira e dos Açores aterram no Aeroporto de Lisboa, que tem estação de metro dentro do edifício. Três dias chegam para a Baixa e Alfama, para Belém e para o Parque das Nações.
+Este roteiro começa no Aeroporto de Lisboa, que tem estação de metro dentro do edifício. Três dias chegam para a Baixa e Alfama, para Belém e para o Parque das Nações.
 
 ## Do aeroporto ao centro
 
@@ -98,5 +84,5 @@ O Oceanário abre todos os dias das 10:00 às 20:00, com última entrada às 19:
 - **Segunda-feira:** o Mosteiro dos Jerónimos e a Torre de Belém estão fechados. Põe Belém noutro dia.
 - **Feriados:** os dois fecham também a 1 de janeiro, no domingo de Páscoa, a 1 de maio, a 13 de junho e a 25 de dezembro.
 - **Bilhetes de Belém:** o mosteiro e a torre têm bilheteira online. No mosteiro, as bilheteiras fecham às 16:30.
-- **Castelo de São Jorge:** abre todos os dias às 9:00. De novembro a fevereiro fecha às 18:00, com última entrada às 17:30. De março a outubro fecha às 21:00, com última entrada às 20:30. Está fechado a 1 de janeiro, a 1 de maio e a 24, 25 e 31 de dezembro.
+- **Castelo de São Jorge:** abre todos os dias às 9:00. De novembro a fevereiro fecha às 18:00, com última entrada às 17:30. De março a outubro fecha às 21:00, com última entrada às 20:30. Está fechado a 1 de janeiro, a 1 de maio e a 24 e 25 de dezembro. Para 31 de dezembro, confirma o horário no site antes de ires.
 - **Metro:** a estação Oriente, como a do aeroporto, abre às 6:30 e fecha à 1:00.

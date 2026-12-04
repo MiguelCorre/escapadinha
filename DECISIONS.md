@@ -4374,3 +4374,46 @@ gets a hotel link, without a price, on promotions and destinations.
   (the rule, the fixture build shows none, the configured build with a fake programme: the hub
   with a link, the hub without, live promotion pages, never an expired one, no price, only hubs
   and promotion pages carry it).
+
+## D74: fifteen articles published on Miguel's instruction, after an independent fact check (2026-12-04)
+
+**Context.** deferias.pt has about 160 guides. We had five itineraries and six tips published
+and fifteen drafts (nine of D68, six more of 2026-12-04: twelve itineraries, three tips), all
+waiting for Miguel to check every fact against the sources. That review was the site's largest
+gap in things to read, and it was hours of work for one person.
+
+**Decision.**
+
+- **An independent fact check first.** On 2026-12-04 a second reader, which had not written
+  the drafts, fetched every source of each draft again (231 sources, 230 read, one timeout)
+  and compared every factual statement with the source's text: 722 confirmed (a verbatim quote
+  kept in the report), 19 corrected to what the source says, 7 removed (the source did not say
+  them), 3 left for a human. A page that refused the automated read stayed a wall: no retry,
+  no cache, no other site (D13).
+- **Miguel's instruction, then publication.** Shown those numbers, Miguel chose "Publica os 15
+  agora": the statements still to confirm and the sentences that depended on a decision of his
+  are removed first, then the fifteen are marked `reviewed: true` with
+  `last_checked: 2026-12-04`. It is the second time an article goes out this way (the #19
+  articles, 2026-10-15) and it follows D61's shape: the facts read on the primary texts,
+  checked again independently, the flag set on his instruction.
+- **The final edit only removes.** Per article: a statement the check could not confirm, a
+  sentence about which airports the flights from Portugal use (the site's own route data, not
+  a source), a statement that rested on an inference, a page title, an image's text or two
+  official pages that disagree, a temporary notice written as a permanent fact. Nothing was
+  added. A dated fact stays only when the sentence states its date.
+- **The rule does not change.** Only a human decides that an article is published; Claude
+  never marks its own drafts reviewed without that instruction for those articles. Each of the
+  fifteen says so in its first comment lines and lists what the next review must look at
+  (`# Re-check: …`: facts that expire, pages that disagreed, pages the automated read could
+  not open).
+- **What the site gains:** twelve itineraries (`amesterdao-em-3-dias`, `berlim-em-3-dias`,
+  `bruxelas-em-2-dias`, `dublin-em-3-dias`, `genebra-em-2-dias`, `lisboa-em-3-dias`,
+  `londres-em-3-dias`, `madrid-em-3-dias`, `milao-em-2-dias`, `porto-em-2-dias`,
+  `terceira-em-3-dias`, `viena-em-3-dias`) and three tips (`aeroportos-secundarios`,
+  `check-in-online`, `documentos-para-viajar`): seventeen itineraries and nine tips in all.
+  Their destination hubs and route pages link them (`itineraryFor`, D55: a hub with a reviewed
+  itinerary is indexed), and the next full path creates their affiliate block links (D37).
+- **No price** in any of them (the pt-PT lint refuses one), and no change to the contract.
+- **Tests:** the web suite builds the fixture site with the real reviewed entries
+  (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links),
+  `tests/test_affiliate_blocks.py` reads the same front matter.

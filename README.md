@@ -1133,6 +1133,15 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   breaks the fixture build, the web tests or the committed fixtures. The old "guia rápido" is now
   the tip `web/src/content/tips/voos-baratos.mdx` (`/dicas/voos-baratos/`, approved 2026-10-15;
   `legacy_path: /guias/voos-baratos-dicas/`).
+- **The D74 articles:** twelve itineraries (`amesterdao-em-3-dias`, `berlim-em-3-dias`,
+  `bruxelas-em-2-dias`, `dublin-em-3-dias`, `genebra-em-2-dias`, `lisboa-em-3-dias`,
+  `londres-em-3-dias`, `madrid-em-3-dias`, `milao-em-2-dias`, `porto-em-2-dias`,
+  `terceira-em-3-dias`, `viena-em-3-dias`) and three tips (`aeroportos-secundarios`,
+  `check-in-online`, `documentos-para-viajar`), written on 2026-12-04 from official sources,
+  checked again against every source by an independent read the same day (722 statements
+  confirmed, 19 corrected, 7 removed) and published on Miguel's instruction, with the
+  statements still to confirm removed first. Each file's `# Re-check:` lines say what the next
+  review looks at.
 - **The #19 articles:** five itineraries (`barcelona-em-3-dias`, `paris-em-4-dias`,
   `roma-em-3-dias`, `madeira-em-3-dias`, `sao-miguel-em-3-dias`: the five destinations with low
   prices in the latest run) and five tips (`bagagem-de-mao`, `esim-ou-roaming`,

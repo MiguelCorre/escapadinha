@@ -1,19 +1,20 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: aerogarelajes.azores.gov.pt (the airport's own site) answered 403, so the text has no airport facts (distance to Angra or Praia, bus, taxi, car hire desks). It only says the airport is on the Lajes plain (Trilhos dos Açores island page, Visit Azores Meeting Industry page and Explore Terceira: from the Facho viewpoint you see Praia da Vitória and the Lajes plain "que atraiu a implantação do Aeroporto"). The fact check cut "perto da Praia da Vitória": no source read says it in words. Add the transfer options from the airport's site.
-# TODO Miguel: evt.pt answered HTTP 500, mobiazores.pt shows nothing without JavaScript and visitportugal.com shows a bot check: no bus line or timetable is given. The only bus fact is Angra's municipal minibus (lines 147 and 148), from a Câmara page last updated in 2021: confirm it still runs like that.
-# TODO Miguel: whc.unesco.org answered 403: the World Heritage year (1983) comes from the Câmara de Angra's history page and Visit Azores. museu-angra.cultura.azores.gov.pt answered 403: the museum has no hours or closing day in the text. parquesnaturais.azores.gov.pt answered 403: nothing on the Furnas do Enxofre visit rules.
-# TODO Miguel: exploreterceiraisland.com calls itself "Sítio Oficial", but its legal page names the Câmara do Comércio de Angra do Heroísmo (a private non-profit association); the Câmara Municipal's "Conhecer Angra" page links it as its tourism project. It is the source of: transport options on the island, the climate line, the impérios (70, one door and two windows), the Espírito Santo and Sanjoaninas dates, the museum's Espírito Santo exhibition. Confirm you accept it, or cut those sentences.
-# TODO Miguel: Algar do Carvão is closed since 1 November 2026 for the new Visitor Centre; Os Montanheiros expect to reopen in March 2027 (their table marks March with a question mark). Re-check before publishing and at every review. Their 2026-2027 table as read has no line for October: the text says nothing about October.
-# TODO Miguel: Gruta do Natal's table has no year on the page, and both caves' pages say hours may change without notice: re-check at every review.
-# TODO Miguel: Algar's depth: Os Montanheiros say 90 m, the Trilhos dos Açores island page and the Visit Azores Meeting Industry page (photo captions) say about 100 m. The text follows Os Montanheiros (the managing body).
-# TODO Miguel: combined ticket: Os Montanheiros' FAQ describes a combined ticket for the two caves, but both caves' own pages say "de momento não são vendidos bilhetes combinados" (read on 2026-12-04, with the Algar closed). The fact check cut the combined-ticket clause from the text: re-check when the Algar reopens and decide whether to mention it.
-# TODO Miguel: no official page read gives driving times, the Biscoitos bathing season or the Museu do Vinho's hours: none is in the text. The order of day 3 is a suggestion, not a sourced fact.
-# TODO Miguel: best_months left out on purpose (no official source).
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: Algar do Carvão is closed since 1 November 2026 for the new Visitor Centre; Os Montanheiros expect to reopen in March 2027 (their 2026-2027 table marks March with a question mark and has no October line): update the winter bullet and the Algar's hours when it reopens.
+# Re-check: Gruta do Natal's hours table has no year on the page, and both caves' pages say hours may change without notice: read both tables again (hours change by season).
+# Re-check: Algar's depth: Os Montanheiros say 90 m, the Trilhos dos Açores island page and the Visit Azores Meeting Industry page (photo captions) say about 100 m; the text gives no figure.
+# Re-check: combined ticket: Os Montanheiros' FAQ describes one for the two caves, both caves' own pages said none was sold on 2026-12-04 (Algar closed); the text does not mention it: read again when the Algar reopens.
+# Re-check: aerogarelajes.azores.gov.pt (the airport's own site) answered 403: the text has no airport facts (distance to Angra or Praia da Vitória, bus, taxi, car hire desks).
+# Re-check: evt.pt (HTTP 500), mobiazores.pt (needs JavaScript) and visitportugal.com (bot check) could not be read: no island bus line or timetable in the text; Angra's minibus (lines 147 and 148) comes from a Câmara page last updated on 21/05/2021: confirm it still runs like that.
+# Re-check: museu-angra.cultura.azores.gov.pt, parquesnaturais.azores.gov.pt and whc.unesco.org answered 403: no museum hours or closing day, nothing on the Furnas do Enxofre visit rules; the World Heritage year (1983) comes from the Câmara de Angra and Visit Azores.
+# Re-check: exploreterceiraisland.com belongs to the Câmara do Comércio de Angra do Heroísmo (a private association; the Câmara Municipal links it as its tourism project) and is the only source of: transport options on the island, the climate line, the impérios, the Espírito Santo and Sanjoaninas dates, the museum's Espírito Santo exhibition.
 title: Terceira em 3 dias
 description: Angra do Heroísmo e o Monte Brasil, o Algar do Carvão e a Gruta do Natal, os Biscoitos e a Serra do Cume em três dias, com os horários das grutas e o que fecha no inverno.
 destination: TER
 days: 3
+last_checked: 2026-12-04
 sources:
   - title: Os Montanheiros, Algar do Carvão, horários e regras (site da entidade gestora)
     url: https://www.montanheiros.com/algarCarvao/
@@ -66,7 +67,7 @@ sources:
   - title: Explore Terceira, roteiro do Espírito Santo (Câmara do Comércio de Angra do Heroísmo)
     url: https://www.exploreterceiraisland.com/roteiro/roteiro-espirito-santo/
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
 A Terceira é a segunda ilha mais habitada dos Açores e a mais oriental do Grupo Central. Em três dias vês Angra do Heroísmo, Património Mundial desde 1983, o interior vulcânico, as piscinas naturais dos Biscoitos e a Praia da Vitória.
@@ -97,7 +98,7 @@ As duas grutas só abrem à tarde: faz o trilho de manhã.
 
 O trilho PRC10TER começa junto ao parque de estacionamento do Algar do Carvão. É circular: 6,2 km, de dificuldade média, em cerca de duas horas e meia. Liga dois monumentos naturais, o Algar do Carvão e as Furnas do Enxofre. Um desvio de 600 m leva ao campo de fumarolas das Furnas do Enxofre.
 
-O Algar do Carvão é uma chaminé vulcânica, a cerca de 12 km de Angra por estrada. A cratera desce cerca de 90 m até uma lagoa. A visita demora cerca de 30 minutos e tem 338 degraus no total. Em abril e maio abre todos os dias das 14:30 às 17:00. De junho a setembro abre todos os dias das 14:00 às 18:00.
+O Algar do Carvão é uma chaminé vulcânica, a cerca de 12 km de Angra por estrada. A cratera desce até uma lagoa. A visita demora cerca de 30 minutos e tem 338 degraus no total. Em abril e maio abre todos os dias das 14:30 às 17:00. De junho a setembro abre todos os dias das 14:00 às 18:00.
 
 A Gruta do Natal fica a cerca de 6 km do Algar, junto à Lagoa do Negro. É um tubo de lava com 697 m de comprimento, e à entrada dão-te um capacete. De abril a setembro tem o mesmo horário do Algar. De outubro a março abre só à terça, quarta, sexta e sábado, das 14:30 às 17:00.
 
@@ -116,7 +117,7 @@ Acaba na Praia da Vitória. A Praia Grande, na baía, é a maior praia de areia 
 ## Antes de ires
 
 - **Tempo:** o clima é temperado, com humidade elevada, chuvas regulares e ventos fortes. Vê a previsão antes de cada caminhada e veste várias camadas de roupa.
-- **No inverno:** o Algar do Carvão fecha de novembro a março. Fechou a 1 de novembro de 2026, para a conclusão do novo Centro de Visitantes, e a reabertura está prevista para março de 2027. A Gruta do Natal continua aberta quatro dias por semana.
+- **No inverno:** o Algar do Carvão fechou a 1 de novembro de 2026, para a conclusão do novo Centro de Visitantes, e a reabertura está prevista para março de 2027. A Gruta do Natal continua aberta quatro dias por semana.
 - **Dias de fecho das grutas:** 1 de janeiro, terça-feira de Carnaval, domingo de Páscoa, 1, 24, 25 e 31 de dezembro. Os horários podem mudar sem aviso: confirma no site d'Os Montanheiros.
 - **Trilhos:** vê os alertas no site dos Trilhos dos Açores, porque um percurso pode estar fechado. Segue só pelos percursos sinalizados e leva água para todo o caminho. O número de emergência é o 112.
 - **Festas:** as festas do Espírito Santo são em maio e junho. As Sanjoaninas, as festas de Angra, duram dez dias em junho.

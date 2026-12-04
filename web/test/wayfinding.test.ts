@@ -14,7 +14,9 @@ import { NAV, navSection } from "../src/lib/nav";
 import { pagePromotions } from "../src/lib/promotion";
 import { tipsForTrip } from "../src/lib/related";
 import { destinationsFrom } from "../src/lib/routes";
+import { itinerarySchema } from "../src/lib/content";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
+import { entries } from "./content-entries";
 import { builtPages, page, text } from "./html";
 
 const data = loadSiteData(FIXTURES_DIR);
@@ -203,9 +205,13 @@ describe("under a promotion (D67)", () => {
     for (const a of tips) expect(a.getAttribute("href")).toMatch(/^\/dicas\/[a-z0-9-]+\/$/);
     // No price in the block (it is content, D33).
     expect(text(plan)).not.toMatch(/€/);
-    // Milão has no itinerary in the fixtures: no such line, the rest stays.
+    // Milão has no test-only itinerary: the line shows only a real reviewed one (read from
+    // the files, D74), else there is no such line; the rest stays.
     const milan = page(LIVE).querySelector("[data-plan]")!;
-    expect(milan.querySelector("[data-itinerary]")).toBeNull();
+    const real = entries("itineraries", itinerarySchema).filter((e) => e.built && e.data.destination === "MIL");
+    const line = milan.querySelector("[data-itinerary] a");
+    if (real.length === 0) expect(line).toBeNull();
+    else expect(real.map((e) => e.path)).toContain(line!.getAttribute("href"));
     expect(milan.querySelector('a[href="/destinos/milao/"]')).not.toBeNull();
   });
 

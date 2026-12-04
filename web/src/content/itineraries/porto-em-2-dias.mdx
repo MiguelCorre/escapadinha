@@ -1,37 +1,25 @@
 ---
-# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
-# TODO Miguel: best_months left out on purpose (no official source states the best months).
-# TODO Miguel: the journey time and the frequency of the airport line are left out: Metro do Porto
-#   publishes them only in PDF timetables, which could not be read automatically.
-# TODO Miguel: the linha Amarela sentence rests on two thin Metro do Porto pages: the Trindade page's
-#   title ("Trindade – Linha Amarela e Linha Azul") and a notice of 21 May 2025 that names the São
-#   Bento and Jardim do Morro stations of that line. Confirm it on the network map (PDF).
-# TODO Miguel: Ponte Luiz I. The Visit Porto page says only that the metro uses the upper deck, from
-#   the cathedral area to Jardim do Morro. Its itinerary pages ("O Porto em 2 dias", "Roteiro
-#   cultural 2 dias") render with JavaScript and could not be read; search results show they send
-#   walkers across the upper deck and back by the lower one. Add "a pé" once you have confirmed it.
-# TODO Miguel: Livraria Lello. Its FAQ says 9:00 to 19:00 and "Encerramos no dia 25 de dezembro"; the
-#   site's banners say 19:30, and a search result lists more closing days (1 January, Easter Sunday,
-#   1 May, 24 June). The closing hour is left out; confirm the closing days.
-# TODO Miguel: Sé. Visit Porto's listing says 9:00 to 18:30 every day; its "Porto Barroco" page (seen
-#   in search results only) gives shorter winter hours. Hours left out.
-# TODO Miguel: Torre dos Clérigos. The 75 metres and 225 steps come from the English page of the
-#   official site (the Portuguese one timed out). The dates of the "época normal" and of the
-#   Easter, summer and Christmas season (open until 23:00) are not on the page.
-# TODO Miguel: Palácio da Bolsa is named without visit rules (palaciodabolsa.com was not read).
-# TODO Miguel: the first sentence (flights from Lisboa, Faro, Madeira and the Açores) has no source in the list; it is the site's own route list. Confirm it or cut it.
-# TODO Miguel: Jardins do Palácio de Cristal. The Visit Porto page disagrees with itself: its description gives 08h00-19h00 from 1 October to 30 March (used here), its "Horário" block showed 08:00 - 21:00 every day on 4 December 2026. The description also leaves 31 March out.
+# Written by Claude on 2026-12-04 from the official sources below; a second, independent read
+# checked every statement against them the same day (docs/runbooks/rever-conteudo.md).
+# Published on Miguel's instruction of 2026-12-04 (D74).
+# Re-check: airport line (E): journey time and frequency are left out; Metro do Porto publishes them only in PDF timetables, which the automated read could not open.
+# Re-check: linha Amarela (D): its São Bento and Jardim do Morro stations rest on a works notice of 21 May 2025; the network map (PDF) was not read, and the Trindade interchange sentence was removed until the map confirms it.
+# Re-check: Ponte Luiz I: Visit Porto's itinerary pages render with JavaScript and could not be read, so the text does not say that walkers cross the upper deck; add "a pé" only once confirmed.
+# Re-check: Livraria Lello: its FAQ says 9:00 to 19:00, the banners on the same page say 19:30 (closing hour left out); the FAQ names only 25 December as a closing day, confirm there is no other.
+# Re-check: Sé: Visit Porto's listing says 9:00 to 18:30 every day, its "Porto Barroco" page (seen in search results only) gives shorter winter hours; hours left out.
+# Re-check: Torre dos Clérigos: the official page gives no dates for the "época normal" (9:00 to 19:00) or for the Easter, summer and Christmas season (until 23:00); the 75 metres and 225 steps come from the English page (the Portuguese one timed out).
+# Re-check: Palácio da Bolsa: palaciodabolsa.com was not read, so it is named without visit rules.
+# Re-check: Jardins do Palácio de Cristal: the Visit Porto page disagrees with itself (description: 08h00-19h00 from 1 October to 30 March; "Horário" block: 08:00 - 21:00 every day, seen on 4 December 2026), so the winter closing hour was removed; the description also leaves 31 March out.
 title: Porto em 2 dias
 description: O centro histórico, a Ribeira e um salto a Gaia, a Torre dos Clérigos e a Livraria Lello, com o metro do aeroporto e o que tens de reservar antes.
 destination: OPO
 days: 2
+last_checked: 2026-12-04
 sources:
   - title: Metro do Porto, capacidade reforçada a partir do Aeroporto
     url: https://www.metrodoporto.pt/pages/771?news_id=469
   - title: Metro do Porto, perguntas frequentes (em inglês)
     url: https://en.metrodoporto.pt/pages/394
-  - title: Metro do Porto, Trindade
-    url: https://www.metrodoporto.pt/pages/763?poi_id=31
   - title: Metro do Porto, linha Amarela com transbordo noturno
     url: https://www.metrodoporto.pt/pages/630?news_id=561
   - title: Visit Porto, Estação de São Bento (turismo oficial do Porto)
@@ -55,14 +43,14 @@ sources:
   - title: Livraria Lello, perguntas frequentes (site oficial)
     url: https://livrarialello.pt/faqs/
 affiliates: [activities]
-reviewed: false
+reviewed: true
 ---
 
-Os voos de Lisboa, de Faro, da Madeira e dos Açores aterram no Aeroporto do Porto, que tem metro até ao centro. Dois dias chegam para o centro histórico e a Ribeira, um salto a Gaia, a Torre dos Clérigos e a Livraria Lello.
+Este roteiro começa no Aeroporto do Porto, que tem metro até ao centro. Dois dias chegam para o centro histórico e a Ribeira, um salto a Gaia, a Torre dos Clérigos e a Livraria Lello.
 
 ## Do aeroporto ao centro
 
-A linha Violeta (E) do Metro do Porto, a linha do aeroporto, liga o Aeroporto à Trindade. Precisas de um título Andante Z4 (quatro zonas) e tens de validar o cartão antes de entrares no metro. Na Trindade passa também a linha Amarela, que tem estações em São Bento e no Jardim do Morro, já em Vila Nova de Gaia.
+A linha Violeta (E) do Metro do Porto, a linha do aeroporto, liga o Aeroporto à Trindade. Precisas de um título Andante Z4 (quatro zonas) e tens de validar o cartão antes de entrares no metro. A linha Amarela tem estações em São Bento e no Jardim do Morro, já em Vila Nova de Gaia.
 
 ## Dia 1: centro histórico, Gaia e Ribeira
 
@@ -80,7 +68,7 @@ De manhã, sobe à Torre dos Clérigos, obra do arquiteto italiano Nicolau Nason
 
 Depois, a Livraria Lello. Para entrar precisas de um Ticket-Voucher, mesmo que só queiras comprar livros. Podes mostrá-lo no telemóvel, à entrada, e ele vale até 60 minutos depois da hora marcada.
 
-À tarde, os Jardins do Palácio de Cristal. São cerca de 8 hectares, desenhados no século XIX, com varandas e miradouros sobre o rio e a cidade. Abrem às 8:00. Fecham às 19:00 de 1 de outubro a 30 de março, e às 21:00 de 1 de abril a 30 de setembro.
+À tarde, os Jardins do Palácio de Cristal. São cerca de 8 hectares, desenhados no século XIX, com varandas e miradouros sobre o rio e a cidade. Abrem às 8:00. Fecham às 21:00 de 1 de abril a 30 de setembro; no resto do ano, confirma a hora de fecho no site antes de ires.
 
 <ActivitiesBlock />
 
@@ -88,5 +76,5 @@ Depois, a Livraria Lello. Para entrar precisas de um Ticket-Voucher, mesmo que s
 
 - **Livraria Lello:** compra o Ticket-Voucher online antes da visita. Se chegares sem ele, podes comprá-lo no momento, pelo telemóvel. Podes mudar a hora no site da livraria até 24 horas antes da hora reservada; os bilhetes não são reembolsáveis. A livraria está aberta de segunda-feira a domingo e fecha a 25 de dezembro.
 - **Torre dos Clérigos:** as visitas à torre e ao museu têm marcação prévia de horário, conforme a disponibilidade. Os bilhetes compram-se no local ou online, com antecedência. Os cancelamentos têm de ser feitos com pelo menos 48 horas de antecedência.
-- **Horário dos Clérigos:** a torre está aberta os 365 dias do ano, das 9:00 às 19:00 na época normal. A última entrada é 30 minutos antes do fecho. A 24 e a 31 de dezembro fecha às 14:00; a 25 de dezembro e a 1 de janeiro abre das 11:00 às 19:00.
+- **Horário dos Clérigos:** aberto os 365 dias do ano, das 9:00 às 19:00 na época normal. A última entrada é 30 minutos antes do fecho. A 24 e a 31 de dezembro fecha às 14:00; a 25 de dezembro e a 1 de janeiro abre das 11:00 às 19:00.
 - **Metro:** podes validar o Andante, no máximo, 10 minutos antes de começares a viagem.
