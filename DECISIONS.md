@@ -4292,3 +4292,34 @@ partner's search), and nothing on the home page led to it by name.
   position, every origin, every option an existing route page, hidden lists, the fallback
   links, no price, the script's sources), `scale.test.ts` (the full-size build: every active
   route is an option, every option a built page).
+
+## D72: an alerts page that explains the feed (2026-12-04)
+
+**Context.** deferias.pt sends alerts through an account, a newsletter, WhatsApp and Telegram.
+We have one channel a visitor can follow without us holding anything of theirs: the Atom feed
+of the live promotions (D67). The home page and `/promos/` linked the feed itself, and a feed
+opened in a browser shows XML: a visitor who does not know what a feed is learned nothing and
+left. Instagram and Telegram stay paused (D57) and a newsletter needs an account at a
+provider and a form: both are Miguel's decisions, not taken here.
+
+**Decision.**
+
+- **`/alertas/`** (`web/src/pages/alertas/index.astro`, names in `src/lib/alerts.ts`): what the
+  feed is, its full address to copy (`meta.base_url` + `feed.FEED_PATH`), three steps to follow
+  it in a feed reader, how many promotions it has now (`feed.feedEntries`), what it does not
+  bring (the low prices, which change several times a day and stay on the site) and that we do
+  not send e-mail or messages yet. No product is named: readers come and go.
+- **No account, no form, no script, no price:** the page changes nothing in what the privacy
+  page promises. A newsletter or a messaging channel, when Miguel decides one, gets its own
+  decision and its section here.
+- **Where it is linked:** every footer ("Como receber alertas", `[data-alerts-link]`, above the
+  feed's own link, which stays for readers and their autodiscovery), and the "follow" lines of
+  the home page and `/promos/` (`[data-follow]`), which linked the XML before. It belongs to the
+  menu's "Promoções" section (`nav.ts`).
+- **Routing:** a static page: `website/routing.STATIC` has its key (`page:/alertas/`), so the
+  path is in the history from its first deploy.
+- **Fingerprint:** web sources only: the next run takes the full path.
+- **Tests:** `web/test/alerts.test.ts` (built, indexable, the address, the count, no price, no
+  form, links to built pages, every footer, no script in the source), `feed.test.ts` (the
+  follow lines), `wayfinding.test.ts` (the footer's site map, the section),
+  `tests/test_web_build.py` (the static pages).

@@ -16,7 +16,7 @@ import TravelWindows from "../components/TravelWindows.astro";
 import { itineraries, tips } from "../collections";
 import { BRAND } from "../lib/brand";
 import { contentPath } from "../lib/content";
-import { FEED_LINK_TEXT, FEED_PATH } from "../lib/feed";
+import { ALERTS_LINK_TEXT, ALERTS_PATH } from "../lib/alerts";
 import { breakItems, ponteItems } from "../lib/explorer-data";
 import { originHighlights } from "../lib/highlights";
 import { expiredByRoute, pagePromotions, promotionDates, promotionView } from "../lib/promotion";
@@ -70,7 +70,7 @@ const reading = [
     ) : (
       <p class="notice mt-lg max-w-measure">Neste momento não há promoções ativas. Os preços são verificados várias vezes por dia e as novas promoções aparecem aqui.</p>
     )}
-    <p class="mt-md max-w-measure text-small text-muted" data-follow>Para saberes das novas promoções sem vires cá, segue-as num leitor de feeds: <a href={FEED_PATH}>{FEED_LINK_TEXT}</a>. Sem conta nem endereço de e-mail.</p>
+    <p class="mt-md max-w-measure text-small text-muted" data-follow>Para saberes das novas promoções sem vires cá, segue-as num leitor de feeds, sem conta nem endereço de e-mail: <a href={ALERTS_PATH}>{ALERTS_LINK_TEXT}</a>.</p>
   </section>
 
   <section id="partidas" class="mt-2xl" aria-labelledby="titulo-partidas" data-home-lows>

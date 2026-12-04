@@ -14,7 +14,7 @@ export interface NavItem {
 /** In menu order. "Promoções" opens the home page's live list (D60); the pontes and the school
  * breaks are the explorer's own pages; a route page sits under its origin (its breadcrumb). */
 export const NAV: NavItem[] = [
-  { key: "promos", label: "Promoções", href: "/#promocoes", prefixes: ["/promos/"] },
+  { key: "promos", label: "Promoções", href: "/#promocoes", prefixes: ["/promos/", "/alertas/"] },
   { key: "explorar", label: "Explorar", href: "/explorar/", prefixes: ["/explorar/", "/pontes/", "/ferias-escolares/"] },
   { key: "partidas", label: "Partidas", href: "/partidas/", prefixes: ["/partidas/", "/voos/"] },
   { key: "destinos", label: "Destinos", href: "/destinos/", prefixes: ["/destinos/"] },

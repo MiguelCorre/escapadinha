@@ -1,0 +1,47 @@
+---
+// Alertas (D72): how to follow the promotions with what the site has, the Atom feed
+// (src/lib/feed.ts). A feed link opened in a browser shows XML, so the pages' "follow" links
+// come here first: what a feed is, its address to copy, three steps, and what it does not do.
+// No account, no form, no script: the site still stores nothing and asks nothing. No price.
+import data from "virtual:site-data";
+import Base from "../../layouts/Base.astro";
+import { ALERTS_PATH, ALERTS_TITLE } from "../../lib/alerts";
+import { BRAND } from "../../lib/brand";
+import { FEED_LINK_TEXT, FEED_PATH, feedEntries } from "../../lib/feed";
+import { count } from "../../lib/format";
+
+const address = `${data.meta.base_url}${FEED_PATH}`;
+const live = feedEntries(data).length;
+const days = data.meta.expired_promotions_days ?? 30;
+---
+<Base
+  title={`${ALERTS_TITLE} · ${BRAND}`}
+  description="Como saber das novas promoções de voos sem visitar o site: o feed das promoções, sem conta e sem endereço de e-mail."
+  path={ALERTS_PATH}
+>
+  <article class="prose max-w-measure">
+    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">{ALERTS_TITLE}</h1>
+    <p class="text-lead text-muted">Recebe as promoções novas num leitor de feeds. Não precisas de conta e não nos dás o teu e-mail.</p>
+
+    <h2>O que é o feed</h2>
+    <p>O feed é a lista das promoções ativas, num formato que um programa lê por ti. Esse programa chama-se leitor de feeds. Quando publicamos uma promoção, o leitor mostra-a com o preço, as datas e a ligação para a página. Quando uma promoção expira, sai do feed.</p>
+    <p data-feed-count>{live > 0
+      ? `Agora o feed tem ${count(live, "promoção ativa", "promoções ativas")}.`
+      : "Agora não há promoções ativas: o feed fica vazio até à próxima."}</p>
+
+    <h2>Como seguir, em três passos</h2>
+    <ol>
+      <li>Instala um leitor de feeds no telemóvel ou no computador. Há vários gratuitos, e alguns programas de e-mail também leem feeds.</li>
+      <li>Copia este endereço: <code class="break-all" data-feed-address>{address}</code></li>
+      <li>No leitor, escolhe a opção de adicionar um feed e cola o endereço.</li>
+    </ol>
+    <p>Se abrires o endereço no navegador, vês texto técnico (XML). É normal: o feed é feito para os leitores. <a href={FEED_PATH} data-feed-open>{FEED_LINK_TEXT}</a>.</p>
+
+    <h2>O que o feed não traz</h2>
+    <p>O feed traz só as promoções, que são revistas uma a uma. Os preços baixos mudam várias vezes por dia e ficam no site: no <a href="/explorar/">explorador</a> e na página de cada <a href="/partidas/">partida</a>.</p>
+    <p>Ainda não enviamos avisos por e-mail nem por aplicações de mensagens. O site não tem contas nem newsletter, e não guarda nada no teu navegador (<a href="/privacidade/">Privacidade</a>).</p>
+
+    <h2>Sem leitor de feeds</h2>
+    <p>Guarda nos favoritos a página das <a href="/promos/">promoções recentes</a>: mostra primeiro as ativas e depois o registo dos últimos {days} dias.</p>
+  </article>
+</Base>

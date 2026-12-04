@@ -83,7 +83,7 @@ describe("the promotions feed (D67)", () => {
     expect(xml).toContain(`<updated>${data.meta.generated_at}</updated>`);
   });
 
-  it("is linked from every page's head and footer, and named on the home page and the record", () => {
+  it("is linked from every page's head and footer; the home page and the record send to the page that explains it (D72)", () => {
     for (const path of builtPages()) {
       const doc = page(path);
       const link = doc.querySelector('head link[rel="alternate"][type="application/atom+xml"]');
@@ -91,7 +91,7 @@ describe("the promotions feed (D67)", () => {
       expect(doc.querySelector(`footer a[data-feed-link][href="${FEED_PATH}"]`) !== null, path).toBe(true);
     }
     for (const path of ["/", "/promos/"]) {
-      expect(text(page(path).querySelector(`main [data-follow] a[href="${FEED_PATH}"]`)!)).toBe("Feed das promoções (Atom)");
+      expect(text(page(path).querySelector('main [data-follow] a[href="/alertas/"]')!)).toBe("Como receber alertas");
     }
   });
 });

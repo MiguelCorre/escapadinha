@@ -16,7 +16,7 @@ from test_pipeline import REPO, ctx  # noqa: F401
 from test_website import approved_deal
 
 STATIC_PAGES = ("/", "/sobre/", "/privacidade/", "/partidas/", "/destinos/", "/explorar/",
-                "/roteiros/", "/dicas/", "/promos/")
+                "/roteiros/", "/dicas/", "/promos/", "/alertas/")
 
 
 def contract_pages(data: Path) -> list[str]:
