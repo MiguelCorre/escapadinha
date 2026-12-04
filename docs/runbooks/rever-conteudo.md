@@ -77,11 +77,12 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
-### Terceira leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+### Terceira leva: doze roteiros, publicados a 4 de dezembro de 2026 (D75)
 
-Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
-(`reviewed: false`, sem `last_checked`): não estão no site. A instrução de D74 valeu para os
-quinze artigos de então e não cobre estes.
+Doze roteiros novos, para destinos com preços no site e sem roteiro. Depois de veres os
+números da verificação, decidiste publicá-los ("Publica os 12 agora"): os doze ficheiros
+têm `reviewed: true` e `last_checked: 2026-12-04`. A instrução vale para estes doze; um
+rascunho novo precisa de uma decisão nova.
 
 Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
 independente (1401 afirmações: 1353 confirmadas, 39 corrigidas, 9 removidas, nenhuma por
