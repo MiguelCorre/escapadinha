@@ -381,7 +381,15 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `airlines.<source>.blocked_hours` (meta `airlines.<source>.blocked`). Wizz Air sits behind a
   WAF challenge: not a source. Deals from an airline source link to the airline
   (`affiliate_url` = the observation's `deep_link`, no partner API; the site shows
-  `link_kind: airline` with `labels.disclosure.direct`, never the affiliate disclosure); the
+  `link_kind: airline` with `labels.disclosure.direct`, never the affiliate disclosure). An
+  airline's own offer is a low-price row too (D70): the rule keeps one offer per trip, the
+  cheapest of any priced source; `low-prices/<ORIGIN>.json` rows end with `link_kind`
+  (`site_data._low_row`: `airline` = the observation's own https link, never a partner link,
+  `pipeline.low_price_links` gets the partner rows only), and the row itself
+  (`low-prices.ts`, `cta.airlineLink`: "Ver voo na <companhia>") prints the direct disclosure
+  (`[data-direct]`, from `Places.direct`; without the label no airline button) and "Preço
+  atualizado pela <companhia> a …" instead of "Encontrado por um viajante"; a route page's
+  list shows the partner's disclosure only with a partner row (`LowPriceList.astro`). The
   recheck and `price_now` judge a deal at **its own source only** (`_fetch_trip_month`,
   `run_recheck`); another source's price of the same trip is `pipeline.also_seen`, a comparison
   shown on the review pages and the promotion page (`also_seen`, each price on its `data-obs`),

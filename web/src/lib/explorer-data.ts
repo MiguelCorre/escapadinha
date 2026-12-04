@@ -57,7 +57,13 @@ export function placesFor(data: SiteData, iata: string,
     const airline = r[7] ? data.labels.airlines[r[7]] : undefined;
     if (r[7] && airline) airlines[r[7]] = airline;
   }
-  return { origin: iata, cities, airports, airlines, paths };
+  // D70: an airline's own row prints the direct disclosure; a build without the label fails
+  // here, as a promotion's airline button does (cta.bookingCta).
+  const direct = data.labels.disclosure.direct ?? null;
+  if (!direct && rows.some((r) => r[14] === "airline")) {
+    throw new Error("labels.json has no disclosure.direct for an airline's low-price row (D70)");
+  }
+  return { origin: iata, cities, airports, airlines, paths, direct };
 }
 
 /** /explorar/dados/<ORIGIN>.json. Every row's link passes the booking-link rule here, at build
