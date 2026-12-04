@@ -77,6 +77,34 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
+### Quarta leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+
+Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
+(`reviewed: false`, sem `last_checked`): não estão no site. As instruções de D74 e de D75
+valeram para os artigos de então e não cobrem estes.
+
+Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
+independente (1348 afirmações: 1292 confirmadas, 49 corrigidas, 7 removidas, nenhuma por
+confirmar; 380 fontes lidas) e uma edição final que só remove (inferências, páginas oficiais
+que se contradizem, avisos temporários, horários sem data ou que acabam este mês). O
+relatório é `output/review/verificacao-2026-12-04-quarta-leva.html` (fora do git). No topo de
+cada ficheiro, as linhas `# Re-check:` dizem o que ver na próxima revisão.
+
+| Ficheiro | Página no servidor local |
+|---|---|
+| `itineraries/copenhaga-em-3-dias.mdx` | `/roteiros/copenhaga-em-3-dias/` |
+| `itineraries/malta-em-3-dias.mdx` | `/roteiros/malta-em-3-dias/` |
+| `itineraries/atenas-em-3-dias.mdx` | `/roteiros/atenas-em-3-dias/` |
+| `itineraries/florenca-em-2-dias.mdx` | `/roteiros/florenca-em-2-dias/` |
+| `itineraries/munique-em-3-dias.mdx` | `/roteiros/munique-em-3-dias/` |
+| `itineraries/zurique-em-2-dias.mdx` | `/roteiros/zurique-em-2-dias/` |
+| `itineraries/nice-em-2-dias.mdx` | `/roteiros/nice-em-2-dias/` |
+| `itineraries/lyon-em-2-dias.mdx` | `/roteiros/lyon-em-2-dias/` |
+| `itineraries/bordeus-em-2-dias.mdx` | `/roteiros/bordeus-em-2-dias/` |
+| `itineraries/istambul-em-3-dias.mdx` | `/roteiros/istambul-em-3-dias/` |
+| `itineraries/estocolmo-em-3-dias.mdx` | `/roteiros/estocolmo-em-3-dias/` |
+| `itineraries/frankfurt-em-2-dias.mdx` | `/roteiros/frankfurt-em-2-dias/` |
+
 ### Terceira leva: doze roteiros, publicados a 4 de dezembro de 2026 (D75)
 
 Doze roteiros novos, para destinos com preços no site e sem roteiro. Depois de veres os
