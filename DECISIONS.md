@@ -4493,3 +4493,48 @@ about 160 guides. Destinations with prices on the site still had no itinerary.
 - **Tests:** the web suite builds the fixture site with the real reviewed entries
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
   `tests/test_affiliate_blocks.py` reads the same front matter.
+
+## D77: eleven more itineraries published on Miguel's instruction; the Dubai draft waits (2026-12-04)
+
+**Context.** After D76 the site had forty-one itineraries and nine tips; deferias.pt has
+about 160 guides. Destinations with prices on the site still had no itinerary.
+
+**Decision.**
+
+- **Eleven itineraries for destinations with prices:** `nova-iorque-em-3-dias`,
+  `luxemburgo-em-2-dias`, `manchester-em-2-dias`, `bristol-em-2-dias`, `faro-em-2-dias`,
+  `hamburgo-em-2-dias`, `varsovia-em-3-dias`, `bilbau-em-2-dias`, `toulouse-em-2-dias`,
+  `colonia-em-2-dias`, `basileia-em-2-dias`. Fifty-two itineraries and nine tips in all.
+- **D74's process, whole, before Miguel was asked,** for twelve drafts (the eleven and
+  `dubai-em-3-dias`). A writer per draft, from official pages only, read that day (a page
+  that refused the automated read stayed a wall, D13; text on a page addressed to automated
+  readers was treated as data and that page left unused). Then a second reader per draft,
+  which had not written it, fetched every listed source again (404 of 404 read) and compared
+  every statement with the source's text: 1359 statements, 1313 confirmed with the source's
+  words, 44 corrected to what the source says, 2 removed, none left for a human (the eleven
+  alone: 1241 statements, 1201 confirmed, 38 corrected, 2 removed; 375 sources). Then a final
+  edit that only removes, and a review pass over what it left as doubtful: hours and closures
+  dated December 2026 to February 2027, hours from a page last modified years ago, two
+  official pages (or two pages of one site) that disagree, an operator's own frequency, a
+  count from the tourism board alone, the writer's own unit conversions, place names that
+  came from a paraphrase. Eight sources left the lists because no statement used them any
+  more; the Puente de Vizcaya operator's site left Bilbau's because it carried a hidden
+  block of spam links. No sentence says which airports the flights from Portugal use.
+- **Miguel's instruction.** The drafts were merged as drafts first (`reviewed: false`, PR 119).
+  Shown the numbers and two warnings (the Portal das Comunidades page for the United Arab
+  Emirates carried security notices on 4 November 2026; Faro's draft has no current airport
+  transport and sends the reader to the airport's site), Miguel chose "Publica 11, Dubai
+  espera". The eleven are marked `reviewed: true` with `last_checked: 2026-12-04`.
+- **The Dubai draft waits.** `dubai-em-3-dias` stays `reviewed: false` while the Portal's page
+  carries security notices; its first comment lines say so. Publishing it needs a new
+  instruction of Miguel's, after that page is read again.
+- **The rule does not change** (D33, D74): only a human decides that an article is
+  published. The next batch is asked again, with its own numbers. Each file's first comment
+  lines say how it was written, checked and published, and its `# Re-check:` lines (at most
+  eight) say what the next review looks at.
+- **No price** in any of them, and no change to the contract. Their destination hubs and
+  route pages link them, the hubs become indexed (D55), and the next full paths create their
+  affiliate block links (D37, within the link budget).
+- **Tests:** the web suite builds the fixture site with the real reviewed entries
+  (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
+  `tests/test_affiliate_blocks.py` reads the same front matter.
