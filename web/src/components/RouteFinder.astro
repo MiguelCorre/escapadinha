@@ -1,0 +1,41 @@
+---
+// "De → Para" (D71, src/lib/route-finder.ts): a departure airport and a destination open that
+// route's page. One destination <select> per origin, built here from the contract's paths; the
+// script shows the chosen origin's and opens the chosen route (it reads the page only, stores
+// nothing, calls nobody). Without it the form stays hidden and the links to the origin pages,
+// which list every destination, stay. No price here: the route page has them, each traced.
+import data from "virtual:site-data";
+import { atPlace, count } from "../lib/format";
+import { finderOrigins } from "../lib/route-finder";
+
+const origins = finderOrigins(data);
+const articles = new Map(data.origins.origins.map((o) => [o.iata, o]));
+---
+{origins.length > 0 && (
+  <div class="mt-lg max-w-measure" data-route-finder-box>
+    <form hidden data-route-finder class="grid gap-sm border-t-[3px] border-double border-ink bg-surface p-md sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="Procurar uma rota">
+      <label class="flex flex-col gap-2xs text-small font-semibold">De
+        <select class="field" data-finder-origin>
+          {origins.map((o) => <option value={o.iata}>{o.name}</option>)}
+        </select>
+      </label>
+      <label class="flex flex-col gap-2xs text-small font-semibold">Para
+        {origins.map((o, i) => (
+          <select class="field" data-finder-destinations={o.iata} aria-label={`Destino ${atPlace("desde", articles.get(o.iata)!)}`} hidden={i > 0} disabled={i > 0}>
+            {o.destinations.map((d) => <option value={d.path}>{d.name}</option>)}
+          </select>
+        ))}
+      </label>
+      <button type="submit" class="btn min-h-11">Ver preços →</button>
+      <p class="text-small text-muted sm:col-span-3">Abre a página da rota: o preço mais baixo de agora, o calendário e o que é habitual pagar em cada mês.</p>
+    </form>
+    <p class="text-small text-muted" data-finder-fallback>Escolhe a partida para veres todos os destinos:
+      {origins.map((o, i) => <>{i > 0 && " · "}<a href={o.path}>{o.name}</a> ({count(o.destinations.length, "destino", "destinos")})</>)}.
+    </p>
+  </div>
+)}
+
+<script>
+  import { startRouteFinder } from "../lib/route-finder";
+  startRouteFinder(document);
+</script>

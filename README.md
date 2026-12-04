@@ -250,6 +250,11 @@ pair-month last gave, for `airlines.ryanair.answer_hours` (24) at most
 <copy.db>` measures both readings on a database copy, read-only
 (`docs/research/2026-12-04-airline-answers.md`).
 
+The home page has a route finder under its heading (D71): a departure airport and a
+destination open that route's page (`web/src/lib/route-finder.ts`, `RouteFinder.astro`). It is
+ours, with no price and no third party; the partner's search widget stays on route and
+destination pages (D34).
+
 Ryanair's own offers are low-price rows too (D70), under the same rule as the cache's (one
 offer per trip, the cheapest). Such a row's button opens ryanair.com ("Ver voo na Ryanair")
 and the row says "Ligação direta ao site da companhia aérea: não recebemos comissão por esta

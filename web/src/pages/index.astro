@@ -1,5 +1,6 @@
 ---
-// Home: live promotions first; then (D67) every origin with its low prices of the moment, the
+// Home: "De → Para" under the heading (D71: a departure and a destination open the route's
+// page); live promotions first; then (D67) every origin with its low prices of the moment, the
 // automatic tier, said as such, each a link to its route page, and the next long weekends; then
 // the recently expired promotions reduced to one card per route (the most recent, at most
 // meta.home_expired_max, D60) with "+ N promoções nesta rota" linking to the route page, and a
@@ -10,6 +11,7 @@ import Base from "../layouts/Base.astro";
 import ContentList from "../components/ContentList.astro";
 import OriginLows from "../components/OriginLows.astro";
 import PromotionCard from "../components/PromotionCard.astro";
+import RouteFinder from "../components/RouteFinder.astro";
 import TravelWindows from "../components/TravelWindows.astro";
 import { itineraries, tips } from "../collections";
 import { BRAND } from "../lib/brand";
@@ -56,6 +58,7 @@ const reading = [
     <p class="label text-accent">Caderno de viagem</p>
     <h1 class="mt-xs font-display text-[clamp(2.5rem,9vw,4.5rem)] leading-none tracking-[-0.01em] font-medium">Voos baratos desde Portugal</h1>
     <p class="mt-md text-lead text-muted">Promoções revistas por nós e os preços mais baixos de cada aeroporto, com as datas e o dia em que um viajante os encontrou. Estes preços desaparecem depressa: confirma sempre antes de pagar.</p>
+    <RouteFinder />
   </section>
 
   <section id="promocoes" class="mt-2xl" aria-labelledby="titulo-promocoes">

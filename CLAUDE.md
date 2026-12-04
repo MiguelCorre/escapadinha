@@ -79,6 +79,12 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - **Wayfinding and what sits next to a promotion (D67):** the menu is only `src/lib/nav.ts`
   (`NAV`, `navSection`: every section, the page's own one marked) and the footer's site map
   (`[data-site-map]`, `.foot-link`) links every origin page and section on every page. The home
+  page has "De → Para" under its heading (D71: `src/lib/route-finder.ts` `finderOrigins` /
+  `startRouteFinder`, `RouteFinder.astro`: one destination `<select>` per origin, every option
+  an active route at the contract's `path`; submitting opens the route page; **no price, no
+  booking link, no third party**: it is not the partner's search widget, which stays where D34
+  put it; the script reads the page only, stores nothing, calls nobody; without it the form
+  stays hidden and the links to the origin pages stay). The home
   page, after the live promotions, shows one `OriginLows.astro` card per origin from
   `highlights.originHighlights` (its biggest discounts among the low prices, one row per
   destination, never a route with a live promotion; with none, its cheapest routes), said to
