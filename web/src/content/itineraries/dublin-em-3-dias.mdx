@@ -1,0 +1,118 @@
+---
+# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
+# TODO Miguel: museum.ie (National Museum of Ireland) answered 403 to the automated read. What the museum shows and its free entry come from Visit Dublin's page, which lists no hours: the museum's hours and closing days are missing. Add them from museum.ie.
+# TODO Miguel: no page read gives the distance or the journey time from the airport to the centre (dublinairport.com names no route; its bus page only links a "Dublin routes" list). Both are left out. aircoach.ie failed in the automated read (redirect loop), so Aircoach is not in the text, though Visit Dublin lists it as an airport option.
+# TODO Miguel: Dublin Express: "every 7 1/2 minutes" is the operator's own home page claim (it also says "as little as 14 minutes", left out); its hours of operation are not on that page. Confirm or cut the frequency.
+# TODO Miguel: Dublin Bus's airport page says "four routes" in one place and "three services" in another; the text names the four it describes (16, 19, 24, 41). The page does not say whether route 16 crosses the centre, so the text does not either.
+# TODO Miguel: Leap Visitor Card: the English section names WHSmith (Terminal 1, 24-hour cards only) and Spar (Terminal 2); other language sections name Wrights (T1 arrivals). The text only says "shops in both terminals". Confirm the shops.
+# TODO Miguel: Dublin Castle's home page says the whole campus is closed to the public until Monday 4 January 2027 (Ireland's EU Council presidency). The text says so in "Antes de ires": delete that sentence after that date. Visit Dublin says the Chester Beatty is closed too until the end of 2026 (not in the text).
+# TODO Miguel: visittrinity.ie showed a notice that the visit is closed from 2 to 5 December (reopens 6 December): left out as temporary. A visitor review on the same site says most Long Room shelves are empty during the renovation: not an official statement, left out. Confirm what a visitor sees now.
+# TODO Miguel: stpatrickscathedral.ie lists Sunday's visiting times without labels in the automated read, so only Monday to Saturday are in the text. Add Sunday from the page.
+# TODO Miguel: the Guinness Storehouse's own visit page was not found at the address tried; its facts come from Visit Dublin's page, which shows no hours. Hours and booking rules are missing.
+# TODO Miguel: Heritage Ireland gives St Stephen's Green's opening times only (no closing time), so none is given.
+# TODO Miguel: the Portal das Comunidades page says Cartão de Cidadão or passport and no visa; it does not mention Schengen, so the text does not either.
+# TODO Miguel: phoenixpark.ie says "a mile and a half from O'Connell Street"; the text converts it to "cerca de 2,4 km".
+# TODO Miguel: opening hours change with the season and the year: re-check them at every review.
+# TODO Miguel: best_months left out on purpose (no official source).
+title: Dublin em 3 dias
+description: Trinity College e o Livro de Kells, Castelo de Dublin, Kilmainham Gaol e Phoenix Park em três dias, com os autocarros do aeroporto, o Luas e os dias de fecho.
+destination: DUB
+days: 3
+sources:
+  - title: Aeroporto de Dublin, autocarros (site oficial, em inglês)
+    url: https://www.dublinairport.com/to-from-the-airport/by-bus
+  - title: Aeroporto de Dublin, táxis (site oficial, em inglês)
+    url: https://www.dublinairport.com/to-from-the-airport/by-taxi
+  - title: Dublin Bus, linhas do aeroporto de Dublin (site oficial, em inglês)
+    url: https://www.dublinbus.ie/journey-information/dublin-airport-hub
+  - title: Dublin Express, autocarro entre o aeroporto e a cidade (site oficial, em inglês)
+    url: https://www.dublinexpress.ie/
+  - title: TFI Leap Visitor Card, passe para visitantes (site oficial, em inglês)
+    url: https://about.leapcard.ie/leap-visitor-card
+  - title: Transport for Ireland, o Luas (site oficial, em inglês)
+    url: https://www.transportforireland.ie/getting-around/by-tram/about-luas/
+  - title: Trinity College Dublin, visita ao Livro de Kells (site oficial, em inglês)
+    url: https://www.visittrinity.ie/book-of-kells-experience/
+  - title: Trinity College Dublin, planear a visita (site oficial, em inglês)
+    url: https://www.visittrinity.ie/plan-visit/
+  - title: Visit Dublin, Museu Nacional da Irlanda, Arqueologia (site oficial de turismo, em inglês)
+    url: https://www.visitdublin.com/national-museum-of-ireland-archaeology
+  - title: Heritage Ireland, St Stephen's Green (site oficial, em inglês)
+    url: https://heritageireland.ie/places-to-visit/st-stephens-green/
+  - title: Galeria Nacional da Irlanda, horários (site oficial, em inglês)
+    url: https://www.nationalgallery.ie/visit-us
+  - title: Visit Dublin, museus gratuitos de Dublin (site oficial de turismo, em inglês)
+    url: https://www.visitdublin.com/guides/free-museums-dublin
+  - title: Castelo de Dublin, horários e aviso de fecho (site oficial, em inglês)
+    url: https://www.dublincastle.ie/
+  - title: Castelo de Dublin, bilhetes e horários (site oficial, em inglês)
+    url: https://www.dublincastle.ie/tickets-and-times/
+  - title: Castelo de Dublin, State Apartments (site oficial, em inglês)
+    url: https://www.dublincastle.ie/the-state-apartments/
+  - title: Catedral de São Patrício, visita (site oficial, em inglês)
+    url: https://www.stpatrickscathedral.ie/visit/
+  - title: Visit Dublin, dez lugares a visitar em Dublin (site oficial de turismo, em inglês)
+    url: https://www.visitdublin.com/guides/places-to-visit-in-dublin
+  - title: Visit Dublin, Guinness Storehouse (site oficial de turismo, em inglês)
+    url: https://www.visitdublin.com/guinness-storehouse
+  - title: Kilmainham Gaol Museum, história (site oficial, em inglês)
+    url: https://www.kilmainhamgaolmuseum.ie/
+  - title: Kilmainham Gaol Museum, planear a visita (site oficial, em inglês)
+    url: https://www.kilmainhamgaolmuseum.ie/plan-a-visit/
+  - title: Phoenix Park (site oficial, em inglês)
+    url: https://www.phoenixpark.ie/
+  - title: Phoenix Park, o que ver (site oficial, em inglês)
+    url: https://www.phoenixpark.ie/what-to-see-2/
+  - title: Phoenix Park, como chegar e horários (site oficial, em inglês)
+    url: https://www.phoenixpark.ie/directions-2/
+  - title: Portal das Comunidades Portuguesas, conselhos aos viajantes para a Irlanda
+    url: https://portaldascomunidades.mne.gov.pt/pt/vai-viajar/conselhos-aos-viajantes/europa/irlanda
+affiliates: [activities]
+reviewed: false
+---
+
+Os voos de Portugal para Dublin chegam ao aeroporto de Dublin, que tem dois terminais. Em três dias vês o Trinity College e o Livro de Kells, o castelo, uma antiga prisão e o Phoenix Park.
+
+## Do aeroporto ao centro
+
+Os autocarros saem das "Transport Zones", sinalizadas nos dois terminais.
+
+- **Autocarro da Dublin Bus:** a linha 41 liga Swords à Lower Abbey Street, no centro, passa pelo aeroporto e circula 24 horas por dia. As linhas 19 e 24 ligam o aeroporto a Merrion Square. A linha 16 segue para Ballinteer, no sul da cidade, a cada 10 a 15 minutos. Ao motorista só podes pagar em moedas: não aceita notas, cartão bancário nem pagamento com o telemóvel.
+- **Dublin Express:** autocarro entre os dois terminais e a cidade, a cada 7,5 minutos. Para, entre outras, em Eden Quay (O'Connell Street), Aston Quay (Temple Bar) e Trinity College (College Green).
+- **Táxi:** há táxis à porta dos dois terminais a qualquer hora. O valor da viagem é calculado pelo taxímetro, conforme a distância, o dia e a hora.
+- **Leap Visitor Card:** dá viagens sem limite durante 1, 3 ou 7 dias nos autocarros urbanos de Dublin (Dublin Bus e Go-Ahead Ireland), no Luas, no DART e nos comboios suburbanos. O período começa na primeira utilização. Vende-se em lojas dos dois terminais. Não serve nos autocarros turísticos.
+
+## Dia 1: Trinity College, Museu Nacional e St Stephen's Green
+
+Começa no Trinity College, em College Green. A visita ao Livro de Kells, um manuscrito com 1200 anos, inclui a Old Library e a instalação Gaia. A Long Room é muitas vezes apontada como uma das bibliotecas mais bonitas do mundo. O bilhete dá também acesso ao Red Pavilion, um segundo edifício com três exposições digitais imersivas. A entrada tem hora marcada e o Trinity recomenda que reserves online. Conta com 90 minutos. Abre de segunda a quinta das 8:30 às 18:30, à sexta e ao sábado das 8:30 às 19:00 e ao domingo das 9:00 às 18:30.
+
+Depois, o Museu Nacional da Irlanda, na Kildare Street, com a coleção de arqueologia. A entrada é gratuita. Lá estão o Cálice de Ardagh, o Broche de Tara, objetos da Irlanda viking e corpos da Idade do Ferro encontrados em turfeiras.
+
+Acaba no St Stephen's Green, no cimo da Grafton Street. É um parque de 9 hectares que mantém o traçado vitoriano original e abriu à cidade em 1880. Tem um lago ornamental e mais de 3,5 km de caminhos. Abre às 7:30 de segunda a sábado e às 9:30 ao domingo e nos feriados.
+
+Se chover, a Galeria Nacional da Irlanda, em Merrion Square, tem obras de Vermeer, Goya, Rembrandt, Monet e Picasso. Abre às 9:15 de terça a sábado e às 11:00 à segunda e ao domingo. Fecha às 17:30, exceto à quinta-feira, em que fecha às 20:30.
+
+## Dia 2: Castelo de Dublin, Catedral de São Patrício e Guinness Storehouse
+
+O Castelo de Dublin foi construído no início do século XIII, sobre uma povoação viking. Foi durante séculos a sede da administração inglesa, e depois britânica, na Irlanda. Passou para o governo irlandês em 1922. Vês os State Apartments, a Chapel Royal, a escavação viking, a que só se chega por escadas, e os jardins Dubh Linn. Nos State Apartments fica a St Patrick's Hall, criada em meados do século XVIII como salão de baile do castelo. O castelo abre todos os dias, feriados incluídos, das 9:45 às 17:45, com último acesso às 17:15.
+
+A seguir, a Catedral de São Patrício, no cruzamento da Patrick Street com a Upper Kevin Street. De segunda a sexta abre às 9:30, com último acesso às 17:00. Ao sábado abre às 9:00, com último acesso às 18:00. Ao domingo não há visitas guiadas. A poucos passos fica a Marsh's Library, a biblioteca mais antiga da Irlanda, com 25 mil livros raros.
+
+À tarde, a Guinness Storehouse, em St James's Gate. O edifício tem sete pisos e foi a fábrica de fermentação da cervejeira. No Gravity Bar tens uma vista de 360 graus sobre a cidade. O turismo de Dublin aconselha a contar com 2 a 3 horas.
+
+<ActivitiesBlock />
+
+## Dia 3: Kilmainham Gaol e Phoenix Park
+
+Kilmainham Gaol abriu em 1796 como prisão do condado de Dublin e fechou em 1924. Além de presos comuns, teve presos políticos da luta pela independência da Irlanda. Catorze líderes da Revolta da Páscoa de 1916 foram fuzilados no pátio da prisão. Só entras em visita guiada, que dura uma hora. Conta com 90 minutos no total e chega 15 minutos antes da hora da visita. O museu abre das 10:30 às 17:15 e fica a 3,5 km do centro. Vais no Luas, linha vermelha, até à paragem Suir Road. Também lá chegas no autocarro 60, de Wellington Quay ou da estação de Heuston, e nos autocarros G1 e G2, de Spencer Dock ou de Wellington Quay.
+
+À tarde, o Phoenix Park, um dos maiores parques públicos murados de uma capital europeia. Fica a cerca de 2,4 km da O'Connell Street e está aberto 24 horas por dia, todo o ano. Lá vive uma manada de gamos selvagens: não lhes dês comida nem te aproximes. O Wellington Testimonial, com pouco mais de 62 metros, é o obelisco mais alto da Europa. A Cruz Papal foi erguida para a visita do Papa João Paulo II, a 29 de setembro de 1979.
+
+O centro de visitantes fica nos terrenos do Ashtown Castle, uma torre medieval restaurada. Abre das 9:30 às 18:00, com último acesso 45 minutos antes do fecho. O autocarro 99 liga a Parkgate Street ao centro de visitantes a cada 30 minutos, entre as 9:00 e as 18:00, todos os dias, e para à porta do Jardim Zoológico de Dublin. A paragem da Parkgate Street fica perto da estação de Heuston e da linha vermelha do Luas.
+
+## Antes de ires
+
+- **Documento:** para entrar na Irlanda tens de apresentar o Cartão de Cidadão ou o passaporte, válidos. Não precisas de visto.
+- **Luas:** o elétrico de Dublin tem duas linhas, a vermelha e a verde. Circula das 5:30 às 0:30 de segunda a sexta, das 6:30 às 0:30 ao sábado e das 7:00 às 23:00 ao domingo e nos feriados. Não se vendem bilhetes a bordo: valida o bilhete na paragem, antes de entrares. Com o Leap Card, valida à entrada e à saída.
+- **Reserva antes:** em Kilmainham Gaol o bilhete tem de ser reservado online, só no site do museu ou no Heritage Ireland: os bilhetes de outros vendedores não são válidos. A visita ao Livro de Kells tem hora marcada. No Castelo de Dublin podes reservar online a partir de 15 dias antes, e há um número limitado de bilhetes no próprio dia. O castelo é um edifício do governo: o acesso pode mudar com pouco aviso.
+- **Dias de fecho:** o Castelo de Dublin está fechado ao público até segunda-feira, 4 de janeiro de 2027, por causa da presidência irlandesa do Conselho da União Europeia. Fecha também de 25 a 27 de dezembro e a 1 de janeiro. Kilmainham Gaol fecha de 24 a 27 de dezembro. O centro de visitantes do Phoenix Park fecha à segunda e à terça-feira, de janeiro a meados de abril. O Luas não circula no dia de Natal.

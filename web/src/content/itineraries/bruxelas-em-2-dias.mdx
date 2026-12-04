@@ -1,0 +1,105 @@
+---
+# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
+# TODO Miguel: brusselsairport.be and belgiantrain.be (SNCB) both answered 403 to the automated read. The train paragraph comes from visit.brussels' "By plane to Brussels" page (its travel-trade section): no first and last train, no airport supplement, no ticket rules. Confirm on the airport's and SNCB's own sites.
+# TODO Miguel: the airport bus. STIB-MIVB's own page names only line 12 and gives no frequency, hours or journey time. The visit.brussels page says "every 30 minutes, Mon-Fri bus 12, from 20:00, weekends and holidays bus 21": the text follows STIB and keeps only "level 0" from visit.brussels. Confirm which is current.
+# TODO Miguel: Charleroi. The airport's page (served in French at an /en/ address) says 55 minutes to Bruxelles-Midi by Flibco and gives no frequency; visit.brussels says about 45 minutes, twice an hour. The text follows the airport. The trains from Charleroi-Sud (twice an hour, 60 minutes) come from visit.brussels only.
+# TODO Miguel: brusselscitymuseum.brussels and mannekenpis.brussels answered 403. Missing: the hours and closing days of the Museu da Cidade (Maison du Roi) and of the GardeRobe MannekenPis, and the statue's size and sculptor.
+# TODO Miguel: visit.brussels' "venue-details" pages (Grand-Place, Manneken-Pis, Galeries, Mont des Arts, Palais Royal) load their text with JavaScript: nothing was read there. Those facts come from the "must-see attractions" page and from brussels.be.
+# TODO Miguel: brussels.be/city-hall shows two schedules: a notice ("in December 2026 open on Mondays, Wednesdays and Sundays, 11:00-17:00") and a table that also has Friday and Saturday 15:00-19:00. The text gives only the three days both agree on. Confirm.
+# TODO Miguel: Atomium notices read today: tickets on site only, the Panorama (upper sphere) not accessible, closed for maintenance from 18 January to 5 February 2027. They are dated: update or cut them at review. Its access page gives "15 minutes" for both metro routes (with and without a change): confirm.
+# TODO Miguel: fine-arts-museum.be also lists 17 June among the closed days and a late opening (11:00) on 7 January: both left out because they look specific to one year. The Portal das Comunidades says the airport is about 30 minutes from the capital; the text uses the train times from visit.brussels.
+# TODO Miguel: opening hours change with the season and the year: re-check them at every review.
+# TODO Miguel: best_months left out on purpose (no official source).
+title: Bruxelas em 2 dias
+description: Grand-Place, Manneken-Pis, Mont des Arts, Atomium e Museus Reais de Belas-Artes em dois dias, com o comboio e o autocarro dos dois aeroportos e os dias de fecho.
+destination: BRU
+days: 2
+sources:
+  - title: Turismo de Bruxelas (visit.brussels), chegar de avião (site oficial, em inglês)
+    url: https://www.visit.brussels/en/professionals/travel-trade/how-to-get-to-brussels/by-plane-to-brussels
+  - title: STIB-MIVB, Airport Line, o autocarro do aeroporto (site oficial, em inglês)
+    url: https://www.stib-mivb.be/travel/other-mobility-solutions/airport-line
+  - title: Aeroporto de Bruxelas Sul Charleroi, transportes públicos (site oficial, em francês)
+    url: https://www.brussels-charleroi-airport.com/en/access-parking/public-transport
+  - title: Turismo de Bruxelas (visit.brussels), transportes públicos (site oficial, em inglês)
+    url: https://www.visit.brussels/en/professionals/travel-trade/get-around/public-transport
+  - title: Turismo de Bruxelas (visit.brussels), como circular e autocarros noturnos (site oficial, em inglês)
+    url: https://www.visit.brussels/en/visitors/plan-your-trip/practical-info/getting-around
+  - title: Turismo de Bruxelas (visit.brussels), atrações principais (site oficial, em inglês)
+    url: https://www.visit.brussels/en/visitors/what-to-do/must-see-attractions
+  - title: Turismo de Bruxelas (visit.brussels), percurso da banda desenhada (site oficial, em inglês)
+    url: https://www.visit.brussels/en/visitors/plan-your-trip/comic-strip-trail
+  - title: Cidade de Bruxelas, Grand-Place (site oficial, em inglês)
+    url: https://www.brussels.be/grand-place-brussels
+  - title: Cidade de Bruxelas, Câmara Municipal, visitas (site oficial, em inglês)
+    url: https://www.brussels.be/city-hall
+  - title: Cidade de Bruxelas, Manneken-Pis (site oficial, em inglês)
+    url: https://www.brussels.be/manneken-pis
+  - title: Galeries Royales Saint-Hubert, história (site oficial, em inglês)
+    url: https://www.grsh.be/en/history/
+  - title: Museu dos Instrumentos Musicais (MIM), página inicial (site oficial, em inglês)
+    url: https://www.mim.be/en
+  - title: Museu dos Instrumentos Musicais (MIM), horários (site oficial, em inglês)
+    url: https://www.mim.be/en/opening-hours
+  - title: Museu dos Instrumentos Musicais (MIM), informações práticas (site oficial, em inglês)
+    url: https://www.mim.be/en/practical-information-0
+  - title: Atomium, horários (site oficial, em inglês)
+    url: https://atomium.be/atomium-opening_hours
+  - title: Atomium, como chegar (site oficial, em inglês)
+    url: https://atomium.be/atomium-access
+  - title: Museus Reais de Belas-Artes da Bélgica, horários (site oficial, em inglês)
+    url: https://fine-arts-museum.be/en/visit/planning-my-visit/opening-hours
+  - title: Museus Reais de Belas-Artes da Bélgica, preparar a visita (site oficial, em inglês)
+    url: https://fine-arts-museum.be/en/visit/planning-my-visit
+  - title: Museus Reais de Belas-Artes da Bélgica, Museu Old Masters (site oficial, em inglês)
+    url: https://fine-arts-museum.be/en/museums/musee-oldmasters-museum
+  - title: Portal das Comunidades Portuguesas, conselhos aos viajantes para a Bélgica
+    url: https://portaldascomunidades.mne.gov.pt/pt/vai-viajar/conselhos-aos-viajantes/europa/belgica
+affiliates: [activities]
+reviewed: false
+---
+
+Bruxelas tem dois aeroportos: o principal, em Zaventem, e o de Charleroi – Bruxelas Sul, a cerca de 60 km do centro. Em dois dias vês a Grand-Place, o Manneken-Pis, o Mont des Arts, o Atomium e os Museus Reais de Belas-Artes.
+
+## Do aeroporto ao centro
+
+Vê primeiro a qual dos dois aeroportos chegas: o caminho para o centro é diferente.
+
+- **Comboio (aeroporto de Bruxelas, em Zaventem):** a estação fica no piso -1. Há um comboio direto a cada 15 minutos, nos dois sentidos. Demora 12 minutos até Bruxelas-Norte, 17 minutos até Bruxelas-Central e 21 minutos até Bruxelas-Midi.
+- **Autocarro (aeroporto de Bruxelas):** a Airport Line da STIB-MIVB, o autocarro 12, liga diretamente o aeroporto à cidade e parte do piso 0. Liga ao metro em Schuman (linhas 1 e 5) e em Trône (linhas 2 e 6). Para sair do aeroporto precisas de um bilhete "Airport2City", que podes pagar sem contacto. Na primeira hora depois de o validares, serve para mudar para qualquer linha da STIB-MIVB. No sentido contrário, da cidade para o aeroporto, serve qualquer bilhete da STIB-MIVB.
+- **Aeroporto de Charleroi:** os autocarros da Flibco ligam o aeroporto à estação de Bruxelas-Midi em 55 minutos, com horários adaptados aos voos. Em alternativa, o autocarro A1 leva-te em 20 minutos à estação de comboios de Charleroi-Sud, de onde saem dois comboios por hora para Bruxelas, numa viagem de 60 minutos. Há um bilhete combinado de comboio e autocarro no site da SNCB.
+
+## Dia 1: Grand-Place, Manneken-Pis e Mont des Arts
+
+Começa na Grand-Place, Património Mundial da UNESCO desde 1998. A praça é rodeada pelas casas das corporações, pela Câmara Municipal e pela Maison du Roi, onde fica o Museu da Cidade de Bruxelas. Em agosto de 1695, um bombardeamento das tropas francesas destruiu a maior parte das casas. Só resistiram a fachada e a torre da Câmara e algumas paredes de pedra. As corporações reconstruíram depois as casas, desta vez em pedra.
+
+Podes visitar a Câmara Municipal por dentro. Abre à segunda, à quarta e ao domingo das 11:00 às 17:00, com última entrada às 16:00, e fecha à terça e à quinta. Compras o bilhete online ou na receção do edifício, a que chegas pelo pátio interior. Não aceitam dinheiro vivo. O videoguia existe em seis línguas: francês, neerlandês, alemão, inglês, italiano e espanhol.
+
+A seguir, o Manneken-Pis. A escultura enfeita uma das fontes públicas da cidade desde o século XV e também sobreviveu ao bombardeamento de 1695. A estátua que vês na fonte é uma cópia: a original está no Museu da Cidade de Bruxelas. O guarda-roupa do Manneken-Pis, na Rue du Chêne 19, tem mais de 900 fatos.
+
+Passa depois pelas Galeries Royales Saint-Hubert, umas das galerias cobertas mais antigas da Europa. Foram inauguradas a 20 de junho de 1847, com projeto do arquiteto Jean-Pierre Cluysenaer, e têm uma cobertura de vidro. Lá dentro ficam o Théâtre Royal des Galeries e o Cinéma des Galeries, criado em 1939. Pelo caminho, repara nas paredes: desde 1991 a cidade pinta murais de banda desenhada, e hoje são mais de 80.
+
+À tarde, sobe ao Mont des Arts, que une a parte baixa à parte alta de Bruxelas. Aí fica o Museu dos Instrumentos Musicais (MIM), no edifício Old England, de estilo Arte Nova, com quatro pisos de exposição. Abre de terça a sexta das 9:30 às 17:00 e, ao sábado, ao domingo e nos feriados, das 10:00 às 17:00. A venda de bilhetes acaba às 16:00 e a última entrada é às 16:15. O restaurante do último piso está fechado para obras.
+
+<ActivitiesBlock />
+
+## Dia 2: Atomium e Museus Reais de Belas-Artes
+
+De manhã, o Atomium, criado para a Exposição Mundial de 1958. As suas 9 esferas representam um cristal de ferro ampliado 165 mil milhões de vezes. Abre todos os dias das 10:00 às 18:00; a bilheteira fecha e a última entrada é às 17:30.
+
+Vais de metro. Da estação de Bruxelas-Midi, apanha a linha 6 na direção Roi Baudouin e sai em Heysel. De De Brouckère, perto da Grand-Place, apanha a linha 1 na direção Gare de l'Ouest, muda em Beekkant para a linha 6, sem sair do cais, e sai em Heysel. O Atomium indica cerca de 15 minutos de viagem.
+
+Em dezembro de 2026, os bilhetes do Atomium só se vendem na bilheteira do monumento e o Panorama, na esfera superior, está temporariamente inacessível.
+
+À tarde, os Museus Reais de Belas-Artes, o museu mais visitado de Bruxelas. O Museu Old Masters, na Rue de la Régence 3, mostra pintura do século XV ao século XVIII: Rogier van der Weyden, Hans Memling, Bosch, Rubens, Van Dyck e Jordaens. De Pieter Bruegel, o Velho, estão lá A Queda dos Anjos Rebeldes e O Recenseamento em Belém. O Museu Magritte fica na Place Royale 2.
+
+Os dois abrem de terça a sexta das 10:00 às 17:00 e ao fim de semana das 11:00 às 18:00. A bilheteira fecha meia hora antes. A entrada pelo Museu Magritte é só para quem comprou o bilhete online; os outros visitantes entram pela bilheteira da entrada principal. Se vens com mala, o bengaleiro só aceita malas com menos de 55 x 50 x 35 cm.
+
+Se sobrar tempo, tens o Parque do Cinquentenário, construído em 1880 para celebrar os 50 anos da Bélgica, com o Museu Arte e História e o Autoworld. Para voltar ao aeroporto de Bruxelas, apanha o comboio em Bruxelas-Central ou em Bruxelas-Midi.
+
+## Antes de ires
+
+- **Documento:** para viajar para a Bélgica basta o Cartão de Cidadão ou o passaporte válidos. É obrigatório andares sempre com a tua identificação. Um menor que viaje sem quem exerce o poder paternal precisa de uma autorização para viajar.
+- **Transportes na cidade:** o metro, os elétricos e os autocarros são da STIB-MIVB e circulam das 6:00 à meia-noite. Podes pagar a viagem com o cartão bancário sem contacto, o telemóvel ou o relógio. À sexta e ao sábado à noite há os autocarros noturnos Noctis, com 11 linhas, que partem todos da estação de Bruxelas-Central.
+- **Cuidado com os furtos:** o Portal das Comunidades Portuguesas recomenda precauções especiais nas zonas movimentadas de Bruxelas, incluindo os dois aeroportos e as estações de comboio e de metro.
+- **Dias de fecho:** o MIM e os Museus Reais de Belas-Artes fecham à segunda-feira. Os dois fecham também a 1 de janeiro, 1 de maio, 1 e 11 de novembro e 25 de dezembro, e a 24 e 31 de dezembro fecham às 15:00. O Atomium abre das 10:00 às 16:00 a 24 e 31 de dezembro e das 12:00 às 18:00 a 25 de dezembro e 1 de janeiro. Fecha para manutenção de 18 de janeiro a 5 de fevereiro de 2027.

@@ -40,6 +40,21 @@ automática) e o que perde validade.
 | `tips/aeroportos-secundarios.mdx` | `/dicas/aeroportos-secundarios/` |
 | `tips/check-in-online.mdx` | `/dicas/check-in-online/` |
 
+### Segunda leva (4 de dezembro de 2026)
+
+Seis roteiros novos, com as mesmas regras: `reviewed: false`, sem `last_checked`, as linhas
+`# TODO Miguel` no topo de cada ficheiro. Todos pedem o bloco de atividades
+(`affiliates: [activities]`).
+
+| Ficheiro | Página no servidor local |
+|---|---|
+| `itineraries/bruxelas-em-2-dias.mdx` | `/roteiros/bruxelas-em-2-dias/` |
+| `itineraries/dublin-em-3-dias.mdx` | `/roteiros/dublin-em-3-dias/` |
+| `itineraries/berlim-em-3-dias.mdx` | `/roteiros/berlim-em-3-dias/` |
+| `itineraries/genebra-em-2-dias.mdx` | `/roteiros/genebra-em-2-dias/` |
+| `itineraries/viena-em-3-dias.mdx` | `/roteiros/viena-em-3-dias/` |
+| `itineraries/terceira-em-3-dias.mdx` | `/roteiros/terceira-em-3-dias/` |
+
 Para publicar um: segue os passos 1 a 3 abaixo, põe `reviewed: true` e `last_checked` com o dia
 em que confirmaste os factos, e faz commit. A corrida seguinte do pipeline publica-o.
 
