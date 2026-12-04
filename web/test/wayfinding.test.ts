@@ -6,12 +6,14 @@
 // the cheapest 40 € on obs 65457 against a typical 55,50 €; Porto's two routes with low prices,
 // OPO-MIL and OPO-PAR, both have a live promotion: 412 and 408, whose page is 405's path).
 import { describe, expect, it } from "vitest";
+import type { HTMLElement } from "node-html-parser";
 import { ponteItems } from "../src/lib/explorer-data";
 import { cheapestTo, originHighlights, otherPromotions } from "../src/lib/highlights";
 import { folded, matchesQuery, statusLine } from "../src/lib/list-filter";
 import { NAV, navSection } from "../src/lib/nav";
 import { pagePromotions } from "../src/lib/promotion";
 import { tipsForTrip } from "../src/lib/related";
+import { destinationsFrom } from "../src/lib/routes";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, page, text } from "./html";
 
@@ -123,6 +125,16 @@ describe("the home page's low prices by origin (D67)", () => {
     for (const h of originHighlights(data)) expect(h.lows.length + h.cheapest.length, h.origin.iata).toBeGreaterThan(0);
   });
 
+  it("counts an origin's destinations as its own page and the origins index do", () => {
+    for (const origin of data.origins.origins) {
+      const n = destinationsFrom(origin);
+      expect(n).toBe(data.routes.routes.filter((r) => r.origin === origin.iata).length);
+      const link = home().querySelector(`[data-origin-lows="${origin.iata}"] > p a[href="${origin.path}"]`)!;
+      expect(text(link).startsWith(`${n} destino`), origin.iata).toBe(true);
+      expect(text(page(origin.path).querySelector("header p")!).startsWith(`${n} destino`), origin.iata).toBe(true);
+    }
+  });
+
   it("says the prices are automatic and has no booking link (the route page has it)", () => {
     const section = home().querySelector("[data-home-lows]")!;
     expect(text(section)).toContain("Aparecem automaticamente, sem revisão");
@@ -221,13 +233,38 @@ describe("an origin page's promotions (D67)", () => {
 describe("the destinations index (D67)", () => {
   const doc = () => page("/destinos/");
 
-  it("groups every destination once, by kind, from A to Z", () => {
+  it("groups every destination once, by kind: the priced ones first, each part from A to Z", () => {
     const groups = doc().querySelectorAll("[data-destination-group]");
     expect(groups.map((g) => g.getAttribute("data-destination-group"))).toEqual(["europe", "domestic", "long_haul"]);
     expect(groups.map((g) => text(g.querySelector("h2")!))).toEqual(["Curto e médio curso", "Portugal", "Longo curso"]);
-    const names = groups.map((g) => g.querySelectorAll("[data-destination]").map((li) => li.getAttribute("data-destination")!));
-    for (const list of names) expect([...list].sort((a, b) => a.localeCompare(b, "pt"))).toEqual(list);
-    expect(names.flat().sort()).toEqual(data.destinations.destinations.map((d) => d.city).sort());
+    const cities = (root: HTMLElement | null) => (root?.querySelectorAll("[data-destination]") ?? []).map((li) => li.getAttribute("data-destination")!);
+    const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, "pt"));
+    const names: string[] = [];
+    let unpriced = 0;
+    for (const g of groups) {
+      const priced = cities(g.querySelector("[data-destinations-priced]"));
+      const rest = cities(g.querySelector("[data-destination-rest]"));
+      expect(priced).toEqual(sorted(priced));
+      expect(rest).toEqual(sorted(rest));
+      // The group's own order: every priced destination, then the ones without a recent price.
+      expect(cities(g)).toEqual([...priced, ...rest]);
+      for (const city of priced) expect(cheapestTo(data, data.destinations.destinations.find((d) => d.city === city)!), city).not.toBeNull();
+      for (const city of rest) expect(cheapestTo(data, data.destinations.destinations.find((d) => d.city === city)!), city).toBeNull();
+      // The compact list says how many it holds, shows no price, and is a group the search box hides.
+      const block = g.querySelector("[data-destination-rest]");
+      if (block) {
+        expect(text(block.querySelector("h3")!)).toBe(`Sem preços recentes (${rest.length})`);
+        expect(text(block)).not.toMatch(/€/);
+      }
+      expect(text(g.querySelector("p")!)).toContain(`${priced.length} com preço agora`);
+      names.push(...priced, ...rest);
+      unpriced += rest.length;
+    }
+    expect(unpriced).toBe(data.destinations.destinations.filter((d) => cheapestTo(data, d) === null).length);
+    // Every fixture destination has a price: the compact list is checked on the full-size
+    // build (scale.test.ts), whose data has destinations without one.
+    expect(names.sort()).toEqual(data.destinations.destinations.map((d) => d.city).sort());
+    expect(doc().querySelector("[data-list-filter]")!.getAttribute("data-list-groups")).toBe("[data-destination-group], [data-destination-rest]");
     for (const g of groups) expect(doc().querySelector(`a[href="#grupo-${g.getAttribute("data-destination-group")}"]`)).not.toBeNull();
   });
 

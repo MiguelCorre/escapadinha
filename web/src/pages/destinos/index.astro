@@ -1,10 +1,12 @@
 ---
 // Every destination hub (D30), the nav's "Destinos" link. D67: grouped by kind (routes.KIND_ORDER,
-// the origin pages' order), from A to Z inside a group, each with the cheapest price found now
-// from any origin (highlights.cheapestTo, routes.json `cheapest` on its data-obs), a mark when
-// it has a live promotion or a reviewed itinerary, and a search box that hides the names that
-// do not match (list-filter.ts: ours, no storage, no request; without JavaScript the box is
-// hidden and the whole list stays). Then the origin pages.
+// the origin pages' order). Inside a group the destinations with a price found now come first,
+// from A to Z, each with the cheapest from any origin (highlights.cheapestTo, routes.json
+// `cheapest` on its data-obs); the ones without a recent price follow as a compact list of
+// names, so half a page of "sem preços recentes" never hides the prices. A mark says which have
+// a live promotion or a reviewed itinerary, and a search box hides the names that do not match
+// (list-filter.ts: ours, no storage, no request; without JavaScript the box is hidden and the
+// whole list stays). Then the origin pages.
 import data from "virtual:site-data";
 import { itineraries } from "../../collections";
 import Base from "../../layouts/Base.astro";
@@ -24,8 +26,12 @@ const destinations = [...data.destinations.destinations]
     itinerary: itineraryFor(d.code, guides) !== null }));
 // A destination sits in the first of its kinds in the page's order (one place each).
 const kindOf = (kinds: Kind[]) => KIND_ORDER.find((k) => kinds.includes(k)) ?? kinds[0];
-const groups = KIND_ORDER.map((kind) => ({ kind, label: data.labels.kinds[kind],
-  items: destinations.filter((d) => kindOf(d.kinds) === kind) })).filter((g) => g.items.length > 0);
+const groups = KIND_ORDER.map((kind) => {
+  const items = destinations.filter((d) => kindOf(d.kinds) === kind);
+  return { kind, label: data.labels.kinds[kind], items,
+    priced: items.filter((d) => d.cheapest !== null), rest: items.filter((d) => d.cheapest === null) };
+}).filter((g) => g.items.length > 0);
+const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
 ---
 <Base
   title={`Destinos: voos baratos desde Portugal · ${BRAND}`}
@@ -34,7 +40,7 @@ const groups = KIND_ORDER.map((kind) => ({ kind, label: data.labels.kinds[kind],
 >
   <header class="max-w-measure">
     <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Destinos</h1>
-    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal, com o preço de ida e volta mais baixo encontrado agora a partir de qualquer aeroporto. Abre um destino para veres de onde partir e os melhores meses para ir.</p>
+    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preço agora: o de ida e volta mais baixo que um viajante encontrou nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto. Os outros vêm a seguir, só pelo nome. Abre um destino para veres de onde partir e os melhores meses para ir.</p>
   </header>
 
   <nav class="mt-lg" aria-label="Grupos de destinos">
@@ -44,7 +50,7 @@ const groups = KIND_ORDER.map((kind) => ({ kind, label: data.labels.kinds[kind],
     </ul>
   </nav>
 
-  <div id="filtro-destinos" class="mt-lg max-w-measure" hidden data-list-filter="[data-destination]" data-list-groups="[data-destination-group]">
+  <div id="filtro-destinos" class="mt-lg max-w-measure" hidden data-list-filter="[data-destination]" data-list-groups="[data-destination-group], [data-destination-rest]">
     <label class="flex flex-col gap-2xs text-small font-semibold">Procurar um destino
       <input type="search" class="field" autocomplete="off" placeholder="Paris, Madeira, Marraquexe…" />
     </label>
@@ -54,21 +60,35 @@ const groups = KIND_ORDER.map((kind) => ({ kind, label: data.labels.kinds[kind],
   {groups.map((g) => (
     <section class="mt-2xl" aria-labelledby={`grupo-${g.kind}`} data-destination-group={g.kind}>
       <h2 id={`grupo-${g.kind}`} class="font-display text-headline">{g.label}</h2>
-      <p class="mt-2xs text-small text-muted">{count(g.items.length, "destino", "destinos")}, de A a Z</p>
-      <ul class="mt-md grid gap-x-xl sm:grid-cols-2 lg:grid-cols-3">
-        {g.items.map((d) => (
-          <li class="flex items-baseline justify-between gap-sm border-b-2 border-rule py-xs" data-destination={d.city}>
-            <span class="min-w-0">
-              <a href={d.path}>{d.city}</a>
-              {d.promotion && <> <span class="tag tag-success" data-has-promotion>promoção</span></>}
-              {d.itinerary && <> <span class="tag bg-surface text-muted" data-has-itinerary>roteiro</span></>}
-            </span>
-            {d.cheapest
-              ? <span class="shrink-0 text-right" data-obs={d.cheapest.offer.obs} data-route={d.cheapest.route.key}><span class="text-small text-muted">desde </span><span class="num font-semibold">{eur(d.cheapest.offer.price)}</span></span>
-              : <span class="shrink-0 text-small text-muted">sem preços recentes</span>}
-          </li>
-        ))}
-      </ul>
+      <p class="mt-2xs text-small text-muted">{count(g.items.length, "destino", "destinos")}, {g.priced.length} com preço agora, de A a Z</p>
+      {g.priced.length > 0 && (
+        <ul class="mt-md grid gap-x-xl sm:grid-cols-2 lg:grid-cols-3" data-destinations-priced>
+          {g.priced.map((d) => (
+            <li class="flex items-baseline justify-between gap-sm border-b-2 border-rule py-xs" data-destination={d.city}>
+              <span class="min-w-0">
+                <a href={d.path}>{d.city}</a>
+                {d.promotion && <> <span class="tag tag-success" data-has-promotion>promoção</span></>}
+                {d.itinerary && <> <span class="tag bg-surface text-muted" data-has-itinerary>roteiro</span></>}
+              </span>
+              <span class="shrink-0 text-right" data-obs={d.cheapest!.offer.obs} data-route={d.cheapest!.route.key}><span class="text-small text-muted">desde </span><span class="num font-semibold">{eur(d.cheapest!.offer.price)}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {g.rest.length > 0 && (
+        <div class="mt-lg" data-destination-rest={g.kind}>
+          <h3 class="font-semibold">Sem preços recentes ({g.rest.length})</h3>
+          <ul class="mt-xs flex flex-wrap gap-x-lg">
+            {g.rest.map((d) => (
+              <li data-destination={d.city}>
+                <a class="inline-flex min-h-[44px] items-center md:min-h-6" href={d.path}>{d.city}</a>
+                {d.promotion && <> <span class="tag tag-success" data-has-promotion>promoção</span></>}
+                {d.itinerary && <> <span class="tag bg-surface text-muted" data-has-itinerary>roteiro</span></>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   ))}
 

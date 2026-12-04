@@ -4055,6 +4055,14 @@ so nothing has to be hosted.
   itinerary, jump links to the groups, and a search box (`src/lib/list-filter.ts`: hides the
   names that do not match, accents and case ignored; it reads the page only, stores nothing,
   calls nobody; hidden until its script runs, so without JavaScript the whole list shows).
+  *Amended the same day, after the first deploy:* the live data had no recent price for 84
+  of the 160 destinations, so half the rows read "sem preços recentes" between the prices.
+  Inside a group the destinations with a price now come first (A to Z, the lead says how
+  many), and the others follow as a compact list of names under "Sem preços recentes (N)"
+  (`[data-destination-rest]`, no price, also a group the search box hides when empty).
+  The home page's cards also said "87 destinos desde o Porto" where the origin page says
+  115: an origin's count is now only `routes.destinationsFrom` (active and dormant routes,
+  what the origin page lists), on the home page and on `/partidas/`.
 - **5. A feed instead of alerts.** deferias.pt's alerts need an account, an e-mail address or
   a channel; ours are paused (D46, D57) and the privacy page promises no accounts and no
   newsletter. `/promos/feed.xml` (`src/lib/feed.ts`, Atom): one entry per live promotion page
@@ -4087,4 +4095,7 @@ so nothing has to be hosted.
   document, entries and order, every amount traced, the empty feed, the links on every
   page), `traceability.test.ts` (the home page's and the promotion pages' new price counts),
   `pages.test.ts` (six menu links; the promotion's own article holds its two buttons).
+  The amendment: `wayfinding.test.ts` (priced first, each part A to Z; an origin's count on
+  the home page equals its own page's) and `scale.test.ts` (the compact list on the
+  full-size build, whose data has destinations without a price; the fixtures have none).
 

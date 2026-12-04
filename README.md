@@ -1037,8 +1037,9 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   map with every origin page. Under a promotion: the route's other low prices while it is
   live, "Planeia a viagem" (the itinerary, the route's pages, up to four tips) and the other
   live promotions. An origin page leads with the live promotions that leave from it.
-  `/destinos/` is grouped by kind, each destination with the cheapest price
-  found now from any origin, and has a search box (`src/lib/list-filter.ts`).
+  `/destinos/` is grouped by kind, the destinations with a price found now first (the
+  cheapest from any origin), the others as a compact list of names, and has a search box
+  (`src/lib/list-filter.ts`).
 - **SEO (D34):** every page has its canonical URL (contract `base_url` + path), OpenGraph and
   Twitter tags (`og:type` `article` on itineraries and tips). `sitemap.xml` is written after the
   build from the built pages themselves (`src/lib/sitemap.ts`): every page with a canonical URL

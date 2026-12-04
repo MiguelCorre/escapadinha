@@ -88,8 +88,11 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   Under a promotion: the route's other low prices only while it is live (`routeLowPrices`,
   `LowPriceList`; an expired page never has a tracked link), `TripPlanning.astro` (itinerary,
   the route's pages, `related.tipsForTrip`; no price) and `highlights.otherPromotions`.
-  `/destinos/` groups by kind with `highlights.cheapestTo` on `data-obs` and a search box
-  (`src/lib/list-filter.ts`: reads the page only, stores nothing, calls nobody).
+  `/destinos/` groups by kind with `highlights.cheapestTo` on `data-obs`, the destinations
+  with a price first and the others as a compact list of names (`[data-destination-rest]`,
+  no price, never a "sem preços recentes" per row), and a search box
+  (`src/lib/list-filter.ts`: reads the page only, stores nothing, calls nobody). An origin's
+  count of destinations is only `routes.destinationsFrom` (home page, `/partidas/`).
   `/promos/feed.xml` is only `src/lib/feed.ts` (Atom, live promotion pages; every entry carries
   `pn:obs` / `pn:deal` and its summary's price sits on `data-obs`: `web/test/feed.test.ts` is
   the feed's traceability check, since the pages' checker reads HTML only), linked from every
