@@ -4153,3 +4153,46 @@ so nothing has to be hosted.
   to the page), `scale.test.ts` (the full-size build: every origin's months, the fold, sorted
   prices), `price-insight.test.ts` (the short verdict), `tests/test_site_data.py`
   (`months_path`), `tests/test_web_build.py` (the page is built; a renamed slug redirects).
+
+## D69: The site reads every airline pair-month's newest answer (2026-12-04)
+
+**Context.** Faro has 23 active routes, most of them Ryanair's, and its prices-by-month page
+(D68) listed 9 rows. The export read `pipeline.latest_offers`: the offers of the latest
+collection run or later. For the cache that is the newest price of every route. For an airline
+source (D47) it is not: the airline step asks 20 (airport pair, month) tasks a run in rotation,
+so the latest run holds about 20 of the 317 pair-months Ryanair answers, and the other
+answers, 13 to 15 hours old at most, never reached a route's cheapest price or calendar.
+Measured on three daily backups (`scripts/airline_answers.py`,
+`docs/research/2026-12-04-airline-answers.md`).
+
+**Decision.**
+
+- **`pipeline.latest_offers` adds each airline source's newest answers:** for every (origin,
+  arrival airport, departure month) the source answered within
+  `airlines.<source>.answer_hours` (new, 24), the offers of the run that answered last
+  (`db.newest_answers`: the group's highest `last_run_id`). An offer an older answer of the
+  same pair-month had and the newest one dropped is gone, as a cache offer the latest run did
+  not return is. The window bounds a paused source (its prices leave the site within a day)
+  and a pair-month whose newest answer was empty.
+- **Effect, 2026-12-04:** routes with a price 127 → 172, route-months 264 → 456, calendar
+  days 739 → 5480; Faro 8 → 19 routes, Madeira 5 → 8, Porto 45 → 71, Lisboa 68 → 73. The same
+  on the copies of 2026-11-20 and 2026-11-27.
+- **The partner's low-price rows keep their own trips:** the export computes them without the
+  airline's offers (the rule keeps one offer per trip, and the airline's cheaper offer of the
+  same dates would take the partner's row away, then be left out). The rows themselves do not
+  change with this decision.
+- **Not changed:** detection and the recheck read their run's offers
+  (`observations_seen_since`); the typical low, the freshness rule (`detector.is_fresh`: the
+  day the price was found, for an airline its `priceUpdated`) and every threshold stay. The
+  probe's list (`run_probe_wanted`) reads the same `latest_offers`, so it sees the same
+  cheapest offers the site shows.
+- **Measured, not done here:** with the airline's own offers as low-price rows the
+  destinations with a low price go from 5 to 31 on 2026-12-04 (3 → 26, 9 → 22 on the other
+  copies). D68's note "they would add dates on routes already listed" was measured on the
+  latest run's offers only and is wrong on every pair-month's newest answer. The rows need a
+  link kind first (D47).
+- **Fingerprint:** nothing new; the exported contract changes (more calendar days), so the
+  next run takes the full path.
+- **Tests:** `tests/test_airlines.py` (a pair-month the latest run did not ask keeps its
+  newest answer for `answer_hours`; a dropped offer is gone; the cache's offers stay the
+  latest run's; the partner row survives a cheaper airline offer of the same trip).

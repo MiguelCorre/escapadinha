@@ -278,7 +278,10 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - Observations are deduplicated (`dedup_key`); never assume one row per run. Use
   `observations_seen_since(run_id)` for a run's prices (detection, recheck) and
   `pipeline.latest_offers` for the newest prices of every route-month (the site export: months
-  4–6 come from the latest daily pass, D42). Raw payloads live only in the run archive
+  4–6 come from the latest daily pass, D42; an airline source's from the newest answer of each
+  (origin, arrival airport, month) within `airlines.<source>.answer_hours`, `db.newest_answers`,
+  D69: the airline step asks 20 pair-months a run, so the latest run alone holds a sixteenth
+  of its prices; `scripts/airline_answers.py <copy.db>` measures it, read-only). Raw payloads live only in the run archive
   (`archive.py` via `ObjectStore`), never in the hot table.
 - What a collection run asks for (D42) is decided only by `collector/plan.py` (pure:
   `daily_pass_due` with `now` passed in and Lisbon days, `plan` → `Plan`, `first_far_month`: where

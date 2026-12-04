@@ -47,6 +47,7 @@ airlines:
     requests_per_minute: 20
     blocked_hours: 24
     lookback_days: 90           # offers this old name the pairs (origin, destination airport)
+    answer_hours: 24            # D69: a pair-month's newest answer stays a price of now this long (a rotation takes ~13 h)
 
 # The browser probe on Miguel's PC (DECISIONS D48, D49, docs/runbooks/sonda.md): Google Flights
 # and Kayak read like a person for the trips the pipeline lists (probe/wanted.json: open

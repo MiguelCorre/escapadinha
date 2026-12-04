@@ -430,6 +430,27 @@ def newest_observations(conn: sqlite3.Connection, run_id: int,
     return [_row_to_observation(r) for r in rows]
 
 
+def newest_answers(conn: sqlite3.Connection, source: str, *, since: datetime) -> list[Observation]:
+    """The offers of the newest answer `source` gave for each (origin, arrival airport, departure
+    month) it was asked since `since` (D69). An airline source asks a few pair-months a run, in
+    rotation (D47): a pair-month the latest run did not ask still has the price its last answer
+    gave, while an offer an older answer of the same pair-month had and the newest one dropped
+    is gone. An answer is the rows one run returned: the pair-month's highest `last_run_id`."""
+    rows = conn.execute(
+        """SELECT o.* FROM price_observations o
+           JOIN (SELECT origin, destination_airport, substr(departure_date, 1, 7) AS month,
+                        MAX(last_run_id) AS run
+                 FROM price_observations WHERE source = ? AND last_seen_at >= ?
+                 GROUP BY origin, destination_airport, month) newest
+             ON newest.origin = o.origin AND newest.destination_airport IS o.destination_airport
+            AND newest.month = substr(o.departure_date, 1, 7) AND newest.run = o.last_run_id
+           WHERE o.source = ? AND o.last_seen_at >= ?
+           ORDER BY o.origin, o.destination, o.price""",
+        (source, _ts(since), source, _ts(since)),
+    )
+    return [_row_to_observation(r) for r in rows]
+
+
 def route_history(conn: sqlite3.Connection, origin: str, destination: str, *,
                   since: datetime, exclude_run_id: int | None) -> list[Observation]:
     rows = conn.execute(

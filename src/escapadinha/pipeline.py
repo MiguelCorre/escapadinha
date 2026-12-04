@@ -517,15 +517,22 @@ class _ProbeImport(RunStep):
 def latest_offers(ctx: Context, conn: sqlite3.Connection,
                   now: datetime) -> tuple[int | None, list[Observation]]:
     """The latest completed run and the newest prices of every route-month (D42): that run's,
-    and for the far months only the day's pass asks for, the latest pass's (or newer)."""
+    for the far months only the day's pass asks for, the latest pass's (or newer), and for an
+    airline source, which asks a few airport pairs a run in rotation (D47), the newest answer
+    of each pair-month within its `answer_hours` (D69, `db.newest_answers`)."""
     run_id = db.latest_completed_run_id(conn)
     if run_id is None:
         return None, []
     last = db.get_meta_json(conn, DAILY_PASS)
     today = now.astimezone(i18n_pt.LISBON).date()
     far_from = collector_plan.first_far_month(today, ctx.config.collector.months_ahead)
-    return run_id, db.newest_observations(conn, run_id,
-                                          (last["run"], far_from) if last else None)
+    offers = db.newest_observations(conn, run_id, (last["run"], far_from) if last else None)
+    seen = {o.id for o in offers}
+    for source in sorted(ryanair.AIRLINE_SOURCES):
+        hours = getattr(ctx.config.airlines, source).answer_hours
+        offers += [o for o in db.newest_answers(conn, source, since=now - timedelta(hours=hours))
+                   if o.id not in seen]
+    return run_id, offers
 
 
 # The schedule dispatches a run every 30 min (D41, D46); its skips leave at most 50 min between runs.
