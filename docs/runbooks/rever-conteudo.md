@@ -77,11 +77,15 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
-### Quinta leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+### Quinta leva: onze roteiros publicados a 4 de dezembro de 2026 (D77); o Dubai espera
 
-Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
-(`reviewed: false`, sem `last_checked`): não estão no site. As instruções de D74, D75 e D76
-valeram para os artigos de então e não cobrem estes.
+Doze roteiros novos, para destinos com preços no site e sem roteiro. Depois de veres os
+números da verificação, decidiste publicar onze e deixar o Dubai à espera ("Publica 11,
+Dubai espera"): os onze ficheiros têm `reviewed: true` e `last_checked: 2026-12-04`. O
+ficheiro `itineraries/dubai-em-3-dias.mdx` fica em rascunho (`reviewed: false`) enquanto
+a página do Portal das Comunidades tiver avisos de segurança: quando quiseres publicá-lo,
+lê essa página e diz-me. A instrução vale para estes onze; um rascunho novo precisa de
+uma decisão nova.
 
 Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
 independente (1359 afirmações: 1313 confirmadas, 44 corrigidas, 2 removidas, nenhuma por
@@ -90,7 +94,7 @@ que se contradizem, avisos temporários, horários sem data ou que acabam este m
 relatório é `output/review/verificacao-2026-12-04-quinta-leva.html` (fora do git). No topo de
 cada ficheiro, as linhas `# Re-check:` dizem o que ver na próxima revisão.
 
-Três pontos para a tua decisão:
+Três pontos que viste antes de decidir:
 
 - **Dubai:** a página do Portal das Comunidades para os Emirados Árabes Unidos tinha avisos
   de segurança a 4 de novembro de 2026. O roteiro manda ler essa página antes de comprar o

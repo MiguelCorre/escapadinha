@@ -1133,6 +1133,15 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   breaks the fixture build, the web tests or the committed fixtures. The old "guia rápido" is now
   the tip `web/src/content/tips/voos-baratos.mdx` (`/dicas/voos-baratos/`, approved 2026-10-15;
   `legacy_path: /guias/voos-baratos-dicas/`).
+- **The D77 articles:** eleven itineraries (`nova-iorque-em-3-dias`, `luxemburgo-em-2-dias`,
+  `manchester-em-2-dias`, `bristol-em-2-dias`, `faro-em-2-dias`, `hamburgo-em-2-dias`,
+  `varsovia-em-3-dias`, `bilbau-em-2-dias`, `toulouse-em-2-dias`, `colonia-em-2-dias`,
+  `basileia-em-2-dias`: destinations with prices and no itinerary), written on 2026-12-04
+  from official sources, checked against every source by an independent read (1201
+  statements confirmed, 38 corrected, 2 removed, none left to confirm), edited so that only
+  what the sources say stays, and published on Miguel's instruction of the same day. A
+  twelfth, `dubai-em-3-dias`, went through the same check and stays a draft by his decision.
+  Fifty-two itineraries and nine tips in all.
 - **The D76 articles:** twelve itineraries (`copenhaga-em-3-dias`, `malta-em-3-dias`,
   `atenas-em-3-dias`, `florenca-em-2-dias`, `munique-em-3-dias`, `zurique-em-2-dias`,
   `nice-em-2-dias`, `lyon-em-2-dias`, `bordeus-em-2-dias`, `istambul-em-3-dias`,
