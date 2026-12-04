@@ -1,0 +1,121 @@
+---
+# Draft by Claude (2026-12-04): Miguel checks every fact against the sources, then sets reviewed: true (and last_checked to the day he checked).
+# TODO Miguel: aerogarelajes.azores.gov.pt (the airport's own site) answered 403, so the text has no airport facts (distance to Angra or Praia, bus, taxi, car hire desks). It only says the airport is on the Lajes plain near Praia da Vitória (Visit Azores Meeting Industry page + Explore Terceira, which says the Lajes base is near Praia). Add the transfer options from the airport's site.
+# TODO Miguel: evt.pt answered HTTP 500, mobiazores.pt shows nothing without JavaScript and visitportugal.com shows a bot check: no bus line or timetable is given. The only bus fact is Angra's municipal minibus (lines 147 and 148), from a Câmara page last updated in 2021: confirm it still runs like that.
+# TODO Miguel: whc.unesco.org answered 403: the World Heritage year (1983) comes from the Câmara de Angra's history page and Visit Azores. museu-angra.cultura.azores.gov.pt answered 403: the museum has no hours or closing day in the text. parquesnaturais.azores.gov.pt answered 403: nothing on the Furnas do Enxofre visit rules.
+# TODO Miguel: exploreterceiraisland.com calls itself "Sítio Oficial", but its legal page names the Câmara do Comércio de Angra do Heroísmo (a private non-profit association); the Câmara Municipal's "Conhecer Angra" page links it as its tourism project. It is the source of: transport options on the island, the climate line, the impérios (70, one door and two windows), the Espírito Santo and Sanjoaninas dates, the museum's Espírito Santo exhibition. Confirm you accept it, or cut those sentences.
+# TODO Miguel: Algar do Carvão is closed since 1 November 2026 for the new Visitor Centre; Os Montanheiros expect to reopen in March 2027 (their table marks March with a question mark). Re-check before publishing and at every review. Their 2026-2027 table as read has no line for October: the text says nothing about October.
+# TODO Miguel: Gruta do Natal's table has no year on the page, and both caves' pages say hours may change without notice: re-check at every review.
+# TODO Miguel: Algar's depth: Os Montanheiros and Visit Azores say about 90 m, the Trilhos dos Açores island page says about 100 m. The text follows Os Montanheiros (the managing body).
+# TODO Miguel: no official page read gives driving times, the Biscoitos bathing season or the Museu do Vinho's hours: none is in the text. The order of day 3 is a suggestion, not a sourced fact.
+# TODO Miguel: best_months left out on purpose (no official source).
+title: Terceira em 3 dias
+description: Angra do Heroísmo e o Monte Brasil, o Algar do Carvão e a Gruta do Natal, os Biscoitos e a Serra do Cume em três dias, com os horários das grutas e o que fecha no inverno.
+destination: TER
+days: 3
+sources:
+  - title: Os Montanheiros, Algar do Carvão, horários e regras (site da entidade gestora)
+    url: https://www.montanheiros.com/algarCarvao/
+  - title: Os Montanheiros, Gruta do Natal, horários e regras (site da entidade gestora)
+    url: https://www.montanheiros.com/gruta-do-natal/
+  - title: Os Montanheiros, perguntas frequentes sobre as visitas às grutas
+    url: https://www.montanheiros.com/faq/
+  - title: Trilhos dos Açores, PRC04TER Monte Brasil (site oficial)
+    url: https://trails.visitazores.com/pt-pt/trilhos-dos-acores/terceira/monte-brasil
+  - title: Trilhos dos Açores, PRC10TER Algar do Carvão - Furnas do Enxofre (site oficial)
+    url: https://trails.visitazores.com/pt-pt/trilhos-dos-acores/terceira/algar-do-carvao-furnas-do-enxofre
+  - title: Trilhos dos Açores, ilha Terceira (site oficial)
+    url: https://trails.visitazores.com/pt-pt/ilhas/terceira
+  - title: Trilhos dos Açores, ética e segurança (site oficial)
+    url: https://trails.visitazores.com/pt-pt/sinais-e-codigos
+  - title: Trilhos dos Açores, alertas de trilhos fechados (site oficial)
+    url: https://trails.visitazores.com/pt-pt/alertas
+  - title: Câmara Municipal de Angra do Heroísmo, história da cidade
+    url: https://angradoheroismo.pt/historia-de-angra-do-heroismo/
+  - title: Câmara Municipal de Angra do Heroísmo, minibus do circuito urbano
+    url: https://angradoheroismo.pt/minibus-circuito-urbano-de-angra-do-heroismo/
+  - title: Câmara Municipal da Praia da Vitória, turismo e espaços a visitar
+    url: https://www.cmpv.pt/index.php?op=18
+  - title: Visit Azores, centro histórico de Angra do Heroísmo (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/historic-center-of-angra-do-heroismo
+  - title: Visit Azores, Sé Catedral (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/se-catedral
+  - title: Visit Azores, Obelisco do Alto da Memória (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/obelisco-do-alto-da-memoria
+  - title: Visit Azores, Jardim Duque da Terceira (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/garden-duque-da-terceira
+  - title: Visit Azores, Museu de Angra do Heroísmo (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/angra-do-heroismo-museum
+  - title: Visit Azores, Castelo de São João Baptista (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/saint-john-the-baptist-castle
+  - title: Visit Azores, miradouro da Serra do Cume (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/serra-do-cume-lookout
+  - title: Visit Azores, zona balnear dos Biscoitos (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/biscoitos-bathing-site
+  - title: Visit Azores, Museu do Vinho dos Biscoitos (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/wine-museum
+  - title: Visit Azores, Praia Grande da Praia da Vitória (site oficial, em inglês)
+    url: https://www.visitazores.com/en/explore/praia-grande
+  - title: Visit Azores Meeting Industry, ilha Terceira (site oficial, em inglês)
+    url: https://mi.visitazores.com/en/content/terceira
+  - title: Explore Terceira, sobre a Terceira (Câmara do Comércio de Angra do Heroísmo)
+    url: https://www.exploreterceiraisland.com/sobre-a-terceira/
+  - title: Explore Terceira, transportes (Câmara do Comércio de Angra do Heroísmo)
+    url: https://www.exploreterceiraisland.com/planear/como-chegar-e-partir/
+  - title: Explore Terceira, roteiro do Espírito Santo (Câmara do Comércio de Angra do Heroísmo)
+    url: https://www.exploreterceiraisland.com/roteiro/roteiro-espirito-santo/
+affiliates: [activities]
+reviewed: false
+---
+
+A Terceira é a segunda ilha mais habitada dos Açores e a mais oriental do Grupo Central. Em três dias vês Angra do Heroísmo, Património Mundial desde 1983, o interior vulcânico, as piscinas naturais dos Biscoitos e a Praia da Vitória.
+
+## Do aeroporto e pela ilha
+
+O aeroporto fica na planície das Lajes, perto da Praia da Vitória. Na ilha há transportes públicos, táxis e aluguer de automóvel.
+
+Para o dia 2 precisas de carro alugado ou de um passeio organizado: não há transportes públicos até ao Algar do Carvão nem até à Gruta do Natal. Há empresas locais de animação turística que organizam visitas às grutas.
+
+No centro histórico de Angra circula o minibus da câmara, nas linhas 147 e 148, nos dias úteis. A linha 147 também funciona ao sábado de manhã.
+
+## Dia 1: Angra do Heroísmo e Monte Brasil
+
+Angra foi elevada a cidade em 1534, a primeira do arquipélago. O centro histórico é Património Mundial da UNESCO desde 1983, pelo seu traçado urbano.
+
+Começa na Sé, considerada o maior templo dos Açores: a construção começou em 1570 e durou 42 anos. Sobe depois ao Alto da Memória. O obelisco, de 1856, foi feito com pedra do antigo Castelo dos Moinhos e lembra a visita de D. Pedro IV à ilha. Dali tens uma vista panorâmica sobre a cidade. Passa também pelo Jardim Duque da Terceira, com plantas de todo o mundo.
+
+O Museu de Angra do Heroísmo fica num antigo convento franciscano do século XVII, que guarda também a igreja de Nossa Senhora da Guia. Tem uma exposição sobre o culto do Espírito Santo. Confirma o horário no site do museu antes de ires.
+
+À tarde, o Monte Brasil, o vulcão extinto que separa as duas baías da cidade. O trilho PRC04TER é circular e começa e acaba no parque do Relvão: 7,5 km, de dificuldade média, em cerca de duas horas e meia. Passa junto à Fortaleza de São João Baptista, que é hoje uma instalação militar, e pela ermida de Santo António. Segue pelas ruínas do Forte da Quebrada, por uma vigia da baleia e pelo Pico das Cruzinhas, onde está o monumento ao V Centenário do Povoamento da ilha. Pelo caminho tens vistas sobre a baía e a cidade.
+
+Em Angra e pela ilha vais ver os impérios do Espírito Santo: construções com uma porta e duas janelas na fachada. São 70 na Terceira.
+
+## Dia 2: Algar do Carvão, Furnas do Enxofre e Gruta do Natal
+
+As duas grutas só abrem à tarde: faz o trilho de manhã.
+
+O trilho PRC10TER começa junto ao parque de estacionamento do Algar do Carvão. É circular: 6,2 km, de dificuldade média, em cerca de duas horas e meia. Liga dois monumentos naturais, o Algar do Carvão e as Furnas do Enxofre. Um desvio de 600 m leva ao campo de fumarolas das Furnas do Enxofre.
+
+O Algar do Carvão é uma chaminé vulcânica, a cerca de 12 km de Angra por estrada. A cratera desce cerca de 90 m até uma lagoa. A visita demora cerca de 30 minutos e tem 338 degraus no total. Em abril e maio abre todos os dias das 14:30 às 17:00. De junho a setembro abre todos os dias das 14:00 às 18:00.
+
+A Gruta do Natal fica a cerca de 6 km do Algar, junto à Lagoa do Negro. É um tubo de lava com 697 m de comprimento, e à entrada dão-te um capacete. De abril a setembro tem o mesmo horário do Algar. De outubro a março abre só à terça, quarta, sexta e sábado, das 14:30 às 17:00.
+
+Os bilhetes vendem-se só à entrada das grutas, sem reserva, e há um bilhete combinado para as duas. Leva calçado antiderrapante e um casaco impermeável: o piso está sempre molhado e lá dentro faz mais frio. Não há elevadores nem rampas. As visitas não são recomendadas a quem tem dificuldades de mobilidade ou de equilíbrio, nem a quem sofre de claustrofobia.
+
+<ActivitiesBlock />
+
+## Dia 3: Biscoitos, Serra do Cume e Praia da Vitória
+
+Os Biscoitos são a terra do vinho Verdelho. As piscinas naturais ficam entre rochas vulcânicas negras e são consideradas uma das melhores zonas balneares da ilha. O Museu do Vinho conta a história do vinho nos Açores e na Terceira: confirma o horário antes de ires.
+
+Do miradouro da Serra do Cume vês a baía da Praia da Vitória e o interior plano da ilha. As pastagens estão divididas por muros de pedra vulcânica e sebes de hortênsias, como uma manta de retalhos.
+
+Acaba na Praia da Vitória. A Praia Grande, na baía, é a maior praia de areia da Terceira. No centro, a Igreja Matriz e a Igreja da Misericórdia abrem de segunda a sexta das 9:00 às 16:00 e ao sábado das 9:00 às 13:00. Do miradouro do Facho vês a cidade e a planície das Lajes.
+
+## Antes de ires
+
+- **Tempo:** o clima é temperado, com humidade elevada, chuvas regulares e ventos fortes. Vê a previsão antes de cada caminhada e veste várias camadas de roupa.
+- **No inverno:** o Algar do Carvão fecha de novembro a março. Fechou a 1 de novembro de 2026, para a conclusão do novo Centro de Visitantes, e a reabertura está prevista para março de 2027. A Gruta do Natal continua aberta quatro dias por semana.
+- **Dias de fecho das grutas:** 1 de janeiro, terça-feira de Carnaval, domingo de Páscoa, 1, 24, 25 e 31 de dezembro. Os horários podem mudar sem aviso: confirma no site d'Os Montanheiros.
+- **Trilhos:** vê os alertas no site dos Trilhos dos Açores, porque um percurso pode estar fechado. Segue só pelos percursos sinalizados e leva água para todo o caminho. O número de emergência é o 112.
+- **Festas:** as festas do Espírito Santo são em maio e junho. As Sanjoaninas, as festas de Angra, duram dez dias em junho.
