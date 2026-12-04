@@ -57,7 +57,7 @@ const reading = [
   <section class="max-w-measure">
     <p class="label text-accent">Caderno de viagem</p>
     <h1 class="mt-xs font-display text-[clamp(2.5rem,9vw,4.5rem)] leading-none tracking-[-0.01em] font-medium">Voos baratos desde Portugal</h1>
-    <p class="mt-md text-lead text-muted">Promoções revistas por nós e os preços mais baixos de cada aeroporto, com as datas e o dia em que um viajante os encontrou. Estes preços desaparecem depressa: confirma sempre antes de pagar.</p>
+    <p class="mt-md text-lead text-muted">Promoções revistas por nós e os preços mais baixos de cada aeroporto, com as datas e o dia em que foram encontrados. Estes preços desaparecem depressa: confirma sempre antes de pagar.</p>
     <RouteFinder />
   </section>
 
@@ -75,7 +75,7 @@ const reading = [
 
   <section id="partidas" class="mt-2xl" aria-labelledby="titulo-partidas" data-home-lows>
     <h2 id="titulo-partidas" class="font-display text-headline">Preços baixos por partida</h2>
-    <p class="mt-xs max-w-measure text-small text-muted">Os maiores descontos de cada aeroporto, em preços de ida e volta encontrados por viajantes nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: abre a rota para veres as datas, o que é habitual e a ligação de reserva. Uma partida sem nenhum mostra os seus destinos mais baratos agora. <a href="/explorar/">Filtra por orçamento, mês e noites no explorador</a>.</p>
+    <p class="mt-xs max-w-measure text-small text-muted">Os maiores descontos de cada aeroporto, em preços de ida e volta encontrados por viajantes ou publicados pela companhia aérea nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: abre a rota para veres as datas, o que é habitual e a ligação de reserva. Uma partida sem nenhum mostra os seus destinos mais baratos agora. <a href="/explorar/">Filtra por orçamento, mês e noites no explorador</a>.</p>
     <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
       {highlights.map((h) => <OriginLows highlight={h} />)}
     </div>

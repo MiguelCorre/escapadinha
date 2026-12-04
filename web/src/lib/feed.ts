@@ -30,7 +30,7 @@ const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"
 const esc = (value: string | number) => String(value).replace(/[&<>"']/g, (c) => ESC[c]);
 
 function summaryHtml(v: PromotionView): string {
-  const found = v.foundOn ? ` Encontrado por um viajante a ${esc(v.foundOn)}.` : "";
+  const found = v.foundOn ? ` ${esc(v.foundBy)} ${esc(v.foundOn)}.` : "";
   return `<p>${esc(v.summary.before)} <span data-obs="${v.obs}">${esc(v.price.text)}</span> ${esc(v.summary.after)}</p>`
     + `<p>${esc(v.datesProse)} (${esc(v.nights)}).${found} O preço pode já ter mudado: confirma-o antes de pagar.</p>`;
 }

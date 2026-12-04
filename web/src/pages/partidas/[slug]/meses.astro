@@ -50,9 +50,9 @@ const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.mo
   <header class="mt-lg max-w-measure">
     <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Voos {from}, mês a mês</h1>
     {groups.length > 0 ? (
-      <p class="mt-md text-lead text-muted">{count(destinations, "destino", "destinos")} com preço agora {atPlace("a partir de", origin)}. Em cada mês de partida, cada destino aparece pelo preço de ida e volta mais baixo que um viajante encontrou nos últimos {det.max_offer_age_days} dias, do mais barato ao mais caro.</p>
+      <p class="mt-md text-lead text-muted">{count(destinations, "destino", "destinos")} com preço agora {atPlace("a partir de", origin)}. Em cada mês de partida, cada destino aparece pelo preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias, do mais barato ao mais caro.</p>
     ) : (
-      <p class="mt-md text-lead text-muted" data-no-month-prices>Nenhum viajante encontrou um preço {atPlace("a partir de", origin)} nos últimos {det.max_offer_age_days} dias. <a href={origin.path}>Todos os destinos {from}</a>.</p>
+      <p class="mt-md text-lead text-muted" data-no-month-prices>Não encontrámos nenhum preço {atPlace("a partir de", origin)} nos últimos {det.max_offer_age_days} dias. <a href={origin.path}>Todos os destinos {from}</a>.</p>
     )}
     {groups.length > 0 && (
       <p class="mt-sm text-small text-muted">São os preços de agora, não promoções: mudam depressa, por isso abre a rota para veres o calendário e a ligação de reserva. Quando temos histórico da rota, a etiqueta diz se o preço é baixo, habitual ou alto para esse mês, {VERDICT_NOTE}.</p>

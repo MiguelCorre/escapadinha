@@ -85,7 +85,7 @@ const thin = demand?.thin === true && !cheapest;
 
   {route.last_observed_at == null && !thin && (
     <div data-never-seen class="notice mt-lg max-w-measure text-ink">
-      <p>Ainda não vimos preços nesta rota: aparece aqui assim que um viajante encontrar um.</p>
+      <p>Ainda não vimos preços nesta rota: aparece aqui assim que encontrarmos um.</p>
     </div>
   )}
 
@@ -106,7 +106,7 @@ const thin = demand?.thin === true && !cheapest;
       <span class="label block text-muted">Mais barato agora</span>
       <span class="num mt-2xs block font-display text-price">{eur(cheapest.price)}</span>
       <span class="num mt-xs block font-semibold">{shortDate(cheapest.departure)} → {shortDate(cheapest.return)} <span class="font-normal text-muted">· {nights(cheapest.nights)}</span></span>
-      {foundAt(cheapest.found_at, cheapest.found_date) && <span class="block text-small text-muted">Encontrado por um viajante a <span class="num font-semibold text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
+      {foundAt(cheapest.found_at, cheapest.found_date) && <span class="block text-small text-muted">Encontrado a <span class="num font-semibold text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
     </p>
   )}
   {cheapest && <PriceVerdict price={cheapest.price} route={route} departure={cheapest.departure} det={det} />}
@@ -124,7 +124,7 @@ const thin = demand?.thin === true && !cheapest;
     <h2 id="titulo-baixos" class="font-display text-headline">Preços baixos recentes</h2>
     {lows.length ? (
       <>
-        <p class="mt-xs max-w-measure text-small text-muted">Preços de ida e volta encontrados por viajantes nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do preço mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: o preço pode já ter mudado, confirma-o antes de pagar.</p>
+        <p class="mt-xs max-w-measure text-small text-muted">Preços de ida e volta encontrados por viajantes ou publicados pela companhia aérea nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do preço mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: o preço pode já ter mudado, confirma-o antes de pagar.</p>
         <LowPriceList lows={lows} routeKey={route.key} labels={data.labels} />
       </>
     ) : (

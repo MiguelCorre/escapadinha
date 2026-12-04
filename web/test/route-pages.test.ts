@@ -7,6 +7,7 @@
 // 410, 407, 406, 405) belong to it (D53), and an expired promotion of its own (282); Paris is
 // reached from LIS and OPO, London only from FAO, which has no typical low there yet.
 import { describe, expect, it } from "vitest";
+import { foundAt } from "../src/lib/format";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, page, text } from "./html";
 
@@ -44,6 +45,18 @@ describe("page set", () => {
   it("are indexable", () => {
     for (const path of ["/voos/lisboa-paris/", "/partidas/lisboa/", "/destinos/paris/", "/destinos/", "/partidas/"]) {
       expect(page(path).querySelector('meta[name="robots"]'), path).toBeNull();
+    }
+  });
+});
+
+describe("the cheapest price of now", () => {
+  it("says when it was found without naming a finder: it may be the airline's own price (D70)", () => {
+    const priced = data.routes.routes.filter((r) => r.cheapest && foundAt(r.cheapest.found_at, r.cheapest.found_date));
+    expect(priced.length).toBeGreaterThan(0);
+    for (const r of priced) {
+      const block = page(r.path).querySelector(`main p[data-obs="${r.cheapest!.obs}"]`)!;
+      expect(text(block), r.key).toContain(`Encontrado a ${foundAt(r.cheapest!.found_at, r.cheapest!.found_date)}`);
+      expect(text(block), r.key).not.toContain("viajante");
     }
   });
 });

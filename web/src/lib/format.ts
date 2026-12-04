@@ -164,6 +164,12 @@ export function foundAt(foundAtUtc: string | null | undefined, foundDate: string
   return foundDate ? numericDate(foundDate) : null;
 }
 
+/** The words before the time a price was found (D70): a traveller found a partner's price; an
+ * airline's own price carries the airline's own update time. */
+export function foundBy(own: boolean, airline: string | null): string {
+  return own ? `Preço atualizado pela ${airline ?? "companhia aérea"} a` : "Encontrado por um viajante a";
+}
+
 /** UTC instant -> "12/10/2026 às 22:17" in Lisbon time. */
 export function lisbonTimestamp(utc: string): string {
   const p = Object.fromEntries(LISBON.formatToParts(new Date(utc)).map((x) => [x.type, x.value]));

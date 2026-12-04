@@ -166,7 +166,7 @@ describe("full-size build (synthetic data)", () => {
   it("says a route was never seen with a price, once, and only there (#76)", () => {
     const quiet = synthetic.neverSeen.find((r) => !r.demand || r.demand.pax_month >= 5000)!;
     expect(text(doc(quiet.path).querySelector("[data-never-seen]")!))
-      .toBe("Ainda não vimos preços nesta rota: aparece aqui assim que um viajante encontrar um.");
+      .toBe("Ainda não vimos preços nesta rota: aparece aqui assim que encontrarmos um.");
     const thin = synthetic.neverSeen.find((r) => r.demand && r.demand.pax_month < 5000);
     if (thin) expect(doc(thin.path).querySelector("[data-never-seen]")).toBeNull();   // the thin note says it
     expect(doc(synthetic.dormant[0].path).querySelector("[data-never-seen]")).toBeNull();

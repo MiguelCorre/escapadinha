@@ -40,7 +40,7 @@ const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
 >
   <header class="max-w-measure">
     <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Destinos</h1>
-    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preço agora: o de ida e volta mais baixo que um viajante encontrou nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto. Os outros vêm a seguir, só pelo nome. Abre um destino para veres de onde partir e os melhores meses para ir.</p>
+    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preço agora: o de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto. Os outros vêm a seguir, só pelo nome. Abre um destino para veres de onde partir e os melhores meses para ir.</p>
   </header>
 
   <nav class="mt-lg" aria-label="Grupos de destinos">

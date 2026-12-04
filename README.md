@@ -1083,7 +1083,8 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   page gets Cloudflare's beacon script; null now (automatic setup at the edge). The site sets no
   cookies (a test fails on `document.cookie` in the build or the sources).
 - **The hour a price was found (D59):** promotion cards and pages, a route page's cheapest offer
-  and every low-price row say *Encontrado por um viajante a 01/11/2026 às 13:05* (Lisbon time)
+  and every low-price row say *Encontrado por um viajante a 01/11/2026 às 13:05* (Lisbon time;
+  an airline's own price: *Preço atualizado pela Ryanair a …*, `format.foundBy`, D70)
   when the exact time is known (contract `found_at`: the GraphQL match, D43, or the airline's
   own `priceUpdated`, D47), else the day as before. In the browser a few lines of our own
   (`src/lib/found-ago.ts`, from `data-found-at`) append *(há 2 h)*; nothing stored, nothing

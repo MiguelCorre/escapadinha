@@ -4229,7 +4229,12 @@ rows Faro has 2 or 3 and Madeira 1 on two of them.
   not notes. Without the label the row has no button (an airline link never shows without
   its disclosure) and `explorer-data.placesFor` fails the build when a row needs it. The
   row's time reads "Preço atualizado pela <companhia> a …": the airline's own `priceUpdated`
-  (D47), not a traveller's sighting. A route page's list (`LowPriceList.astro`) shows the
+  (D47), not a traveller's sighting. The words come only from `format.foundBy`, and an
+  airline-source promotion (card, page, description, feed: `PromotionView.foundBy`) reads
+  the same; before, those said "Encontrado por um viajante". A route page's "Mais barato
+  agora" says "Encontrado a …" (the route's offer names no source), and the footer, the
+  search section and the pages' leads say "encontrados por viajantes ou publicados pela
+  companhia aérea". A route page's list (`LowPriceList.astro`) shows the
   partner's disclosure and note only when it has a partner row, and the airline note when it
   has an airline row.
 - **Size (D27):** an airline's row is about 330 bytes (the airline's page for the dates is a
