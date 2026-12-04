@@ -243,6 +243,13 @@ pair, month) tasks of a rotation over every pair the cache has shown a Ryanair f
 `Ryanair`, `found_at` = Ryanair's own `priceUpdated`, the link to ryanair.com for the dates) under
 their own run row (scope `airlines`), and detection reads them with the collection's.
 
+The site reads every pair-month's **newest answer**, not only the latest run's (D69): the
+rotation takes about 13 hours, so a route's cheapest price and calendar use the answer each
+pair-month last gave, for `airlines.ryanair.answer_hours` (24) at most
+(`pipeline.latest_offers`, `db.newest_answers`). `uv run python scripts/airline_answers.py
+<copy.db>` measures both readings on a database copy, read-only
+(`docs/research/2026-12-04-airline-answers.md`).
+
 The rules (D13 as amended by D47): one plain request at a time, a user-agent that names the site,
 no retries, and the first 403, 429 or challenge page stops the pass and pauses the source for
 `blocked_hours` (`escapadinha airlines` prints "paused until …"). Never a step around a barrier:

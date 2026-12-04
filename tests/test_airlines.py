@@ -201,3 +201,47 @@ def test_an_approved_ryanair_promotion_is_exported_with_its_link_kind_and_the_co
     # Ryanair offers are not low-price rows: a row cannot say its link kind yet (D47)
     rows = [r for rel, doc in export.files.items() if rel.startswith("low-prices/") for r in doc["rows"]]
     assert rows and all(db.get_observation(conn, r[0]).source != "ryanair" for r in rows)
+
+
+def airline_answer(conn, at, *trips) -> int:
+    """One airline run at `at` whose answers hold `trips`: (departure, return, price) to STN."""
+    run_id = db.start_run(conn, ryanair.SOURCE, scope="airlines")
+    db.insert_observations(conn, run_id, [Observation(
+        source=ryanair.SOURCE, origin="LIS", destination="LON", origin_airport="LIS",
+        destination_airport="STN", departure_date=dep, return_date=ret, price=price,
+        currency="EUR", airline="FR", flight_number="1081", transfers=0, return_transfers=0,
+        deep_link="https://www.ryanair.com/pt/pt/trip/flights/select", fetched_at=at,
+        raw_json="{}", found_date=at.date()) for dep, ret, price in trips])
+    db.finish_run(conn, run_id, status="ok", n_requests=1, n_observations=len(trips), error=None)
+    return run_id
+
+
+def test_the_newest_prices_keep_each_airline_pair_months_newest_answer(ctx):
+    """D69: the airline step asks a few pair-months a run. A pair-month the latest run did not
+    ask keeps the offers of its newest answer for `answer_hours`; an offer its newest answer
+    dropped is gone; the cache's offers stay the latest run's only."""
+    conn = pipeline.open_db(ctx)
+    now = db.utcnow()
+    hours = ctx.config.airlines.ryanair.answer_hours
+    november = (date(2026, 11, 19), date(2026, 11, 22))
+    dropped = (date(2026, 11, 26), date(2026, 11, 29))
+    december = (date(2026, 12, 3), date(2026, 12, 6))
+    cache_offer(conn, 120, trip=(date(2026, 11, 10), date(2026, 11, 13)))           # an older run's
+    airline_answer(conn, now - timedelta(hours=9), (*november, 50), (*dropped, 40), (*december, 70))
+    latest = cache_offer(conn, 110, trip=(date(2026, 11, 12), date(2026, 11, 15)))  # the latest run
+    airline_answer(conn, now, (*november, 50))     # November asked again: one fare left
+
+    def shown(at):
+        run_id, offers = pipeline.latest_offers(ctx, conn, at)
+        assert run_id == latest
+        assert len({o.id for o in offers}) == len(offers)
+        return sorted((o.source, o.departure_date, o.price) for o in offers)
+
+    assert shown(now) == [("ryanair", november[0], 50), ("ryanair", december[0], 70),
+                          ("test", date(2026, 11, 12), 110)]
+    # Past `answer_hours` the pair-month's old answer leaves; the latest run's offers stay.
+    assert shown(now + timedelta(hours=hours - 8)) == [("ryanair", november[0], 50),
+                                                       ("test", date(2026, 11, 12), 110)]
+    assert [(o.departure_date, o.price) for o in db.newest_answers(
+        conn, ryanair.SOURCE, since=now - timedelta(hours=1))] == [(november[0], 50)]
+    assert db.newest_answers(conn, "kayak", since=now - timedelta(days=9)) == []

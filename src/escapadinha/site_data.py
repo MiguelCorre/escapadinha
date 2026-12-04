@@ -227,10 +227,12 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
                                   default=None)
         calendars[route.key] = _calendar(fresh, today)
         # Low-price rows carry partner links under one partner disclosure per list: an airline's
-        # own offers (D47) stay out of the rows until a row can say its link kind.
-        lows[route.origin] += [lp for lp in detector.low_prices(offers, history, cfg.detector, now,
-                                                                route.rules, baselines)
-                               if lp.observation.source not in AIRLINE_SOURCES]
+        # own offers (D47) stay out of the rows until a row can say its link kind. Left out
+        # before the rule, which keeps one offer per trip: the airline's cheaper offer of the
+        # same dates must not take the partner's row away (D69).
+        lows[route.origin] += detector.low_prices(
+            [o for o in offers if o.source not in AIRLINE_SOURCES], history, cfg.detector, now,
+            route.rules, baselines)
 
     # Per-origin row cap (size budget): biggest discounts kept.
     cap = cfg.site.max_low_prices_per_origin

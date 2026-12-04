@@ -108,6 +108,9 @@ class AirlineSourceConfig(BaseModel):
     requests_per_minute: int = Field(20, ge=1, le=60)     # one plain request at a time, paced
     blocked_hours: int = Field(24, ge=1, le=24 * 14)
     lookback_days: int = Field(90, ge=1)                  # offers this old name the airport pairs
+    # D69: how long a pair-month's newest answer stays one of the site's prices of now. The
+    # rotation asks every pair-month about twice a day; a paused source's prices leave after it.
+    answer_hours: int = Field(24, ge=1, le=72)
 
 
 class AirlinesConfig(BaseModel):
