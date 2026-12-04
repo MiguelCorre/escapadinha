@@ -55,6 +55,18 @@ Seis roteiros novos, com as mesmas regras: `reviewed: false`, sem `last_checked`
 | `itineraries/viena-em-3-dias.mdx` | `/roteiros/viena-em-3-dias/` |
 | `itineraries/terceira-em-3-dias.mdx` | `/roteiros/terceira-em-3-dias/` |
 
+### Verificação independente (4 de dezembro de 2026)
+
+Um segundo leitor releu as fontes dos quinze rascunhos e comparou cada afirmação com o texto
+da fonte: 722 confirmadas, 19 corrigidas, 7 removidas (a fonte não as dizia) e 3 que ficam
+para confirmar à mão. As correções estão nos ficheiros. O relatório, com as palavras da fonte
+ao lado de cada afirmação, é `output/review/verificacao-2026-12-04.html` (fora do git).
+
+A verificação não substitui a tua revisão: as citações vieram de uma leitura automática das
+páginas, por isso confirma por amostra, e lê sempre as linhas `# TODO Miguel` de cada
+ficheiro (factos que caducam, duas páginas oficiais que não concordam, frases sobre os voos
+de Portugal que vêm das rotas do site e não de uma fonte).
+
 Para publicar um: segue os passos 1 a 3 abaixo, põe `reviewed: true` e `last_checked` com o dia
 em que confirmaste os factos, e faz commit. A corrida seguinte do pipeline publica-o.
 
