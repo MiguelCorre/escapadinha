@@ -77,6 +77,44 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
+### Quinta leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+
+Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
+(`reviewed: false`, sem `last_checked`): não estão no site. As instruções de D74, D75 e D76
+valeram para os artigos de então e não cobrem estes.
+
+Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
+independente (1359 afirmações: 1313 confirmadas, 44 corrigidas, 2 removidas, nenhuma por
+confirmar; 404 fontes lidas) e uma edição final que só remove (inferências, páginas oficiais
+que se contradizem, avisos temporários, horários sem data ou que acabam este mês). O
+relatório é `output/review/verificacao-2026-12-04-quinta-leva.html` (fora do git). No topo de
+cada ficheiro, as linhas `# Re-check:` dizem o que ver na próxima revisão.
+
+Três pontos para a tua decisão:
+
+- **Dubai:** a página do Portal das Comunidades para os Emirados Árabes Unidos tinha avisos
+  de segurança a 4 de novembro de 2026. O roteiro manda ler essa página antes de comprar o
+  voo e não repete os avisos.
+- **Faro:** as páginas oficiais lidas não descrevem os transportes atuais do aeroporto. O
+  roteiro manda confirmar os autocarros e os táxis nos sites do aeroporto e da câmara.
+- **Bilbau:** o site da Puente de Vizcaya tinha um bloco escondido de ligações de spam e
+  saiu das fontes. O horário do passadiço e o bilhete online não estão no roteiro.
+
+| Ficheiro | Página no servidor local |
+|---|---|
+| `itineraries/nova-iorque-em-3-dias.mdx` | `/roteiros/nova-iorque-em-3-dias/` |
+| `itineraries/luxemburgo-em-2-dias.mdx` | `/roteiros/luxemburgo-em-2-dias/` |
+| `itineraries/manchester-em-2-dias.mdx` | `/roteiros/manchester-em-2-dias/` |
+| `itineraries/bristol-em-2-dias.mdx` | `/roteiros/bristol-em-2-dias/` |
+| `itineraries/faro-em-2-dias.mdx` | `/roteiros/faro-em-2-dias/` |
+| `itineraries/hamburgo-em-2-dias.mdx` | `/roteiros/hamburgo-em-2-dias/` |
+| `itineraries/varsovia-em-3-dias.mdx` | `/roteiros/varsovia-em-3-dias/` |
+| `itineraries/bilbau-em-2-dias.mdx` | `/roteiros/bilbau-em-2-dias/` |
+| `itineraries/toulouse-em-2-dias.mdx` | `/roteiros/toulouse-em-2-dias/` |
+| `itineraries/colonia-em-2-dias.mdx` | `/roteiros/colonia-em-2-dias/` |
+| `itineraries/basileia-em-2-dias.mdx` | `/roteiros/basileia-em-2-dias/` |
+| `itineraries/dubai-em-3-dias.mdx` | `/roteiros/dubai-em-3-dias/` |
+
 ### Quarta leva: doze roteiros, publicados a 4 de dezembro de 2026 (D76)
 
 Doze roteiros novos, para destinos com preços no site e sem roteiro. Depois de veres os
