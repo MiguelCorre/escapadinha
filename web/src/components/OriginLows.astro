@@ -11,7 +11,7 @@ interface Props {
   highlight: OriginHighlight;
 }
 
-const { origin, lows, cheapest } = Astro.props.highlight;
+const { origin, lows, cheapest, allPromoted } = Astro.props.highlight;
 const from = fromPlace(origin.name, origin.article);
 ---
 <article data-origin-lows={origin.iata} class="flex flex-col border-t-[3px] border-double border-ink bg-surface p-md sm:p-lg">
@@ -33,7 +33,7 @@ const from = fromPlace(origin.name, origin.article);
     </ul>
   ) : (
     <>
-      <p class="mt-xs text-small text-muted" data-no-lows>Sem preços abaixo do habitual neste momento.{cheapest.length > 0 && " Os mais baratos agora:"}</p>
+      <p class="mt-xs text-small text-muted" data-no-lows>{allPromoted ? "Os preços baixos desta partida estão nas promoções, acima." : "Sem preços abaixo do habitual neste momento."}{cheapest.length > 0 && " Os mais baratos agora:"}</p>
       {cheapest.length > 0 && (
         <ul>
           {cheapest.map((r) => (

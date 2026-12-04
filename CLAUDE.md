@@ -76,6 +76,24 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   tokens (`src/styles/tokens.css` for CSS, `src/lib/tokens.ts` `TOKENS` for code; `npm run tokens`;
   `tests/test_web_tokens.py` catches drift); `web/test/colours.test.ts` fails on any raw hex or
   rgb()/hsl() colour elsewhere in `web/src/` or `web/functions/`.
+- **Wayfinding and what sits next to a promotion (D67):** the menu is only `src/lib/nav.ts`
+  (`NAV`, `navSection`: every section, the page's own one marked) and the footer's site map
+  (`[data-site-map]`, `.foot-link`) links every origin page and section on every page. The home
+  page, after the live promotions, shows one `OriginLows.astro` card per origin from
+  `highlights.originHighlights` (its biggest discounts among the low prices, one row per
+  destination, never a route with a live promotion; with none, its cheapest routes), said to
+  be automatic and **without a booking link** (rows link to route pages), then the next pontes
+  (`explorer-data.ponteItems` / `breakItems`, `TravelWindows.astro`, shared with the explorer).
+  An origin page leads with the live promotions that leave from it (cards, as on the home page).
+  Under a promotion: the route's other low prices only while it is live (`routeLowPrices`,
+  `LowPriceList`; an expired page never has a tracked link), `TripPlanning.astro` (itinerary,
+  the route's pages, `related.tipsForTrip`; no price) and `highlights.otherPromotions`.
+  `/destinos/` groups by kind with `highlights.cheapestTo` on `data-obs` and a search box
+  (`src/lib/list-filter.ts`: reads the page only, stores nothing, calls nobody).
+  `/promos/feed.xml` is only `src/lib/feed.ts` (Atom, live promotion pages; every entry carries
+  `pn:obs` / `pn:deal` and its summary's price sits on `data-obs`: `web/test/feed.test.ts` is
+  the feed's traceability check, since the pages' checker reads HTML only), linked from every
+  `<head>` and footer. The search widget stays where D34 put it.
 - **The price verdict (D58):** "Preço baixo / habitual / alto para <mês>" next to a route page's
   "Mais barato agora" and a live promotion's price, judged against the departure month's typical
   low in `routes.json` (`months[].confidence` = `detector.confidence`, `meta.detector.high_margin`
@@ -149,7 +167,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   expected values off the fixture JSON by hand: a regeneration repins them.
 - Two tiers (D24): **low prices** (`low_threshold`, automatic on route pages, mature baseline
   only) and **promotion candidates** (`threshold` AND `min_saving_eur`, become deals for review).
-  Only candidates create deals; the home page shows promotions only.
+  Only candidates create deals; on the home page only promotions are cards (its "Preços baixos
+  por partida" lists low prices as plain rows that link to route pages, D67).
 - Mature typical lows (D40): a daily low counts only if that day saw `min_dates_per_day`
   departure dates; low prices and every typical low the site shows need `min_baseline_days`
   (`detector.is_mature`), promotion candidates `min_baseline_days_promo` spanning
@@ -657,7 +676,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `itinerary.ts` + `related.ts`, `affiliates.ts` (blocks D37, components in
   `src/components/mdx-components.ts`); SEO D34: `structured-data.ts`, `sitemap.ts` (Astro integration),
   `indexable.ts` (D55),
-  `search-widget.ts`),
+  `search-widget.ts`; D67: `nav.ts`, `highlights.ts`, `list-filter.ts`, `feed.ts` + `pages/promos/feed.xml.ts`),
   `src/content.config.ts` + `src/collections.ts` (MDX collections + review gate), tests in
   `web/test/` (fixture build + a configured build with fake analytics/widget values in
   `build-site.ts`, `scale.test.ts` full-size synthetic build, traceability, internal links,

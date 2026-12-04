@@ -21,6 +21,8 @@ export interface OriginHighlight {
   /** Only when it has no low price: its routes with the cheapest price found now (routes.json
    * `cheapest`, the origin page's own numbers and order), so the card still says where to go. */
   cheapest: Route[];
+  /** It has low prices, all of them on routes with a live promotion (the cards above). */
+  allPromoted: boolean;
 }
 
 const discount = (r: LowPriceRow) => (r[10] - r[2]) / r[10];
@@ -32,8 +34,8 @@ const discount = (r: LowPriceRow) => (r[10] - r[2]) / r[10];
 export function originHighlights(data: SiteData, limit = HOME_LOWS_PER_ORIGIN): OriginHighlight[] {
   const promoted = new Set(data.promotions.promotions.filter((p) => p.live).map((p) => p.route));
   return data.origins.origins.map((origin) => {
-    const rows = (data.lowPrices[origin.iata]?.rows ?? [])
-      .filter((r) => !promoted.has(`${origin.iata}-${r[1]}`));
+    const all = data.lowPrices[origin.iata]?.rows ?? [];
+    const rows = all.filter((r) => !promoted.has(`${origin.iata}-${r[1]}`));
     const picked = explore(rows, NO_FILTERS, [], demandFor(data, origin.iata))
       .sort((a, b) => discount(b.row) - discount(a.row) || a.row[2] - b.row[2] || a.row[0] - b.row[0])
       .slice(0, limit);
@@ -42,7 +44,8 @@ export function originHighlights(data: SiteData, limit = HOME_LOWS_PER_ORIGIN): 
       .filter((r) => r.origin === origin.iata && r.status === "active" && r.cheapest)
       .sort((a, b) => byPriceThenDemand(a, b) || a.city.localeCompare(b.city, "pt"))
       .slice(0, limit);
-    return { origin, lows: picked.map((item) => lowPriceView(item, places)), cheapest };
+    return { origin, lows: picked.map((item) => lowPriceView(item, places)), cheapest,
+      allPromoted: all.length > 0 && rows.length === 0 };
   });
 }
 

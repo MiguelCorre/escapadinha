@@ -73,7 +73,9 @@ describe("traceability of prices", () => {
     expect(onRoutePages).toBeGreaterThanOrEqual(minimum);
     // Origin pages show every route's cheapest price.
     const onOriginPages = data.origins.origins.reduce((n, o) => n + checked.get(o.path)!, 0);
-    expect(onOriginPages).toBe(routes.filter((r) => r.cheapest && r.status === "active").length);
+    // D67: and one card per live promotion that leaves from the origin.
+    expect(onOriginPages).toBe(routes.filter((r) => r.cheapest && r.status === "active").length
+      + pages.filter((p) => p.live).length);
     // The explorer shows Lisboa's destinations (Madeira only): price and typical low each (D31).
     expect(checked.get("/explorar/")).toBe(2);
   });

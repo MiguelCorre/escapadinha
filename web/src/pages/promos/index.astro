@@ -9,6 +9,7 @@ import Base from "../../layouts/Base.astro";
 import PromotionCard from "../../components/PromotionCard.astro";
 import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
 import { BRAND } from "../../lib/brand";
+import { FEED_LINK_TEXT, FEED_PATH } from "../../lib/feed";
 import { expiredByRoute, expiredOnRoute, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { itemListLd } from "../../lib/structured-data";
 
@@ -33,6 +34,7 @@ const list = live.length ? itemListLd(data, "Promoções ativas", live.map((x) =
   <header class="max-w-measure">
     <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Promoções recentes</h1>
     <p class="mt-md text-lead text-muted">O registo do que encontrámos nos últimos {days} dias: {live.length} {live.length === 1 ? "promoção ativa" : "promoções ativas"} e {expiredCount} {expiredCount === 1 ? "expirada" : "expiradas"}, por rota. As expiradas ficam como registo, sem ligação de reserva.</p>
+    <p class="mt-xs text-small text-muted" data-follow>As ativas também num leitor de feeds: <a href={FEED_PATH}>{FEED_LINK_TEXT}</a>.</p>
   </header>
 
   <section id="ativas" class="mt-2xl" aria-labelledby="titulo-ativas">

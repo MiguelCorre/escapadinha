@@ -2,16 +2,19 @@
 // One page per Portuguese origin (/partidas/<origem>/, D30): every destination watched from there,
 // by kind and city name, each linking to its route page with the cheapest price found now
 // (routes.json `cheapest`, data-obs) or why there is none. Routes with nothing to show yet (#76,
-// src/lib/indexable.ts: their pages are noindex) follow as a compact list of plain links.
+// src/lib/indexable.ts: their pages are noindex) follow as a compact list of plain links. Above
+// the lists (D67): the live promotions that leave from here, one card each, when there are any.
 import type { GetStaticPaths } from "astro";
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import PromotionCard from "../../components/PromotionCard.astro";
 import type { Origin } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
 import { upcomingSchoolHolidays } from "../../lib/explorer-data";
 import { atPlace, count, eur, fromPlace, schoolHolidayName, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
+import { pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { originGroups } from "../../lib/routes";
 
 export const getStaticPaths = (() => {
@@ -30,6 +33,9 @@ const { origin } = Astro.props;
 const groups = originGroups(data, origin.iata).map((g) => ({ ...g,
   shown: g.routes.filter(routeIndexable), unpriced: g.routes.filter((r) => !routeIndexable(r)) }));
 const total = groups.reduce((n, g) => n + g.routes.length, 0);
+// D67: the live promotions from this origin (D53: one card per promotion), as on the home page.
+const live = pagePromotions(data).filter((p) => p.live && p.route.startsWith(`${origin.iata}-`))
+  .map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
 // D61: this origin's pages for the upcoming school breaks (none until the calendar is reviewed).
 const networks = Object.fromEntries(data.schoolHolidays.networks.map((n) => [n.key, n.name]));
 const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
@@ -53,6 +59,15 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
       </p>
     )}
   </header>
+
+  {live.length > 0 && (
+    <section class="mt-2xl" aria-labelledby="titulo-promocoes" data-origin-promotions>
+      <h2 id="titulo-promocoes" class="font-display text-headline">Promoções ativas {fromPlace(origin.name, origin.article)}</h2>
+      <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
+        {live.map(({ promotion, view, dates }) => <PromotionCard promotion={promotion} view={view} dates={dates} />)}
+      </div>
+    </section>
+  )}
 
   {groups.map((g) => (
     <section class="mt-2xl" aria-labelledby={`grupo-${g.kind}`}>

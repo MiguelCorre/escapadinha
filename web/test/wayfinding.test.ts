@@ -109,7 +109,11 @@ describe("the home page's low prices by origin (D67)", () => {
     expect(porto.lows).toEqual([]);
     expect(porto.cheapest.length).toBeGreaterThan(0);
     const card = home().querySelector('[data-origin-lows="OPO"]')!;
-    expect(text(card.querySelector("[data-no-lows]")!)).toBe("Sem preços abaixo do habitual neste momento. Os mais baratos agora:");
+    expect(porto.allPromoted).toBe(true);
+    expect(text(card.querySelector("[data-no-lows]")!)).toBe("Os preços baixos desta partida estão nas promoções, acima. Os mais baratos agora:");
+    // Faro has no low price at all: it says so.
+    expect(originHighlights(data).find((h) => h.origin.iata === "FAO")!.allPromoted).toBe(false);
+    expect(text(home().querySelector('[data-origin-lows="FAO"] [data-no-lows]')!)).toBe("Sem preços abaixo do habitual neste momento. Os mais baratos agora:");
     const rows = card.querySelectorAll("li");
     expect(rows.map((r) => r.getAttribute("data-route"))).toEqual(porto.cheapest.map((r) => r.key));
     expect(rows.map((r) => r.getAttribute("data-obs"))).toEqual(porto.cheapest.map((r) => String(r.cheapest!.obs)));
@@ -201,6 +205,16 @@ describe("under a promotion (D67)", () => {
       .toEqual(["/dicas/paris/", "/dicas/geral-nova/", "/dicas/geral-antiga/"]);
     expect(tipsForTrip("PAR", entries, 2).map((t) => t.path)).toEqual(["/dicas/paris/", "/dicas/geral-nova/"]);
     expect(tipsForTrip("MIL", entries, 4).map((t) => t.path)).toEqual(["/dicas/geral-nova/", "/dicas/geral-antiga/"]);
+  });
+});
+
+describe("an origin page's promotions (D67)", () => {
+  it("leads with the live promotions that leave from there, and only those", () => {
+    const cards = page("/partidas/porto/").querySelectorAll("[data-origin-promotions] [data-deal]");
+    expect(cards.map((c) => Number(c.getAttribute("data-deal"))).sort()).toEqual([408, 412]);
+    expect(text(page("/partidas/porto/").querySelector("[data-origin-promotions] h2")!)).toBe("Promoções ativas desde o Porto");
+    expect(page("/partidas/lisboa/").querySelector("[data-origin-promotions]")).toBeNull();
+    expect(page("/partidas/porto/").querySelectorAll('a[rel~="sponsored"]')).toHaveLength(0);
   });
 });
 

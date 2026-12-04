@@ -11,6 +11,7 @@ import "../styles/global.css";
 import JsonLd from "../components/JsonLd.astro";
 import Logo from "../components/Logo.astro";
 import { upcomingPontes, upcomingSchoolHolidays } from "../lib/explorer-data";
+import { FEED_LINK_TEXT, FEED_PATH, FEED_TITLE } from "../lib/feed";
 import { capitalized, fromPlace, lisbonTimestamp } from "../lib/format";
 import { NAV, navSection } from "../lib/nav";
 import { BRAND } from "../lib/brand";
@@ -74,6 +75,7 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
   <meta name="theme-color" content={TOKENS.themes.light.bg} media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content={TOKENS.themes.dark.bg} media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate" type="application/atom+xml" title={FEED_TITLE} href={FEED_PATH} />
   <Font cssVariable="--pn-font-display" preload={FONT_PRELOAD} />
   <Font cssVariable="--pn-font-text" preload={FONT_PRELOAD} />
   {jsonLd.map((block) => <JsonLd data={block.data} refs={block.refs} />)}
@@ -118,6 +120,7 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
         <p class="label text-muted">Procurar</p>
         <ul class="mt-2xs">
           <li><a class="foot-link" href="/promos/">Promoções recentes</a></li>
+          <li><a class="foot-link" href={FEED_PATH} data-feed-link>{FEED_LINK_TEXT}</a></li>
           <li><a class="foot-link" href="/explorar/">Explorador de preços baixos</a></li>
           {hasPontes && <li><a class="foot-link" href="/explorar/#pontes">Pontes e feriados</a></li>}
           {hasFerias && <li><a class="foot-link" href="/explorar/#ferias-escolares">Férias escolares</a></li>}

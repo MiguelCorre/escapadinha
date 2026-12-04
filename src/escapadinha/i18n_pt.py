@@ -33,7 +33,8 @@ AIRLINES = {
     "LO": "LOT", "LW": "Lauda Europe", "MW": "Malta Air", "NT": "Binter", "PC": "Pegasus",
     "QR": "Qatar Airways", "QS": "Smartwings", "RK": "Ryanair", "RR": "Buzz",
     "SA": "South African Airways", "SK": "SAS", "TS": "Air Transat", "UA": "United Airlines",
-    "VR": "Cabo Verde Airlines", "VS": "Virgin Atlantic", "W9": "Wizz Air", "WK": "Edelweiss",
+    "TK": "Turkish Airlines", "VR": "Cabo Verde Airlines", "VS": "Virgin Atlantic", "W9": "Wizz Air",
+    "WK": "Edelweiss",
     "X3": "TUI fly", "X5": "Air Europa", "YU": "EuroAtlantic Airways", "YW": "Air Nostrum",
 }
 
