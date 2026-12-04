@@ -394,7 +394,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `pipeline.low_price_links` gets the partner rows only), and the row itself
   (`low-prices.ts`, `cta.airlineLink`: "Ver voo na <companhia>") prints the direct disclosure
   (`[data-direct]`, from `Places.direct`; without the label no airline button) and "Preço
-  atualizado pela <companhia> a …" instead of "Encontrado por um viajante" (the words only
+  publicado pela <companhia> a …" instead of "Encontrado por um viajante" (the words only
   from `format.foundBy`, on rows and on promotions: `PromotionView.foundBy`; a route page's
   "Mais barato agora" names no finder, its offer names no source, and no page says every
   price came from a traveller); a route page's

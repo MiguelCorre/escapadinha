@@ -214,7 +214,7 @@ describe("resultsHtml", () => {
       expect(a.textContent).toBe("Ver voo na Ryanair →");
       expect(item.querySelector("[data-direct]")!.textContent).toBe(DIRECT);
       // Its found time is the airline's own update, not a traveller's sighting.
-      expect(item.textContent).toContain("Preço atualizado pela Ryanair a 11/10/2026");
+      expect(item.textContent).toContain("Preço publicado pela Ryanair a 11/10/2026");
       expect(item.textContent).not.toContain("por um viajante");
       expect(item.querySelector('p[data-obs="9"]')!.textContent.replace(/\s+/g, " ")).toBe("30 €");
       const other = doc.querySelector('li[data-obs="10"]')!;
