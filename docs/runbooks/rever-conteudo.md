@@ -77,6 +77,35 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
+### Terceira leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+
+Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
+(`reviewed: false`, sem `last_checked`): não estão no site. A instrução de D74 valeu para os
+quinze artigos de então e não cobre estes.
+
+Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
+independente (1401 afirmações: 1353 confirmadas, 39 corrigidas, 9 removidas, nenhuma por
+confirmar; 384 fontes lidas) e uma edição final que só remove (inferências, páginas oficiais
+que se contradizem, avisos temporários, horários sem data). Uma fonte saiu por não provar que
+é oficial (o horário da sinagoga de Budapeste). O relatório é
+`output/review/verificacao-2026-12-04-terceira-leva.html` (fora do git). No topo de cada
+ficheiro, as linhas `# Re-check:` dizem o que ver na próxima revisão.
+
+| Ficheiro | Página no servidor local |
+|---|---|
+| `itineraries/sevilha-em-2-dias.mdx` | `/roteiros/sevilha-em-2-dias/` |
+| `itineraries/valencia-em-2-dias.mdx` | `/roteiros/valencia-em-2-dias/` |
+| `itineraries/malaga-em-2-dias.mdx` | `/roteiros/malaga-em-2-dias/` |
+| `itineraries/marraquexe-em-3-dias.mdx` | `/roteiros/marraquexe-em-3-dias/` |
+| `itineraries/veneza-em-2-dias.mdx` | `/roteiros/veneza-em-2-dias/` |
+| `itineraries/napoles-em-3-dias.mdx` | `/roteiros/napoles-em-3-dias/` |
+| `itineraries/bolonha-em-2-dias.mdx` | `/roteiros/bolonha-em-2-dias/` |
+| `itineraries/marselha-em-2-dias.mdx` | `/roteiros/marselha-em-2-dias/` |
+| `itineraries/edimburgo-em-3-dias.mdx` | `/roteiros/edimburgo-em-3-dias/` |
+| `itineraries/cracovia-em-3-dias.mdx` | `/roteiros/cracovia-em-3-dias/` |
+| `itineraries/budapeste-em-3-dias.mdx` | `/roteiros/budapeste-em-3-dias/` |
+| `itineraries/praga-em-3-dias.mdx` | `/roteiros/praga-em-3-dias/` |
+
 ## 1. Abrir os rascunhos no browser
 
 - [ ] Na pasta do projeto: `cd web`.
