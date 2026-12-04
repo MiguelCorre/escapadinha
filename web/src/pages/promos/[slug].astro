@@ -11,6 +11,7 @@ import Base from "../../layouts/Base.astro";
 import BookingCta from "../../components/BookingCta.astro";
 import LowPriceList from "../../components/LowPriceList.astro";
 import PromotionCard from "../../components/PromotionCard.astro";
+import StayLink from "../../components/StayLink.astro";
 import TripPlanning from "../../components/TripPlanning.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import PriceBlock from "../../components/PriceBlock.astro";
@@ -236,6 +237,8 @@ const trip = promotionLd(data, promotion, view, description);
   )}
 
   {route && <TripPlanning route={route} origin={origin} destination={destination} />}
+  {/* D73: a hotel link only while the promotion is live (an expired page has no tracked link). */}
+  {view.live && destination && <StayLink destination={destination} />}
 
   {others.length > 0 && (
     <section class="mt-2xl" aria-labelledby="titulo-outras" data-other-promotions>

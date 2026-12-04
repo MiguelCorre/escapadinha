@@ -25,6 +25,14 @@ export const FAKE_POST_URL = "https://www.instagram.com/p/fake-test-only/";
 /** An insurance programme connected in the configured build (D37). */
 export const FAKE_INSURANCE_BRAND = "Seguradora de Teste";
 export const FAKE_INSURANCE_LINK = "https://example.com/parceiro/seguro-de-teste";
+/** A hotel programme connected in the configured build (D73): a link for Milan (the live
+ * promotion 412's city) and for Paris (a live grouped promotion and expired ones), none for
+ * the other hubs. */
+export const FAKE_HOTELS_BRAND = "Estadias de Teste";
+export const FAKE_HOTEL_LINKS: Record<string, string> = {
+  MIL: "https://example.com/parceiro/destino-milao",
+  PAR: "https://example.com/parceiro/destino-paris",
+};
 /** The home page's cap on expired cards in the configured build (D60). */
 export const CONFIGURED_HOME_EXPIRED_MAX = 2;
 /** A reviewed school-holiday calendar in the configured build (D61): a break with fixture low
@@ -108,6 +116,9 @@ export default function setup(project: TestProject) {
   affiliates.programmes.insurance = { brand: FAKE_INSURANCE_BRAND };
   affiliates.links = affiliates.links.filter((l: { programme: string }) => l.programme !== "activities");
   affiliates.links.push({ article: "itineraries/paris-em-3-dias", programme: "insurance", url: FAKE_INSURANCE_LINK });
+  affiliates.programmes.hotels = { brand: FAKE_HOTELS_BRAND };
+  affiliates.destinations = Object.entries(FAKE_HOTEL_LINKS)
+    .map(([destination, url]) => ({ destination, programme: "hotels", url }));
   writeFileSync(join(configuredData, "affiliates.json"), JSON.stringify(affiliates));
   project.provide("configuredBuildLog", build(configuredData, configuredDist));
   project.provide("configuredDistDir", configuredDist);

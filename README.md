@@ -414,6 +414,9 @@ own `enrich` run (`escapadinha enrich` prints "N GraphQL requests, M of K offers
   `https://yesim.tech`), `activities` (Tiqets, `https://tiqets.com`) and `insurance` (`null`: none
   usable yet, EKTA closed). Each one `brand` + https `url` (the brand's own page, never a
   `marker=` link), optional `destinations` (city code → a deeper page). See "Affiliate links".
+  `hotels` (D73, `null` until Miguel connects a hotel programme:
+  [docs/runbooks/hoteis.md](docs/runbooks/hoteis.md)) is a destination programme: `brand`,
+  `url` and `search`, the brand's search page with one `{city}` (the city's English name).
 - `collector.market: pt` and `collector.booking_base: https://www.aviasales.pt` use prices from
   the Portuguese market, and links open in euros with a 24h clock. Aviasales' UI is English/Russian only.
 
@@ -982,7 +985,7 @@ uv run escapadinha export fixtures --db data/escapadinha.db    # regenerate the 
 | `low-prices/<ORIGIN>.json` | One origin's low prices for the explorer: compact rows `[obs, dest, price, dep, ret, found, fetched, airline, stops, airport, typical, link, baggage, found_at, link_kind]`; `link_kind` `airline` (D70) = the airline's own offer, `link` its own page, no commission |
 | `pontes.json` | Every long weekend ("pontes", D31) of `content/holidays.yaml`, past ones too: holiday, days off, bridge day, travel window, one page path per origin. No prices, no display text (added within v1: older exports lack it) |
 | `school-holidays.json` | The school breaks of `content/school-holidays.yaml` by network (continente, Madeira, Açores; D61), each with its official source, the travel window and one page path per origin; `breaks` is empty until a human sets `reviewed: true` in the file (added within v1: older exports lack it) |
-| `affiliates.json` | Affiliate blocks (D37): each programme's brand (`esim`, `insurance`, `activities`; null while not configured) and one tracked link per (reviewed article, configured programme it lists). Added within v1: older exports lack it |
+| `affiliates.json` | Affiliate blocks (D37): each programme's brand (`esim`, `insurance`, `activities`; null while not configured) and one tracked link per (reviewed article, configured programme it lists). Since D73 also `programmes.hotels` and `destinations`: one tracked link per (destination hub, configured destination programme), no price. Added within v1: older exports lack it |
 
 - **Raw values:** ISO dates, UTC timestamps, euros as numbers. pt-PT formatting is the site's job,
   with the names from `labels.json`. `found` (traveller) and `fetched` (us) are separate fields.
@@ -1289,6 +1292,25 @@ Travelpayouts for the website Project, then replace `insurance: null` with its `
 — a config change only (the next run takes the full path, since config.yaml is part of its
 fingerprint).
 
+**The hotel link** (D73, "Onde ficar") is a destination programme, not a block:
+
+```yaml
+affiliate:
+  programmes:
+    hotels:                               # null today: nothing is shown
+      brand: <brand>
+      url: https://<brand's site>
+      search: https://<search page>?<parameter>={city}   # {city}: the hub's English city name
+      destinations: {PAR: https://...}    # optional: a city's own page wins over the search
+```
+
+`export site-data` creates **one link per destination hub** the programme has a page for
+(`pipeline.destination_links`, `sub_id=destino-<slug>`, meta `site.destination_links`), within
+the run's link budget after the low prices' (the first export may need more than one run). The
+site shows it on the destination hub and on live promotion pages (`affiliates.stayLink`,
+`StayLink.astro`), with the affiliate disclosure and **without a price**: we have no hotel
+price we can trace. Steps for Miguel: [docs/runbooks/hoteis.md](docs/runbooks/hoteis.md).
+
 If conversion fails, the deal keeps **no** link. `affiliate_error` explains why, the CLI warns,
 and the next render retries. There is deliberately no fallback to a hand-built `marker=` URL,
 because Aviasales program term 1.4 only allows network tools.
@@ -1588,7 +1610,9 @@ uv run pytest -m "not browser"
   `web/test/affiliate-blocks.test.ts` checks the rendering on the fixture build (eSIM and
   activities shown where placed, insurance absent with the build's warning) and on the
   configured build (insurance with a fake brand; activities configured without a link: absent,
-  with a warning).
+  with a warning). The hotel link (D73): the same Python file (search template, one link per named hub,
+  the budget, forgotten when not configured) and `web/test/stay-link.test.ts` (hub and live
+  promotion pages only, never an expired one, no price).
 - `test_web_tokens.py` fails when `web/src/styles/tokens.css` or `web/src/lib/tokens.ts` no longer
   matches `docs/design/tokens.json` (run `npm run tokens` in `web/`).
 - `test_web_build.py`: `site build` (npm ci only when needed, the export's path, promotion

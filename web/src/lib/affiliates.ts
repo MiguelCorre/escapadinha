@@ -4,8 +4,9 @@
 // article (partner links API, website Project, sub_id per article) and exports it in
 // affiliates.json. Which brand a programme is lives in config.yaml, never here: a block of a
 // programme not configured (or still without a link) renders nothing and the build warns.
-import type { Programme, SiteData } from "./contract";
+import type { Destination, Programme, SiteData } from "./contract";
 import { partnerLink } from "./cta";
+import { atPlace } from "./format";
 
 export const PROGRAMMES = ["esim", "insurance", "activities"] as const satisfies readonly Programme[];
 
@@ -80,5 +81,38 @@ export function affiliateBlock(data: Pick<SiteData, "affiliates" | "labels">, ar
       programme, title: copy.title, text: copy.text(brand), ...partnerLink(link.url), cta: copy.cta(brand),
       disclosure,
     },
+  };
+}
+
+/** "Onde ficar" (D73): the hotel partner's page about a destination. */
+export interface StayLink {
+  title: string;
+  text: string;
+  href: string;
+  cta: string;
+  rel: string;
+  disclosure: string;
+}
+
+/**
+ * The hotel link of a destination, or null: no destination programme configured (config.yaml
+ * affiliate.programmes.hotels), or no tracked link for this city (created by a full path's
+ * export, within the run's link budget). The link is the contract's, never built here, and it
+ * is never shown without labels.json's disclosure.affiliate. No price: the partner's are its own.
+ */
+export function stayLink(data: Pick<SiteData, "affiliates" | "labels">,
+  destination: Pick<Destination, "code" | "city" | "article">): StayLink | null {
+  const brand = data.affiliates.programmes.hotels?.brand;
+  const link = data.affiliates.destinations?.find((l) => l.destination === destination.code && l.programme === "hotels");
+  if (!brand || !link) return null;
+  const disclosure = data.labels.disclosure.affiliate;
+  if (!disclosure) throw new Error(`${destination.code}: labels.json has no disclosure.affiliate for the hotel link`);
+  const where = atPlace("em", { name: destination.city, article: destination.article });
+  return {
+    title: "Onde ficar",
+    text: `Procura alojamento ${where} para as tuas datas na ${brand}. Os preços e a reserva são do site parceiro: `
+      + "confirma o valor final e as condições de cancelamento antes de pagar.",
+    ...partnerLink(link.url), cta: `Ver hotéis ${where} na ${brand}`,
+    disclosure,
   };
 }

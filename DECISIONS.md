@@ -4323,3 +4323,54 @@ provider and a form: both are Miguel's decisions, not taken here.
   form, links to built pages, every footer, no script in the source), `feed.test.ts` (the
   follow lines), `wayfinding.test.ts` (the footer's site map, the section),
   `tests/test_web_build.py` (the static pages).
+
+## D73: a hotel link per destination, without a price (2026-12-04)
+
+**Context.** deferias.pt publishes hotels and packages next to flights (5 of its latest 16
+posts on 2026-12-04 were hotels, 2 were packages). We show flights only. A hotel price of ours
+would need a source we can trace, as every flight price has (`price_observations.id`): we have
+none, and reading a booking site is a step around a barrier (D13). Miguel's decision
+(2026-12-04): he joins a hotel programme in Travelpayouts for the website Project; the site
+gets a hotel link, without a price, on promotions and destinations.
+
+**Decision.**
+
+- **A destination programme, not an MDX block.** `config.DESTINATION_PROGRAMMES = ("hotels",)`
+  sits next to D37's `PROGRAMMES`. It is configured in the same place
+  (`affiliate.programmes.hotels`: `brand`, `url`, optional `destinations`) with one more field,
+  `search`: the brand's search page with exactly one `{city}`, replaced by the hub's English
+  city name, URL-encoded (`ProgrammeConfig.city_target`: the city's own page in `destinations`
+  wins, then the search page, else no link). An article's front matter refuses `hotels`: no
+  block component exists for it.
+- **Links** only through `pipeline.destination_targets` (which hubs get one, sub_id
+  `destino-<slug>`) and `pipeline.destination_links` (`PartnerLinksClient`, website Project,
+  created once, stored in meta `site.destination_links` with the page each was made for,
+  pruned to the current targets and Project on every write, failures kept and retried). New
+  links spend the run's link budget (`site.max_new_links_per_build`) after the low prices':
+  the first export of a programme may need more than one run for the about 160 hubs.
+- **Contract (v1, additive):** `affiliates.json` gains `programmes.hotels` (optional, null
+  while not configured) and `destinations`: `[{destination, programme, url}]` (optional; an
+  older export has neither). No price field.
+- **Site:** `affiliates.stayLink` + `StayLink.astro` ("Onde ficar", `[data-stay]`): on the
+  destination hub and on **live** promotion pages only (an expired page never has a tracked
+  link). The link goes through `cta.partnerLink` (`rel="sponsored nofollow noopener"`) and is
+  never shown without `labels.disclosure.affiliate`. No price, no script, no request to the
+  partner before the click. Without the programme or without a link for the city it renders
+  nothing: today `hotels: null`, so the live site does not change until Miguel connects a
+  programme (`docs/runbooks/hoteis.md`).
+- **Privacy page:** one sentence more: articles, hubs and promotion pages may carry affiliate
+  links to other partners, plain links that reach the partner only on a click.
+- **Not done, on purpose:** a hotel price, a hotel search widget (D34 keeps the one widget
+  where it is), packages, a hotel link on route pages or low-price rows.
+- **Fixtures:** `contract/site/v1/fixtures/affiliates.json` was hand-edited to add the two
+  additive fields with the values a regeneration writes for the repo's config
+  (`"hotels": null`, `"destinations": []`); `tests/test_affiliate_blocks.py` checks the file
+  equals the export.
+- **Fingerprint:** the contract file and the web sources are part of it; connecting the
+  programme is a config change, which is part of it too.
+- **Tests:** `tests/test_affiliate_blocks.py` (the search template's validation, `city_target`,
+  `hotels` refused in front matter, one link per named hub with its sub_id, created once, the
+  budget, forgotten when not configured, fixture placeholders), `web/test/stay-link.test.ts`
+  (the rule, the fixture build shows none, the configured build with a fake programme: the hub
+  with a link, the hub without, live promotion pages, never an expired one, no price, only hubs
+  and promotion pages carry it).

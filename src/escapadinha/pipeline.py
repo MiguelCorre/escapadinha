@@ -31,7 +31,7 @@ from escapadinha.collector.ryanair import RyanairError, RyanairSource
 from escapadinha.collector.travelpayouts import (
     RateLimiter, TravelpayoutsError, TravelpayoutsSource, request_params,
 )
-from escapadinha.config import Context, DetectorConfig
+from escapadinha.config import DESTINATION_PROGRAMMES, Context, DetectorConfig
 from escapadinha.guides import load_guide
 from escapadinha.models import Deal, Observation, Post, Route, RouteRules, Promotion
 from escapadinha.photos import PhotoSourceError, PixabayClient, fetch_photo
@@ -2132,6 +2132,8 @@ def _tracked_links(ctx: Context, channel: str, pairs: list[tuple[str, str]]
 
 
 SITE_LINKS = "site.links"   # meta: website Project -> deal id -> {url, error} (D25)
+# meta: website Project -> "<programme>:<destination code>" -> link (D73)
+DESTINATION_LINKS = "site.destination_links"
 SITE_PATHS = "site.paths"   # meta: stable page key -> every path it was published at (D19, D25)
 
 
@@ -2245,6 +2247,69 @@ def article_links(ctx: Context, conn: sqlite3.Connection, published: list[Articl
         if value != (db.get_meta(conn, ARTICLE_LINKS) or "{}"):
             db.set_meta(conn, ARTICLE_LINKS, value)
     return {(key, p): url for key, p in targets if (url := stored(key, p))}
+
+
+def destination_targets(ctx: Context, hubs: list[dict]) -> dict[tuple[str, str], tuple[str, str]]:
+    """What gets a destination link (D73): (destination code, programme) -> (brand page, sub_id)
+    for every configured destination programme and every hub (`destinations.json` items) the
+    programme has a page for (`ProgrammeConfig.city_target`). sub_id: `destino-<slug>`."""
+    aff = ctx.config.affiliate
+    out = {}
+    for name in DESTINATION_PROGRAMMES:
+        programme = aff.programme(name)
+        if programme is None:
+            continue
+        for hub in hubs:
+            target = programme.city_target(hub["code"], hub.get("city_en"))
+            if target:
+                out[hub["code"], name] = (target, f"destino-{hub['slug']}")
+    return out
+
+
+def destination_links(ctx: Context, conn: sqlite3.Connection, hubs: list[dict],
+                      create: bool = True) -> dict[tuple[str, str], str]:
+    """Tracked link per `destination_targets` pair: (destination code, programme) -> partner link.
+
+    As `article_links`: each link is created once through `PartnerLinksClient` for the
+    website's Project and stored in the database (meta `site.destination_links`); a changed
+    page (config) gets a new link; failures are kept with their reason and retried by the next
+    call that creates; writing forgets every entry that is no longer a target or belongs to
+    another Project. New links spend the run's link budget (`link_budget`, after the low
+    prices'): a programme's first export may need several runs. Two pairs with the same page
+    are asked in separate requests (the client keys results by url). `create=False` only
+    reads the stored links.
+    """
+    targets = destination_targets(ctx, hubs)
+    project = ctx.config.affiliate.project_for("website")
+    if project is None:
+        return {}
+    known = db.get_meta_json(conn, DESTINATION_LINKS).get(str(project), {})
+
+    def stored(code: str, programme: str) -> str | None:
+        entry = known.get(f"{programme}:{code}", {})
+        return entry.get("url") if entry.get("target") == targets[code, programme][0] else None
+
+    if create:
+        todo = [(pair, targets[pair]) for pair in sorted(targets) if not stored(*pair)]
+        todo = todo[: link_budget(ctx, conn)]
+        batches: list[dict[str, tuple[tuple[str, str], str]]] = []
+        for pair, (target, sub_id) in todo:
+            batch = next((b for b in batches if target not in b), None)
+            if batch is None:
+                batches.append(batch := {})
+            batch[target] = (pair, sub_id)
+        for batch in batches:
+            made = _tracked_links(ctx, "website", [(t, sub_id) for t, (_, sub_id) in batch.items()])
+            for target, ((code, programme), _) in batch.items():
+                url, error = made[target]
+                known[f"{programme}:{code}"] = {"target": target, "url": url, "error": error}
+        if todo:
+            _spend_link_budget(conn, len(todo))
+        kept = {f"{p}:{code}": known[f"{p}:{code}"] for code, p in targets if f"{p}:{code}" in known}
+        value = json.dumps({str(project): kept} if kept else {}, sort_keys=True)
+        if value != (db.get_meta(conn, DESTINATION_LINKS) or "{}"):
+            db.set_meta(conn, DESTINATION_LINKS, value)
+    return {(code, p): url for code, p in targets if (url := stored(code, p))}
 
 
 LINK_RETENTION = timedelta(days=30)   # partner_links rows older than this are pruned
