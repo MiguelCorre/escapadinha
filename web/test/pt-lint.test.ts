@@ -81,14 +81,18 @@ const CONTENT_RULES: [RegExp, string][] = [
     'pt-BR gerund: use a + infinitive ("está a visitar")'],
 ];
 
+/** Places whose own name holds a word of ENGLISH: the name is not UI text. Whole names only. */
+const PLACE_NAMES = ["Next Nature Museum"];
+
 /** The text an MDX file shows: front matter values (without YAML comments and the last-checked
- * date) and the body, links removed (URLs are not copy). */
+ * date) and the body, links removed (URLs are not copy) and PLACE_NAMES taken out. */
 function contentText(source: string): string {
   const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(source);
   const values = (front?.[1] ?? "").split(/\r?\n/)
     .filter((line) => !/^\s*#/.test(line) && !/^\s*last_checked\s*:/.test(line));
   const body = front ? source.slice(front[0].length) : source;
-  return `${values.join("\n")}\n${body}`.replace(/https?:\/\/[^\s)>"']+/g, " ");
+  const text = `${values.join("\n")}\n${body}`.replace(/https?:\/\/[^\s)>"']+/g, " ");
+  return PLACE_NAMES.reduce((t, name) => t.replace(whole(name, "gu"), " "), text);
 }
 
 /** pt-PT problems in an itinerary or tip (MDX source): the word lists plus CONTENT_RULES. */
@@ -187,6 +191,12 @@ describe("pt-PT lint over itineraries and tips", () => {
   it("ignores links, YAML comments and the last-checked date", () => {
     const front = "# Test-only: Book now\ntitle: Teste\nlast_checked: 2026-10-14\nsources:\n  - title: Fonte\n    url: https://example.com/a.b/2026-10-14?x=12.5";
     expect(contentViolations(mdx("Ver [a fonte](https://example.com/v1.2/precos).", front))).toEqual([]);
+  });
+
+  it("lets a place keep its own name, and nothing more of it", () => {
+    expect(contentViolations(mdx("Lá dentro está o Next Nature Museum."))).toEqual([]);
+    expect(contentViolations(mdx("Next Nature Museum: Next"))).toEqual(['"Next" (English UI text)']);
+    expect(contentViolations(mdx("Carrega em Next para continuar."))).toEqual(['"Next" (English UI text)']);
   });
 
   it("passes over every itinerary and tip", () => {

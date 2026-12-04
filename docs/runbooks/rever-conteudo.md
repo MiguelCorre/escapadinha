@@ -77,6 +77,51 @@ Para publicar um rascunho novo: segue os passos 1 a 3 abaixo, põe `reviewed: tr
 `last_checked` com o dia em que confirmaste os factos, e faz commit. A corrida seguinte do
 pipeline publica-o.
 
+### Sexta leva: doze rascunhos à espera da tua decisão (4 de dezembro de 2026)
+
+Doze roteiros novos, para destinos com preços no site e sem roteiro. São rascunhos
+(`reviewed: false`, sem `last_checked`): não estão no site. As instruções de D74 a D77
+valeram para os artigos de então e não cobrem estes.
+
+Passaram pelo mesmo processo, já completo: escrita a partir de páginas oficiais, verificação
+independente (1367 afirmações: 1338 confirmadas, 14 corrigidas, 6 removidas, 9 que a
+verificação não conseguiu ler; 392 de 394 fontes lidas, 2 recusadas) e uma edição final que
+só remove (inferências, páginas oficiais que se contradizem, avisos temporários, horários
+sem data ou que acabam este mês). As 9 afirmações que ficaram por ler saíram do texto: 7
+eram do museu Isabella Stewart Gardner, em Boston, e 2 eram códigos de aeroporto. O
+relatório é `output/review/verificacao-2026-12-04-sexta-leva.html` (fora do git). No topo de
+cada ficheiro, as linhas `# Re-check:` dizem o que ver na próxima revisão.
+
+Quatro pontos para a tua decisão:
+
+- **Rio de Janeiro:** a página do Portal das Comunidades para o Brasil tem um alerta de
+  segurança e desaconselha as trilhas nos morros da cidade. O roteiro manda ler essa página
+  antes de comprar o voo, não repete os avisos e não propõe nenhuma trilha. O site do
+  aeroporto não foi lido: a secção do aeroporto tem só o conselho do Portal sobre os táxis e
+  o nome do autocarro executivo.
+- **Boston:** o site do museu Isabella Stewart Gardner recusou a leitura automática. O
+  museu saiu do roteiro, com as suas duas fontes.
+- **Birmingham:** os sites do aeroporto, da câmara e das operadoras de comboio e de elétrico
+  recusaram a leitura. A secção do aeroporto usa só o turismo de Birmingham e a Network
+  Rail, com os tempos atribuídos a cada um.
+- **Toronto:** o site do aeroporto e os sites da Art Gallery of Ontario e da Casa Loma
+  recusaram a leitura. Os dois museus estão descritos pelo turismo de Toronto, sem horários.
+
+| Ficheiro | Página no servidor local |
+|---|---|
+| `itineraries/sao-paulo-em-3-dias.mdx` | `/roteiros/sao-paulo-em-3-dias/` |
+| `itineraries/toronto-em-3-dias.mdx` | `/roteiros/toronto-em-3-dias/` |
+| `itineraries/boston-em-3-dias.mdx` | `/roteiros/boston-em-3-dias/` |
+| `itineraries/rio-de-janeiro-em-3-dias.mdx` | `/roteiros/rio-de-janeiro-em-3-dias/` |
+| `itineraries/washington-em-3-dias.mdx` | `/roteiros/washington-em-3-dias/` |
+| `itineraries/birmingham-em-2-dias.mdx` | `/roteiros/birmingham-em-2-dias/` |
+| `itineraries/eindhoven-em-2-dias.mdx` | `/roteiros/eindhoven-em-2-dias/` |
+| `itineraries/miami-em-3-dias.mdx` | `/roteiros/miami-em-3-dias/` |
+| `itineraries/dusseldorf-em-2-dias.mdx` | `/roteiros/dusseldorf-em-2-dias/` |
+| `itineraries/nantes-em-2-dias.mdx` | `/roteiros/nantes-em-2-dias/` |
+| `itineraries/oslo-em-3-dias.mdx` | `/roteiros/oslo-em-3-dias/` |
+| `itineraries/helsinquia-em-3-dias.mdx` | `/roteiros/helsinquia-em-3-dias/` |
+
 ### Quinta leva: onze roteiros publicados a 4 de dezembro de 2026 (D77); o Dubai espera
 
 Doze roteiros novos, para destinos com preços no site e sem roteiro. Depois de veres os
