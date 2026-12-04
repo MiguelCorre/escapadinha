@@ -128,11 +128,11 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - Itineraries and tips (D33) are MDX in `web/src/content/{itineraries,tips}/` (file name = slug,
   pages `/roteiros/<slug>/`, `/dicas/<slug>/`), front matter per `src/lib/content.ts`. Only
   `reviewed: true` is built or listed, and only a human sets it (never mark Claude's drafts
-  reviewed: the #19 articles on 2026-10-15, the fifteen of D74 and the twelve of D75 on 2026-12-04
-  were published on Miguel's instruction for those articles, the latter two after an
-  independent fact check against every source, with the unconfirmed statements removed
-  first; each instruction covers its own articles and no other draft: ask him again, with
-  the fact check's numbers); a reviewed entry needs `last_checked` and an official https source. Pages, listings,
+  reviewed: the #19 articles on 2026-10-15, the fifteen of D74, the twelve of D75 and the twelve of
+  D76 on 2026-12-04 were published on Miguel's instruction for those articles, the latter
+  three after an independent fact check against every source, with the unconfirmed
+  statements removed first; each instruction covers its own articles and no other draft:
+  ask him again, with the fact check's numbers); a reviewed entry needs `last_checked` and an official https source. Pages, listings,
   itinerary links read entries only through `src/collections.ts` (the
   gate); drafts show in `astro dev` only. A fixture build builds the real reviewed entries too;
   there a test-only itinerary wins over a real one for its city (`itineraryFor`), and the fixture

@@ -4453,3 +4453,43 @@ gap in things to read, and it was hours of work for one person.
 - **Tests:** the web suite builds the fixture site with the real reviewed entries
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
   `tests/test_affiliate_blocks.py` reads the same front matter.
+
+## D76: twelve more itineraries published on Miguel's instruction, after the same fact check (2026-12-04)
+
+**Context.** After D75 the site had twenty-nine itineraries and nine tips; deferias.pt has
+about 160 guides. Destinations with prices on the site still had no itinerary.
+
+**Decision.**
+
+- **Twelve itineraries for destinations with prices:** `copenhaga-em-3-dias`,
+  `malta-em-3-dias`, `atenas-em-3-dias`, `florenca-em-2-dias`, `munique-em-3-dias`,
+  `zurique-em-2-dias`, `nice-em-2-dias`, `lyon-em-2-dias`, `bordeus-em-2-dias`,
+  `istambul-em-3-dias`, `estocolmo-em-3-dias`, `frankfurt-em-2-dias`. Forty-one itineraries
+  and nine tips in all.
+- **D74's process, whole, before Miguel was asked.** A writer per draft, from official pages
+  only, read that day (a page that refused the automated read stayed a wall, D13: no second
+  page of a site that answered 403, and text on a page addressed to automated readers was
+  treated as data and that page left unused). Then a second reader per draft, which had not
+  written it, fetched every listed source again (380 of 380 read) and compared every
+  statement with the source's text: 1348 statements, 1292 confirmed with the source's words,
+  49 corrected to what the source says, 7 removed, none left for a human. Then a final edit
+  that only removes, and a review pass over what it left as doubtful: hours that a page
+  prints for this winter or for 2026 only, official pages (or two places on one page) that
+  disagree, an operator's or a builder's own claim, a count made from a list, a sentence
+  read from a photo caption or a page title, temporary notices. Three sources left the lists
+  because no statement used them any more. A museum's, a church's or an operator's own
+  domain counts as its own site; only a third-party seller must show it is official. No
+  sentence says which airports the flights from Portugal use.
+- **Miguel's instruction.** The drafts were merged as drafts first (`reviewed: false`, PR 117).
+  Shown the numbers, Miguel chose "Publica os 12 agora"; the twelve are marked
+  `reviewed: true` with `last_checked: 2026-12-04`. The instruction covers these twelve.
+- **The rule does not change** (D33, D74): only a human decides that an article is
+  published. The next batch is asked again, with its own numbers. Each file's first comment
+  lines say how it was written, checked and published, and its `# Re-check:` lines (at most
+  eight) say what the next review looks at.
+- **No price** in any of them, and no change to the contract. Their destination hubs and
+  route pages link them, the hubs become indexed (D55), and the next full paths create their
+  affiliate block links (D37, within the link budget).
+- **Tests:** the web suite builds the fixture site with the real reviewed entries
+  (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
+  `tests/test_affiliate_blocks.py` reads the same front matter.
