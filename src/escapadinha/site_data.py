@@ -38,7 +38,7 @@ from pathlib import Path
 
 from escapadinha import articles, detector, i18n_pt, pipeline, pontes, routes, school_holidays
 from escapadinha.collector.ryanair import AIRLINE_SOURCES
-from escapadinha.config import PROGRAMMES, Context
+from escapadinha.config import DESTINATION_PROGRAMMES, PROGRAMMES, Context
 from escapadinha.models import Deal, Observation, Route
 from escapadinha.presentation import (
     BLOCK_DISCLOSURE, DIRECT_DISCLOSURE, DISCLOSURE, SITE_DISCLOSURE, seller_label, source_label,
@@ -291,7 +291,8 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     files["labels.json"] = _labels()
     files["pontes.json"] = _pontes(ctx, origin_codes)
     files["school-holidays.json"] = _school_holidays(ctx, origin_codes)
-    files["affiliates.json"] = _affiliates(ctx, conn, new_links, fixture)
+    files["affiliates.json"] = _affiliates(ctx, conn, new_links, fixture,
+                                           files["destinations.json"]["destinations"])
     files["meta.json"] = _meta(ctx, conn, now, run_id, fixture, origin_codes, files)
     return Export(files)
 
@@ -683,26 +684,34 @@ def _school_holidays(ctx: Context, origin_codes: list[str]) -> dict:
     }
 
 
-def _affiliates(ctx: Context, conn: sqlite3.Connection, new_links: bool, fixture: bool) -> dict:
+def _affiliates(ctx: Context, conn: sqlite3.Connection, new_links: bool, fixture: bool,
+                hubs: list[dict]) -> dict:
     """The affiliate blocks' data (D37): every programme (its brand, null while not configured)
     and a tracked link per (published article, configured programme it lists). Fixture data
     links the test-only articles (`fixture: true`) only, to a placeholder each: the committed
     fixtures depend on the test content, never on which real articles are approved (a fixture
-    build still builds those, their blocks render nothing and warn)."""
+    build still builds those, their blocks render nothing and warn). `destinations` (D73):
+    a tracked link per (destination hub, configured destination programme), placeholders
+    in fixture data too."""
     aff = ctx.config.affiliate
     published = articles.published(node.web_dir(ctx), fixture=fixture)
     if fixture:
         test_only = [a for a in published if a.fixture]
         links = {pair: f"{FIXTURE_LINK}{a.sub_id}"
                  for pair, (a, _) in pipeline.block_targets(ctx, test_only).items()}
+        stays = {pair: f"{FIXTURE_LINK}{sub_id}"
+                 for pair, (_, sub_id) in pipeline.destination_targets(ctx, hubs).items()}
     else:
         links = pipeline.article_links(ctx, conn, published, create=new_links)
+        stays = pipeline.destination_links(ctx, conn, hubs, create=new_links)
     return {
         "version": VERSION,
         "programmes": {p: ({"brand": c.brand} if (c := aff.programme(p)) else None)
-                       for p in PROGRAMMES},
+                       for p in PROGRAMMES + DESTINATION_PROGRAMMES},
         "links": [{"article": key, "programme": p, "url": url}
                   for (key, p), url in sorted(links.items())],
+        "destinations": [{"destination": code, "programme": p, "url": url}
+                         for (code, p), url in sorted(stays.items())],
     }
 
 

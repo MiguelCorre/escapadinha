@@ -391,6 +391,16 @@ affiliate:
       brand: Tiqets
       url: https://tiqets.com
     insurance: null           # none usable: EKTA closed (2026-10-14); waiting for one for PT residents
+    # Hotels (D73): a destination programme, not an MDX block: one "Onde ficar" link per
+    # destination hub, also on live promotion pages. null until Miguel connects a hotel
+    # programme to the website Project (docs/runbooks/hoteis.md). Then:
+    #   hotels:
+    #     brand: <the brand's name>
+    #     url: https://<the brand's site>
+    #     search: https://<the brand's search page>?<city parameter>={city}
+    # {city} is replaced by the city's English name; `destinations: {PAR: <https page>}`
+    # gives one city its own page. Without `search` only those cities get a link.
+    hotels: null
 
 # Public website (static, rebuilt every run, deployed to Cloudflare Pages when it changed).
 # Domain switch: docs/runbooks/brand-switch.md (DECISIONS D19).

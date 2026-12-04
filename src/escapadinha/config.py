@@ -7,7 +7,7 @@ from datetime import time
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote_plus, urlsplit
 
 import yaml
 
@@ -459,6 +459,10 @@ CHANNELS: tuple[str, ...] = ("instagram", "website")
 # each one links to is config (`affiliate.programmes`), never code.
 Programme = Literal["esim", "insurance", "activities"]
 PROGRAMMES: tuple[str, ...] = ("esim", "insurance", "activities")
+# Destination programmes (D73): one tracked link per destination hub ("Onde ficar"), shown on
+# the hub and on live promotion pages. Never an MDX block: the front matter refuses them.
+DESTINATION_PROGRAMMES: tuple[str, ...] = ("hotels",)
+CITY = "{city}"   # the place of the city's name in `ProgrammeConfig.search`
 
 
 class ProgrammeConfig(BaseModel):
@@ -469,6 +473,19 @@ class ProgrammeConfig(BaseModel):
     # Optional deeper page per destination city code (an itinerary's `destination`), e.g. the
     # brand's landing page for that city; the brand's site otherwise.
     destinations: dict[str, str] = {}
+    # Destination programmes only (D73): the brand's search page for a city, with `{city}`
+    # where the city's English name goes, e.g. https://brand.example/search?q={city}.
+    search: str | None = None
+
+    @field_validator("search")
+    @classmethod
+    def _search(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if v.count(CITY) != 1:
+            raise ValueError(f"must name the city once as {CITY}: {v!r}")
+        _brand_url(v.replace(CITY, "x"))
+        return v
 
     @field_validator("url")
     @classmethod
@@ -487,6 +504,16 @@ class ProgrammeConfig(BaseModel):
     def target(self, destination: str | None) -> str:
         """The brand page an article about `destination` links to."""
         return self.destinations.get(destination or "", self.url)
+
+    def city_target(self, destination: str, city_en: str | None) -> str | None:
+        """The brand page about the city `destination` (D73): config's own page for it, else
+        the search page with the city's English name, else None (never the brand's home
+        page: a hotel link that does not open the city is no use)."""
+        if destination in self.destinations:
+            return self.destinations[destination]
+        if self.search and city_en:
+            return self.search.replace(CITY, quote_plus(city_en))
+        return None
 
 
 def _brand_url(url: str) -> str:
@@ -514,15 +541,16 @@ class AffiliateConfig(BaseModel):
     @field_validator("programmes")
     @classmethod
     def _known_programmes(cls, v: dict) -> dict:
-        unknown = sorted(set(v) - set(PROGRAMMES))
+        known = PROGRAMMES + DESTINATION_PROGRAMMES
+        unknown = sorted(set(v) - set(known))
         if unknown:
             raise ValueError(f"affiliate.programmes: unknown programme(s) {unknown}, "
-                             f"use {list(PROGRAMMES)}")
+                             f"use {list(known)}")
         return v
 
     def programme(self, name: str) -> ProgrammeConfig | None:
         """A block's programme, or None while it is not configured."""
-        if name not in PROGRAMMES:
+        if name not in PROGRAMMES + DESTINATION_PROGRAMMES:
             raise ValueError(f"unknown programme {name!r}")
         return self.programmes.get(name)
 

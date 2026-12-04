@@ -15,7 +15,8 @@
       "properties": {
         "esim": {"$ref": "#/$defs/programme"},
         "insurance": {"$ref": "#/$defs/programme"},
-        "activities": {"$ref": "#/$defs/programme"}
+        "activities": {"$ref": "#/$defs/programme"},
+        "hotels": {"$ref": "#/$defs/programme", "description": "Added in v1 (D73): the destination programme behind `destinations`; absent in older exports."}
       }
     },
     "links": {
@@ -28,6 +29,20 @@
         "properties": {
           "article": {"type": "string", "pattern": "^(itineraries|tips)/[a-z0-9]+(-[a-z0-9]+)*$", "description": "<collection>/<file name>: the content entry the link belongs to."},
           "programme": {"enum": ["esim", "insurance", "activities"]},
+          "url": {"type": "string", "pattern": "^https://", "description": "Tracked partner link (partner links API, never built by hand)."}
+        }
+      }
+    },
+    "destinations": {
+      "type": "array",
+      "description": "Added in v1 (D73): one tracked link per destination hub (destinations.json `code`) and configured destination programme, to the brand's page about that city, created once by the partner links API for the website's Project with the hub's sub_id (destino-<slug>). The hub and the live promotion pages to that city show it as 'Onde ficar', with labels.json's disclosure.affiliate; an expired promotion page never does. No price. Sorted by destination, then programme. Absent in older exports.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["destination", "programme", "url"],
+        "properties": {
+          "destination": {"type": "string", "pattern": "^[A-Z]{3}$"},
+          "programme": {"enum": ["hotels"]},
           "url": {"type": "string", "pattern": "^https://", "description": "Tracked partner link (partner links API, never built by hand)."}
         }
       }

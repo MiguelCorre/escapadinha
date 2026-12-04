@@ -299,14 +299,20 @@ export interface SchoolHolidays {
 
 /** The affiliate blocks of itineraries and tips (D37). */
 export type Programme = "esim" | "insurance" | "activities";
+/** Destination programmes (D73): one link per destination hub, never an MDX block. */
+export type DestinationProgramme = "hotels";
 
 /** affiliates.json (D37): each block programme's brand (null: not configured) and one tracked link
  * per (published article, configured programme its front matter lists). */
 export interface Affiliates {
   version: 1;
-  programmes: Record<Programme, { brand: string } | null>;
+  programmes: Record<Programme, { brand: string } | null>
+    & Partial<Record<DestinationProgramme, { brand: string } | null>>;
   /** article = "<collection>/<entry id>", e.g. "itineraries/paris-em-3-dias". */
   links: { article: string; programme: Programme; url: string }[];
+  /** D73: a tracked link per (destination hub code, configured destination programme), to
+   * the brand's page about that city. Absent in older exports. */
+  destinations?: { destination: string; programme: DestinationProgramme; url: string }[];
 }
 
 /** `promotions.json` `outcomes` (D56, #79): what live promotion pages tell visitors about the

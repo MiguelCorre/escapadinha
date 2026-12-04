@@ -562,7 +562,16 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   site only through `src/lib/affiliates.ts` (`affiliateBlock`, link via `cta.partnerLink`) and
   `AffiliateBlock.astro`, always with `labels.disclosure.affiliate`; a programme not configured
   or a missing link renders nothing and warns, a block not listed in front matter fails the
-  build. Every Astro build is `astro build --force` (`npm run build`,
+  build. **Destination programmes (D73):** `config.DESTINATION_PROGRAMMES` (`hotels`) are
+  never MDX blocks (front matter refuses them): one link per destination hub, the page from
+  `ProgrammeConfig.city_target` (`destinations`, else `search` with `{city}` = the hub's
+  `city_en`), only through `pipeline.destination_targets` / `destination_links` (sub_id
+  `destino-<slug>`, meta `site.destination_links`, the run's link budget after the low
+  prices'), exported as `affiliates.json` `destinations`; on the site only
+  `affiliates.stayLink` + `StayLink.astro` ("Onde ficar", `[data-stay]`): the hub and
+  **live** promotion pages, with `labels.disclosure.affiliate`, **never a price**, never a
+  script. `hotels: null` until Miguel connects a programme (`docs/runbooks/hoteis.md`).
+  Every Astro build is `astro build --force` (`npm run build`,
   `build:fixtures`, `test/build-site.ts`): Astro's content cache ignores schema changes in
   `src/lib/content.ts`.
 - Domain moves go through `site.base_url` + `site.legacy_hosts` and the Bulk Redirect in
@@ -721,7 +730,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `build-site.ts`, `scale.test.ts` full-size synthetic build, traceability, internal links,
   `content-pages.test.ts`, `seo.test.ts` + `jsonld.ts`, `seo-configured.test.ts`)
 - `docs/runbooks/`: pt-PT step-by-step guides for things only Miguel can do (e.g. `brand-switch.md`,
-  `search-widget.md`, `instagram.md`, `telegram.md`, `agendamento.md`, `rever-conteudo.md`: reviewing MDX drafts in `npm run dev:fixtures`)
+  `search-widget.md`, `instagram.md`, `telegram.md`, `agendamento.md`, `hoteis.md` (D73), `rever-conteudo.md`: reviewing MDX drafts in `npm run dev:fixtures`)
 - `web/`: the Astro site (own `package.json`, Node 22): `src/lib/site-data.ts` (load + ajv
   validation) behind `virtual:site-data`, `format.ts` (pt-PT), `promotion.ts` (view of a
   promotion), `cta.ts` (booking button + disclosure); `src/layouts/Base.astro`, `src/components/`,

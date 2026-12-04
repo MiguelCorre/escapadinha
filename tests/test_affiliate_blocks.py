@@ -95,7 +95,8 @@ def test_export_creates_one_link_per_configured_programme_and_article(ctx, tmp_p
                                  ("https://yesim.tech", "roteiro-roma-em-3-dias")]
     doc = affiliates(out)
     assert doc["programmes"] == {"esim": {"brand": "Yesim"}, "activities": {"brand": "Tiqets"},
-                                 "insurance": None}
+                                 "insurance": None, "hotels": None}
+    assert doc["destinations"] == []                 # no destination programme configured (D73)
     assert doc["links"] == [
         {"article": "itineraries/roma-em-3-dias", "programme": "activities",
          "url": "https://tp.example/roteiro-roma-em-3-dias/tiqets.com"},
@@ -238,7 +239,7 @@ def test_articles_read_the_front_matter_as_the_site_does(case, tmp_path):
 
 
 @pytest.mark.parametrize("programmes, problem", [
-    ({"hotels": None}, "unknown programme"),
+    ({"cruises": None}, "unknown programme"),
     ({"esim": {"brand": "Yesim", "url": "http://yesim.tech"}}, "https"),
     ({"esim": {"brand": "Yesim", "url": "https://yesim.tech/?marker=424242"}}, "marker"),
     ({"activities": {"brand": "Tiqets", "url": "https://tiqets.com",
@@ -287,3 +288,113 @@ def test_fixture_data_links_the_test_only_articles_to_placeholders(ctx):  # noqa
     assert doc["links"] == [
         {"article": "itineraries/teste", "programme": p, "url": f"{site_data.FIXTURE_LINK}roteiro-teste"}
         for p in ("activities", "esim")]
+
+
+# Destination programmes (D73): "Onde ficar", one hotel link per destination hub.
+
+HOTELS = {**PROGRAMMES, "hotels": {"brand": "Estadias", "url": "https://estadias.example",
+                                   "search": "https://estadias.example/procurar?cidade={city}"}}
+
+
+def name_cities(conn) -> None:
+    """English city names as the discovery stores them (the seeded routes have none): every
+    destination but the first, which stays without one."""
+    codes = [r[0] for r in conn.execute("SELECT DISTINCT destination FROM routes ORDER BY 1")]
+    assert len(codes) > 2
+    for code in codes[1:]:
+        conn.execute("UPDATE routes SET city_en = ? WHERE destination = ?", (f"City of {code}", code))
+    conn.commit()
+
+
+def hubs(out: Path) -> list[dict]:
+    return json.loads((out / "destinations.json").read_text("utf-8"))["destinations"]
+
+
+def test_a_destination_programme_names_the_city_once_in_its_search_page():
+    base = {"brand": "Estadias", "url": "https://estadias.example"}
+    for search in ("https://estadias.example/procurar",                       # no {city}
+                   "https://estadias.example/{city}/{city}",                  # twice
+                   "http://estadias.example/procurar?cidade={city}",          # not https
+                   "https://estadias.example/procurar?marker=1&cidade={city}"):
+        with pytest.raises(ValidationError):
+            AffiliateConfig(programmes={"hotels": {**base, "search": search}})
+    programme = AffiliateConfig(programmes=HOTELS).programme("hotels")
+    assert programme.city_target("PAR", "Paris") == "https://estadias.example/procurar?cidade=Paris"
+    assert programme.city_target("NYC", "New York") == "https://estadias.example/procurar?cidade=New+York"
+    assert programme.city_target("XXX", None) is None            # no English name: no link
+    own = AffiliateConfig(programmes={"hotels": {**base, "destinations": {"PAR": "https://estadias.example/paris"}}})
+    assert own.programme("hotels").city_target("PAR", "Paris") == "https://estadias.example/paris"
+    assert own.programme("hotels").city_target("ROM", "Rome") is None    # never the brand's home page
+
+
+def test_a_destination_programme_is_not_an_article_block(ctx):  # noqa: F811
+    write_article(ctx, "itineraries", "roma-em-3-dias",
+                  ITINERARY.replace("[esim, insurance, activities]", "[hotels]"))
+    with pytest.raises(articles.ArticleError):
+        articles.published(ctx.root / "web", fixture=False)
+
+
+@respx.mock
+def test_export_creates_one_hotel_link_per_destination_hub(ctx, tmp_path):  # noqa: F811
+    configure(ctx, HOTELS)
+    api = mock_partner_links()
+    conn = pipeline.open_db(ctx)
+    name_cities(conn)
+    out = tmp_path / "data"
+
+    site_data.export_site_data(ctx, conn, out)
+
+    named = [h for h in hubs(out) if h["city_en"]]
+    assert 0 < len(named) < len(hubs(out))                       # one hub has no English name
+    assert all("City+of+" in t for t, _ in sent(api))            # the name is URL-encoded
+    programme = ctx.config.affiliate.programme("hotels")
+    assert sorted(sent(api)) == sorted(
+        (programme.city_target(h["code"], h["city_en"]), f"destino-{h['slug']}") for h in named)
+    doc = affiliates(out)
+    assert doc["programmes"]["hotels"] == {"brand": "Estadias"}
+    assert doc["destinations"] == [
+        {"destination": h["code"], "programme": "hotels",
+         "url": f"https://tp.example/destino-{h['slug']}/estadias.example"}
+        for h in sorted(named, key=lambda h: h["code"])]
+    assert doc["links"] == []                                    # no article: no block link
+
+    # Created once, kept in the database; `new_links=False` only reads them.
+    calls = api.call_count
+    site_data.export_site_data(ctx, conn, tmp_path / "again")
+    site_data.export_site_data(ctx, conn, tmp_path / "read", new_links=False)
+    assert api.call_count == calls
+    assert affiliates(tmp_path / "again") == affiliates(tmp_path / "read") == doc
+
+
+@respx.mock
+def test_hotel_links_spend_the_runs_link_budget_and_are_forgotten_when_unconfigured(ctx, tmp_path):  # noqa: F811
+    configure(ctx, HOTELS)
+    api = mock_partner_links()
+    conn = pipeline.open_db(ctx)
+    name_cities(conn)
+    ctx.config.site.max_new_links_per_build = 1
+
+    site_data.export_site_data(ctx, conn, tmp_path / "a")
+    assert len(sent(api)) == 1 and len(affiliates(tmp_path / "a")["destinations"]) == 1
+    assert pipeline.link_budget(ctx, conn) == 0
+    site_data.export_site_data(ctx, conn, tmp_path / "b")        # the budget is spent: no request
+    assert len(sent(api)) == 1
+
+    configure(ctx, PROGRAMMES)                                   # the programme leaves config
+    site_data.export_site_data(ctx, conn, tmp_path / "c")
+    doc = affiliates(tmp_path / "c")
+    assert doc["programmes"]["hotels"] is None and doc["destinations"] == []
+    assert db.get_meta_json(conn, pipeline.DESTINATION_LINKS) == {}
+
+
+def test_fixture_data_links_every_named_hub_to_a_placeholder(ctx):  # noqa: F811
+    configure(ctx, HOTELS)
+    conn = pipeline.open_db(ctx)
+    name_cities(conn)
+    export = site_data.build_export(ctx, conn, new_links=False, fixture=True)
+    named = [h for h in export.files["destinations.json"]["destinations"] if h["city_en"]]
+    assert named
+    assert export.files["affiliates.json"]["destinations"] == [
+        {"destination": h["code"], "programme": "hotels",
+         "url": f"{site_data.FIXTURE_LINK}destino-{h['slug']}"}
+        for h in sorted(named, key=lambda h: h["code"])]

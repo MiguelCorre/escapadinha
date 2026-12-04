@@ -12,6 +12,7 @@ import { itineraries } from "../../collections";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import SearchWidget from "../../components/SearchWidget.astro";
+import StayLink from "../../components/StayLink.astro";
 import ItineraryLink from "../../components/ItineraryLink.astro";
 import PromotionCard from "../../components/PromotionCard.astro";
 import RelatedTips from "../../components/RelatedTips.astro";
@@ -128,5 +129,6 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
 
   <ItineraryLink destination={destination.code} city={city} article={destination.article} />
   <RelatedTips destination={destination.code} city={city} article={destination.article} />
+  <StayLink destination={destination} />
   <SearchWidget about={toCity} />
 </Base>
