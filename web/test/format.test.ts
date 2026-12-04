@@ -162,8 +162,8 @@ describe("pt-PT formats", () => {
 
   it("says who found a price: a traveller, or the airline's own update (D70)", () => {
     expect(foundBy(false, "Ryanair")).toBe("Encontrado por um viajante a");
-    expect(foundBy(true, "Ryanair")).toBe("Preço atualizado pela Ryanair a");
-    expect(foundBy(true, null)).toBe("Preço atualizado pela companhia aérea a");
+    expect(foundBy(true, "Ryanair")).toBe("Preço publicado pela Ryanair a");
+    expect(foundBy(true, null)).toBe("Preço publicado pela companhia aérea a");
   });
 
   it("prints the promotion pages' line on the approved promotions: a count, a rate and hours (#79)", () => {

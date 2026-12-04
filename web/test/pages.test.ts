@@ -168,7 +168,7 @@ describe("live promotion page", () => {
     expect(body).toContain("Encontrado por um viajante a 01/11/2026 às 21:53");
     // An airline-source promotion (411, Ryanair's own fare): the time is the airline's update.
     const own = text(page("/promos/411-lisboa-madeira/").querySelector("main")!);
-    expect(own).toContain("Preço atualizado pela Ryanair a 01/11/2026 às 23:04");
+    expect(own).toContain("Preço publicado pela Ryanair a 01/11/2026 às 23:04");
     expect(own).not.toContain("Encontrado por um viajante a 01/11/2026 às 23:04");
     const found = doc().querySelector('main [data-found-at="2026-11-01T21:53:44Z"]')!;
     expect(text(found)).toBe("01/11/2026 às 21:53");

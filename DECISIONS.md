@@ -4228,8 +4228,10 @@ rows Faro has 2 or 3 and Madeira 1 on two of them.
   the lists' own note speaks of the partner's links and the explorer's island redraws rows,
   not notes. Without the label the row has no button (an airline link never shows without
   its disclosure) and `explorer-data.placesFor` fails the build when a row needs it. The
-  row's time reads "Preço atualizado pela <companhia> a …": the airline's own `priceUpdated`
-  (D47), not a traveller's sighting. The words come only from `format.foundBy`, and an
+  row's time reads "Preço publicado pela <companhia> a …": the airline's own `priceUpdated`
+  (D47), not a traveller's sighting ("publicado", not "atualizado": a live promotion keeps
+  its detection's time, D66, and "atualizado … há 20 dias" read as a stale price beside
+  "Verificado por nós" of the same hour). The words come only from `format.foundBy`, and an
   airline-source promotion (card, page, description, feed: `PromotionView.foundBy`) reads
   the same; before, those said "Encontrado por um viajante". A route page's "Mais barato
   agora" says "Encontrado a …" (the route's offer names no source), and the footer, the

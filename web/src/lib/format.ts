@@ -167,7 +167,7 @@ export function foundAt(foundAtUtc: string | null | undefined, foundDate: string
 /** The words before the time a price was found (D70): a traveller found a partner's price; an
  * airline's own price carries the airline's own update time. */
 export function foundBy(own: boolean, airline: string | null): string {
-  return own ? `Preço atualizado pela ${airline ?? "companhia aérea"} a` : "Encontrado por um viajante a";
+  return own ? `Preço publicado pela ${airline ?? "companhia aérea"} a` : "Encontrado por um viajante a";
 }
 
 /** UTC instant -> "12/10/2026 às 22:17" in Lisbon time. */
