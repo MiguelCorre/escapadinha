@@ -372,7 +372,9 @@ def test_found_at_is_the_observations_exact_found_time(exported):
     ctx, conn, s, out, _ = exported
     doc = read(out, "low-prices/LIS.json")
     rows = {r[0]: dict(zip(doc["cols"], r)) for r in doc["rows"]}
-    assert doc["cols"][-1] == "found_at" and all(r["found_at"] is None for r in rows.values())
+    assert "found_at" in doc["cols"] and all(r["found_at"] is None for r in rows.values())
+    # D70: every row says its link kind; the cache's rows are partner rows.
+    assert doc["cols"][-1] == "link_kind" and {r["link_kind"] for r in rows.values()} == {"partner"}
     assert all(p["offer"]["found_at"] is None for p in read(out, "promotions.json")["promotions"])
     at = datetime(2026, 11, 1, 13, 5, 44, tzinfo=timezone.utc)
     db.set_enrichment(conn, s.low_only[1], with_baggage=None, baggage_code=None, gate=None,
@@ -416,10 +418,10 @@ def test_without_new_links_the_export_sends_no_partner_request(ctx, tmp_path):  
     site_data.export_site_data(ctx, conn, tmp_path / "data", new_links=False)
     assert links.call_count == before
     rows = read(tmp_path / "data", "low-prices/LIS.json")["rows"]
-    assert rows and all(r[-1] is None for r in rows)
+    link = site_data.LOW_COLS.index("link")
+    assert rows and all(r[link] is None for r in rows)
     site_data.export_site_data(ctx, conn, tmp_path / "data")       # creates them, once
     made = links.call_count - before
-    link = site_data.LOW_COLS.index("link")
     assert made == 1 and all(r[link] for r in read(tmp_path / "data", "low-prices/LIS.json")["rows"])
     site_data.export_site_data(ctx, conn, tmp_path / "data")       # stored: reused
     assert links.call_count - before == made

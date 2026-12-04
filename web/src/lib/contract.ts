@@ -235,6 +235,9 @@ export type LowPriceRow = [
   obs: number, dest: string, price: number, dep: string, ret: string, found: string | null,
   fetched: string, airline: string | null, stops: number | null, airport: string | null,
   typical: number, link: string | null, baggage?: boolean | null, found_at?: string | null,
+  /** D70: `airline` = the airline's own offer, `link` its own page (no commission,
+   * labels.disclosure.direct). Absent in older exports: partner. */
+  link_kind?: LinkKind,
 ];
 
 export interface LowPrices {

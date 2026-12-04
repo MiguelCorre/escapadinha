@@ -4196,3 +4196,61 @@ Measured on three daily backups (`scripts/airline_answers.py`,
 - **Tests:** `tests/test_airlines.py` (a pair-month the latest run did not ask keeps its
   newest answer for `answer_hours`; a dropped offer is gone; the cache's offers stay the
   latest run's; the partner row survives a cheaper airline offer of the same trip).
+
+## D70: An airline's own offer is a low-price row, with its link kind (2026-12-04)
+
+**Context.** D47 kept the airlines' own offers out of the low-price rows "until a row can say
+its link kind": the rows carry tracked partner links under one partner disclosure per list.
+D69 made the export read every airline pair-month's newest answer, and the measurement of
+that day (`docs/research/2026-12-04-airline-answers.md`) shows what the rows miss: with the
+airline's own offers, the destinations with a low price go from 5 to 31 on 2026-12-04 (Porto
+2 → 18, Lisboa 3 → 10, Faro 0 → 3), from 9 to 22 on 2026-11-27 and from 3 to 26 on
+2026-11-20. Faro and Madeira had no low price at all on the three days; with the airline's
+rows Faro has 2 or 3 and Madeira 1 on two of them.
+
+**Decision.**
+
+- **One rule, every priced source:** the export passes the route's newest offers of any
+  priced source (cache and airline, never a comparison source, D48) to `detector.low_prices`.
+  The rule and its thresholds do not change: fresh, within the route's rules, `low_threshold`
+  below a typical low of at least `low_confidence`, one offer per trip, the cheapest. D69's
+  "partner rows keep their own trips" ends here: when the airline's offer of the same dates
+  is cheaper, the row is the airline's.
+- **The row says its link kind (contract v1, additive):** `low-prices/<ORIGIN>.json` rows get
+  a 15th column `link_kind`, `partner` or `airline` (`site_data.LOW_COLS`, `_low_row`). An
+  airline's row carries the observation's own link to the airline's page for the dates (https
+  only, else null), as its promotions do (D47); `pipeline.low_price_links` gets the partner
+  rows only, so no partner link is asked for an airline offer and the link budget is not
+  spent on one. A row without the column (an older export) is a partner row.
+- **On the site (`src/lib/low-prices.ts`, the one view of a row):** an airline's row has the
+  button "Ver voo na <companhia>" (`cta.airlineLink`, the contract's link as given) and,
+  under it, labels.json's `disclosure.direct` (`[data-direct]`): the row carries it because
+  the lists' own note speaks of the partner's links and the explorer's island redraws rows,
+  not notes. Without the label the row has no button (an airline link never shows without
+  its disclosure) and `explorer-data.placesFor` fails the build when a row needs it. The
+  row's time reads "Preço atualizado pela <companhia> a …": the airline's own `priceUpdated`
+  (D47), not a traveller's sighting. A route page's list (`LowPriceList.astro`) shows the
+  partner's disclosure and note only when it has a partner row, and the airline note when it
+  has an airline row.
+- **Size (D27):** an airline's row is about 330 bytes (the airline's page for the dates is a
+  long link), against the 160-byte budget of a partner row. Measured on the export of the
+  2026-12-04 copy: 72 rows in all (Porto 47, Lisboa 22, Faro 3), 16 KB for the largest file.
+  The budget's test stays on partner rows; the schema's description says so.
+- **Unchanged:** the home page's origin cards and every list that links rows to route pages
+  only (D67) read the same rows, so an origin whose only low prices are the airline's now
+  shows them; the prices-by-month pages (D68) have no booking link at all; promotions keep
+  their own review and link rules (D47, D46).
+- **Fixtures (hand-edited, as D34, D37 and D68 did):** the three committed low-price files got
+  the column with the value a regeneration writes for their rows (`partner`, all of them),
+  through the export's own serialiser; nothing else changed. The fixtures hold no airline
+  row: the web tests build those from made-up rows (`explorer.test.ts`) and from the
+  full-size synthetic data, a fifth of whose rows are an airline's own (`scale.test.ts`).
+- **Fingerprint:** the exported contract changes (new column, more rows) and so do the web
+  sources: the next run takes the full path.
+- **Tests:** `tests/test_airlines.py` (the airline's cheaper offer is the trip's row, kind
+  `airline`, link to ryanair.com, no partner link stored for it), `tests/test_site_data.py`
+  (every row has its kind; a test that read "the last column" for the link now reads the
+  link), `web/test/explorer.test.ts` (the row: button, disclosure, wording; no button without
+  the label or the link; a non-https link refused), `web/test/scale.test.ts` (every low-price
+  row of the full-size build: the right button and line per kind, the list's notes per the
+  kinds it holds, the explorer's list).

@@ -15,7 +15,7 @@ import { routeIndexable } from "../src/lib/indexable";
 import { MONTH_ROWS_SHOWN, pricesByMonth } from "../src/lib/months";
 import { loadSiteData } from "../src/lib/site-data";
 import { brokenLinks, builtPagesIn, pageSource, text } from "./html";
-import { writeSyntheticData, type Synthetic } from "./synthetic-data";
+import { AIRLINE_PAGE, writeSyntheticData, type Synthetic } from "./synthetic-data";
 import { traceableAmounts, untraceable } from "./trace";
 
 const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -242,6 +242,51 @@ describe("full-size build (synthetic data)", () => {
       previous = r;
     }
     expect(listed.length).toBe(synthetic.routes.filter((r) => r.origin === origin.iata).length);
+  });
+
+  it("gives an airline's own low price the airline's button and the direct disclosure (D70)", () => {
+    const data = loadSiteData(dataDir);
+    const direct = data.labels.disclosure.direct!;
+    let own = 0, partner = 0, mixed = 0, ownOnly = 0;
+    for (const route of data.routes.routes) {
+      const rows = (data.lowPrices[route.origin]?.rows ?? []).filter((r) => r[1] === route.destination);
+      if (rows.length === 0) continue;
+      const page = doc(route.path);
+      const list = page.querySelector("[data-low-prices]")!;
+      const kinds = new Set<string>();
+      for (const r of rows) {
+        const li = list.querySelector(`li[data-obs="${r[0]}"]`);
+        if (!li) continue;                       // a live promotion's own date is not repeated
+        const a = li.querySelector("a.btn")!;
+        expect(a.getAttribute("href")).toBe(r[11]);
+        kinds.add(r[14]!);
+        if (r[14] === "airline") {
+          expect(a.getAttribute("href")!.startsWith(AIRLINE_PAGE)).toBe(true);
+          expect(text(a)).toBe("Ver voo na Ryanair →");
+          expect(text(li.querySelector("[data-direct]")!)).toBe(direct);
+          own += 1;
+        } else {
+          expect(text(a)).toBe("Ver voo e reservar →");
+          expect(li.querySelector("[data-direct]")).toBeNull();
+          partner += 1;
+        }
+      }
+      // The list's own notes follow its rows: the partner's disclosure only with a partner row.
+      expect(list.querySelector("[data-partner-note]") !== null, route.key).toBe(kinds.has("partner"));
+      expect(list.querySelector("[data-direct-note]") !== null, route.key).toBe(kinds.has("airline"));
+      if (kinds.size === 2) mixed += 1;
+      if (kinds.size === 1 && kinds.has("airline")) ownOnly += 1;
+    }
+    expect(own).toBeGreaterThan(50);
+    expect(partner).toBeGreaterThan(own);
+    expect(mixed).toBeGreaterThan(0);
+    expect(ownOnly).toBeGreaterThan(0);
+    // The explorer's list, built for the default origin: the same row, the same line.
+    const explorer = doc("/explorar/");
+    for (const li of explorer.querySelectorAll("#explorer-results li[data-obs]")) {
+      const href = li.querySelector("a.btn")?.getAttribute("href") ?? "";
+      expect(li.querySelector("[data-direct]") !== null).toBe(href.startsWith(AIRLINE_PAGE));
+    }
   });
 
   it("only links to pages that exist", () => {

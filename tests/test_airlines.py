@@ -198,9 +198,17 @@ def test_an_approved_ryanair_promotion_is_exported_with_its_link_kind_and_the_co
     assert len(seen) == 1 and (seen[0]["source"], seen[0]["label"], seen[0]["eur"]) == ("travelpayouts", "Aviasales", 62)
     assert db.get_observation(conn, seen[0]["obs"]).price == 62
     assert export.files["labels.json"]["disclosure"]["direct"].startswith("Ligação direta ao site da companhia")
-    # Ryanair offers are not low-price rows: a row cannot say its link kind yet (D47)
+    # D70: Ryanair's own offer is a low-price row too. The rule keeps one offer per trip, the
+    # cheapest: its 49,99 € row, not Aviasales' 62 € of the same dates. The row says its link
+    # kind and links to ryanair.com (the observation's link: no partner link is made for it).
+    cols = {c: i for i, c in enumerate(site_data.LOW_COLS)}
     rows = [r for rel, doc in export.files.items() if rel.startswith("low-prices/") for r in doc["rows"]]
-    assert rows and all(db.get_observation(conn, r[0]).source != "ryanair" for r in rows)
+    trip = [r for r in rows if (r[cols["dep"]], r[cols["ret"]]) == tuple(d.isoformat() for d in TRIP)]
+    assert [(r[cols["obs"]], r[cols["price"]], r[cols["link_kind"]]) for r in trip] == [(obs.id, 49.99, "airline")]
+    assert trip[0][cols["link"]] == obs.deep_link and obs.deep_link.startswith("https://www.ryanair.com/")
+    assert rows == trip                      # the trip's row is the airline's, once
+    assert conn.execute("SELECT COUNT(*) FROM partner_links WHERE observation_id = ?",
+                        (obs.id,)).fetchone()[0] == 0
 
 
 def airline_answer(conn, at, *trips) -> int:

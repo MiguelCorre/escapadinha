@@ -4,9 +4,10 @@
 // the departure month's typical low (data-route), dates, airline and stops, arrival airport, the
 // traveller's found date and our first sight, and the booking button by the src/lib/cta.ts rule
 // (or the note that the link comes with a later run); the site disclosure and the CTA note sit
-// once under the list, inside the same [data-cta] block.
+// once under the list, inside the same [data-cta] block, when the list has a partner row. An
+// airline's own row (D70) carries the direct disclosure itself; the list adds the airline note.
 import type { Labels } from "../lib/contract";
-import { CTA_NOTE } from "../lib/cta";
+import { airlineNote, CTA_NOTE } from "../lib/cta";
 import { lowPriceHtml, type LowPriceView } from "../lib/low-prices";
 
 interface Props {
@@ -16,8 +17,11 @@ interface Props {
 }
 
 const { lows, routeKey, labels } = Astro.props;
+const partner = lows.some((l) => !l.direct);
+const direct = lows.some((l) => l.direct);
 ---
 <div data-low-prices data-cta data-route={routeKey} class="mt-md">
   <ul class="grid gap-xl sm:grid-cols-2 lg:grid-cols-3" set:html={lows.map((l) => lowPriceHtml(l, { headline: false })).join("")} />
-  <p class="notice mt-md max-w-measure text-muted">{labels.disclosure.site} {CTA_NOTE}</p>
+  {partner && <p class="notice mt-md max-w-measure text-muted" data-partner-note>{labels.disclosure.site} {CTA_NOTE}</p>}
+  {direct && <p class="notice mt-md max-w-measure text-muted" data-direct-note>{airlineNote(null)}</p>}
 </div>

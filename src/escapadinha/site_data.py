@@ -56,7 +56,7 @@ TOP_FILES = ("meta.json", "labels.json", "origins.json", "routes.json", "destina
 HOLIDAYS_SOURCE = ("Código do Trabalho, art. 234.º (feriados obrigatórios) e art. 235.º "
                    "(Terça-Feira de Carnaval, facultativo), na redação da Lei n.º 8/2016")
 LOW_COLS = ["obs", "dest", "price", "dep", "ret", "found", "fetched", "airline", "stops",
-            "airport", "typical", "link", "baggage", "found_at"]
+            "airport", "typical", "link", "baggage", "found_at", "link_kind"]
 # A promotion's post link on the site (D36): only an Instagram post (the publisher's permalink or
 # one given by hand with `deal published --url`); anything else stays off the page.
 INSTAGRAM_POST = re.compile(r"^https://(www\.)?instagram\.com/")
@@ -226,13 +226,10 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
         cheapest[route.key] = min(fresh, key=lambda o: (o.price, o.departure_date, o.id),
                                   default=None)
         calendars[route.key] = _calendar(fresh, today)
-        # Low-price rows carry partner links under one partner disclosure per list: an airline's
-        # own offers (D47) stay out of the rows until a row can say its link kind. Left out
-        # before the rule, which keeps one offer per trip: the airline's cheaper offer of the
-        # same dates must not take the partner's row away (D69).
-        lows[route.origin] += detector.low_prices(
-            [o for o in offers if o.source not in AIRLINE_SOURCES], history, cfg.detector, now,
-            route.rules, baselines)
+        # An airline's own offer (D47) is a row like the cache's (D70): the rule keeps one
+        # offer per trip, the cheapest, and the row says its link kind (`_low_row`).
+        lows[route.origin] += detector.low_prices(offers, history, cfg.detector, now,
+                                                  route.rules, baselines)
 
     # Per-origin row cap (size budget): biggest discounts kept.
     cap = cfg.site.max_low_prices_per_origin
@@ -242,8 +239,11 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
         items = sorted(items, key=lambda lp: (-lp.discount_pct, lp.observation.price,
                                               lp.observation.id))
         kept[origin], truncated[origin] = items[:cap], max(0, len(items) - cap)
-    low_links = pipeline.low_price_links(ctx, conn, [lp for v in kept.values() for lp in v],
-                                         now, create=new_links).urls
+    # Tracked partner links for the cache's rows only: an airline's row links to the airline's
+    # own page, the observation's link, as its promotions do (D47, no partner API).
+    low_links = pipeline.low_price_links(
+        ctx, conn, [lp for v in kept.values() for lp in v if not _direct(lp.observation)],
+        now, create=new_links).urls
 
     deals = exported_deals(ctx, conn, now, keys)
     route_by_key = {r.key: r for r in all_routes}
@@ -615,12 +615,23 @@ def _stops(o: Observation) -> int | None:
     return max(o.transfers, o.return_transfers)
 
 
+def _direct(o: Observation) -> bool:
+    """An airline's own offer (D47): its link is the airline's page, not a partner link."""
+    return o.source in AIRLINE_SOURCES
+
+
 def _low_row(lp: detector.LowPrice, link: str | None) -> list:
+    """`link`: the stored partner link of a cache row. An airline's row (D70) carries the
+    airline's own page for the dates (the observation's link, https only) and says so in
+    `link_kind`, so the site prints the direct disclosure next to its button."""
     o = lp.observation
+    if _direct(o):
+        link = o.deep_link if (o.deep_link or "").startswith("https://") else None
     return [o.id, o.destination, _eur(o.price), _day(o.departure_date), _day(o.return_date),
             _day(o.found_date), db.utc_iso(o.fetched_at, minutes=True), _code(o.airline), _stops(o),
             _code(o.destination_airport), _eur(lp.baseline.median), link, o.with_baggage,
-            db.utc_iso(o.found_at, minutes=True)]      # D59: the exact found time, to the minute
+            db.utc_iso(o.found_at, minutes=True),      # D59: the exact found time, to the minute
+            "airline" if _direct(o) else "partner"]
 
 
 def _labels() -> dict:

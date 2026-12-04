@@ -42,6 +42,13 @@ export function bookingLink(link: string | null): BookingLink | null {
   return link ? { ...partnerLink(link), text: CTA_TEXT } : null;
 }
 
+/** The button of an airline's own low price (D47, D70): the airline's page for the dates, as
+ * the contract gives it, with the airline named on the button. Null without a link. The row
+ * prints labels.json's `disclosure.direct` next to it (low-prices.ts). */
+export function airlineLink(link: string | null, seller: string | null): BookingLink | null {
+  return link ? { ...partnerLink(link), text: seller ? `Ver voo na ${seller}` : CTA_TEXT } : null;
+}
+
 /** The booking button for a price, or null: no link, or not live (expired: never a button).
  * `kind` (D47): a partner link gets the partner note and the site disclosure; an airline's own
  * link gets the airline note and labels.json's `disclosure.direct` (the site disclosure would

@@ -188,4 +188,51 @@ describe("resultsHtml", () => {
     const rows = [row(9, "BCN", 50, "2026-11-27", "2026-11-29", 0, "http://example.com/x")];
     expect(() => resultsHtml(explore(rows, NO_FILTERS, PONTES), places)).toThrow(/not https/);
   });
+
+  // D70: a row that is the airline's own offer links to the airline, named on the button, with
+  // the direct disclosure in the row itself; a partner row never carries that line.
+  describe("an airline's own row (D70)", () => {
+    const DIRECT = "Ligação direta ao site da companhia aérea: não recebemos comissão por esta reserva.";
+    const AIRLINE_PAGE = "https://www.ryanair.com/pt/pt/trip/flights/select?adults=1";
+    const own = (link: string | null = AIRLINE_PAGE): LowPriceRow => {
+      const r = row(9, "BCN", 30, "2026-11-27", "2026-11-29", 0, link);
+      r[12] = null; r[13] = null; r[14] = "airline";
+      return r;
+    };
+    const partner = (): LowPriceRow => {
+      const r = row(10, "PAR", 60, "2026-11-28", "2026-12-01");
+      r[12] = null; r[13] = null; r[14] = "partner";
+      return r;
+    };
+    const render = (rows: LowPriceRow[], p: Places) => parse(resultsHtml(explore(rows, NO_FILTERS, PONTES), p));
+
+    it("has the airline's button and the direct disclosure, the price still on its observation", () => {
+      const doc = render([own(), partner()], { ...places, direct: DIRECT });
+      const item = doc.querySelector('li[data-obs="9"]')!;
+      const a = item.querySelector("a.btn")!;
+      expect(a.getAttribute("href")).toBe(AIRLINE_PAGE);
+      expect(a.textContent).toBe("Ver voo na Ryanair →");
+      expect(item.querySelector("[data-direct]")!.textContent).toBe(DIRECT);
+      // Its found time is the airline's own update, not a traveller's sighting.
+      expect(item.textContent).toContain("Preço atualizado pela Ryanair a 11/10/2026");
+      expect(item.textContent).not.toContain("por um viajante");
+      expect(item.querySelector('p[data-obs="9"]')!.textContent.replace(/\s+/g, " ")).toBe("30 €");
+      const other = doc.querySelector('li[data-obs="10"]')!;
+      expect(other.querySelector("a.btn")!.textContent).toBe("Ver voo e reservar →");
+      expect(other.querySelector("[data-direct]")).toBeNull();
+      expect(other.textContent).toContain("Encontrado por um viajante a 11/10/2026");
+    });
+
+    it("shows no airline button without the direct disclosure, and none without a link", () => {
+      for (const doc of [render([own()], places), render([own(null)], { ...places, direct: DIRECT })]) {
+        expect(doc.querySelectorAll("a.btn")).toHaveLength(0);
+        expect(doc.querySelector("[data-direct]")).toBeNull();
+        expect(doc.querySelector("[data-no-link]")).not.toBeNull();
+      }
+    });
+
+    it("refuses an airline link that is not https", () => {
+      expect(() => render([own("http://www.ryanair.com/x")], { ...places, direct: DIRECT })).toThrow(/not https/);
+    });
+  });
 });

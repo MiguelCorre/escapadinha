@@ -250,6 +250,11 @@ pair-month last gave, for `airlines.ryanair.answer_hours` (24) at most
 <copy.db>` measures both readings on a database copy, read-only
 (`docs/research/2026-12-04-airline-answers.md`).
 
+Ryanair's own offers are low-price rows too (D70), under the same rule as the cache's (one
+offer per trip, the cheapest). Such a row's button opens ryanair.com ("Ver voo na Ryanair")
+and the row says "Ligação direta ao site da companhia aérea: não recebemos comissão por esta
+reserva"; no partner link is made for it.
+
 The rules (D13 as amended by D47): one plain request at a time, a user-agent that names the site,
 no retries, and the first 403, 429 or challenge page stops the pass and pauses the source for
 `blocked_hours` (`escapadinha airlines` prints "paused until …"). Never a step around a barrier:
@@ -966,7 +971,7 @@ uv run escapadinha export fixtures --db data/escapadinha.db    # regenerate the 
 | `routes.json` | Every route: kind, status, rules, page path, typical low and plain average per departure month (null while the month has too few days), cheapest fresh offer, calendar (cheapest fresh offer per departure date, D30), counts |
 | `destinations.json` | Destination hubs: city, hub path `/destinos/<slug>/` (stable once exported: a same-name city found later takes its code; paths remembered in `site.paths` for 301s), airports, routes from Portugal, photo credit |
 | `promotions.json` | Approved deals, live and expired after approval (for `site.expired_promotions_days`, 30, after expiring): offer, typical low, paths, slide/thumb/OG image paths, tracked link (live only), expiry reason with the recheck price's observation |
-| `low-prices/<ORIGIN>.json` | One origin's low prices for the explorer: compact rows `[obs, dest, price, dep, ret, found, fetched, airline, stops, airport, typical, link]` |
+| `low-prices/<ORIGIN>.json` | One origin's low prices for the explorer: compact rows `[obs, dest, price, dep, ret, found, fetched, airline, stops, airport, typical, link, baggage, found_at, link_kind]`; `link_kind` `airline` (D70) = the airline's own offer, `link` its own page, no commission |
 | `pontes.json` | Every long weekend ("pontes", D31) of `content/holidays.yaml`, past ones too: holiday, days off, bridge day, travel window, one page path per origin. No prices, no display text (added within v1: older exports lack it) |
 | `school-holidays.json` | The school breaks of `content/school-holidays.yaml` by network (continente, Madeira, Açores; D61), each with its official source, the travel window and one page path per origin; `breaks` is empty until a human sets `reviewed: true` in the file (added within v1: older exports lack it) |
 | `affiliates.json` | Affiliate blocks (D37): each programme's brand (`esim`, `insurance`, `activities`; null while not configured) and one tracked link per (reviewed article, configured programme it lists). Added within v1: older exports lack it |

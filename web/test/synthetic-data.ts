@@ -20,6 +20,8 @@ const NAMES: Record<string, string> = {
 };
 const MONTHS = ["2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04"];
 const GENERATED_AT = "2026-10-14T09:00:00Z";
+/** The link of a synthetic row that is an airline's own offer (D70): the airline's page. */
+export const AIRLINE_PAGE = "https://www.ryanair.com/pt/pt/trip/flights/select";
 
 /** Deterministic pseudo-random numbers (a linear congruential generator). */
 function random(seed: number): () => number {
@@ -97,10 +99,13 @@ export function writeSyntheticData(dir: string, seed = 14): Synthetic {
       for (const c of calendar) {
         const typical = months.find((m) => m.month === c.dep.slice(0, 7))?.typical_low;
         if (typical != null && c.price <= typical * 0.85 && lowRows[origin].length < 1500) {
+          const own = c.obs % 5 === 0;                   // a fifth are the airline's own offers (D70)
           lowRows[origin].push([c.obs, destCode(d), c.price, c.dep, c.ret, "2026-10-13", "2026-10-13T20:15Z",
-            "FR", 0, code("Y", d), typical, `https://example.com/parceiro/site-low-${c.obs}`,
+            "FR", 0, code("Y", d), typical,
+            own ? `${AIRLINE_PAGE}?obs=${c.obs}` : `https://example.com/parceiro/site-low-${c.obs}`,
             c.obs % 3 === 0 ? null : c.obs % 3 === 1,     // baggage known for two thirds (D43)
-            c.obs % 2 === 0 ? "2026-10-13T19:40Z" : null]);   // the exact found time for half (D59)
+            c.obs % 2 === 0 ? "2026-10-13T19:40Z" : null,     // the exact found time for half (D59)
+            own ? "airline" : "partner"]);
         }
       }
       routes.push({
@@ -193,7 +198,7 @@ export function writeSyntheticData(dir: string, seed = 14): Synthetic {
   for (const [origin, rows] of Object.entries(lowRows)) {
     write(`low-prices/${origin}.json`, {
       version: 1, origin, generated_at: GENERATED_AT, run: 99,
-      cols: ["obs", "dest", "price", "dep", "ret", "found", "fetched", "airline", "stops", "airport", "typical", "link", "baggage", "found_at"],
+      cols: ["obs", "dest", "price", "dep", "ret", "found", "fetched", "airline", "stops", "airport", "typical", "link", "baggage", "found_at", "link_kind"],
       rows, truncated: 0,
     });
   }
