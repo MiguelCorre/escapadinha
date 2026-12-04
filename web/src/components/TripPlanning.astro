@@ -1,0 +1,46 @@
+---
+// "Planeia a viagem" on a promotion page (D67): the destination's itinerary when one is
+// reviewed (ItineraryLink), where the route's other numbers are (its page, the destination hub,
+// the origin page) and the tips to read before the booking (related.tipsForTrip: the
+// destination's first, then the general ones; reviewed only, src/collections.ts). No price here.
+import { tips } from "../collections";
+import type { Destination, Origin, Route } from "../lib/contract";
+import { atPlace, fromPlace } from "../lib/format";
+import { tipsForTrip } from "../lib/related";
+import ItineraryLink from "./ItineraryLink.astro";
+
+interface Props {
+  route: Route;
+  origin: Origin | null;
+  destination: Destination | null;
+}
+
+/** At most this many tips: a layout choice. */
+const TIPS = 4;
+const { route, origin, destination } = Astro.props;
+const article = destination?.article ?? null;
+const toCity = atPlace("para", { name: route.city, article });
+const reading = tipsForTrip(route.destination, await tips(), TIPS);
+---
+<section class="mt-2xl max-w-measure" aria-labelledby="titulo-planear" data-plan>
+  <h2 id="titulo-planear" class="font-display text-headline">Planeia a viagem</h2>
+  <ItineraryLink destination={route.destination} city={route.city} article={article} />
+  <ul class="mt-md grid gap-xs">
+    <li><a href={route.path}>Calendário de preços e mínimo habitual por mês nesta rota</a></li>
+    {destination && <li><a href={destination.path}>Voos {toCity} desde todo o país e os melhores meses</a></li>}
+    {origin && <li><a href={origin.path}>Todos os destinos {fromPlace(origin.name, origin.article)}</a></li>}
+  </ul>
+  {reading.length > 0 && (
+    <div class="mt-lg" data-trip-tips>
+      <h3 class="label text-muted">Antes de reservar</h3>
+      <ul class="mt-sm grid gap-md">
+        {reading.map((t) => (
+          <li class="border-t border-rule pt-sm">
+            <a class="font-semibold" href={t.path}>{t.title}</a>
+            <p class="mt-2xs text-small text-muted">{t.description}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )}
+</section>

@@ -201,7 +201,8 @@ describe("live promotion page", () => {
   });
 
   it("has its tracked booking button with the disclosure next to it, on phones right under the price (D66)", () => {
-    const links = doc().querySelectorAll('a[rel~="sponsored"]');
+    // The promotion's own article (the route's other low prices under it have their own, D67).
+    const links = doc().querySelectorAll('article[data-deal="412"] a[rel~="sponsored"]');
     // The phone's early button under the price block, then the one under the details (D66).
     expect(links.map((a) => a.getAttribute("href"))).toEqual(Array(2).fill("https://example.com/parceiro/site-deal-412"));
     for (const link of links) {
@@ -268,7 +269,7 @@ describe("expired promotion page", () => {
 describe("header navigation (D66)", () => {
   it("makes every link a 44 px tap target on phones and leaves the desktop look alone", () => {
     const links = page("/").querySelectorAll('nav[aria-label="Principal"] a');
-    expect(links.length).toBe(3);
+    expect(links.length).toBe(6);                                       // every section (D67)
     for (const a of links) expect(a.classList.contains("nav-link")).toBe(true);
     const css = page("/").querySelectorAll("style").map((s) => s.textContent).join("\n");
     expect(css).toMatch(/\.nav-link\{[^}]*min-height:44px/);

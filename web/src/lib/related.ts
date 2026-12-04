@@ -23,3 +23,14 @@ export function tipsFor(destination: string, entries: readonly TipEntry[]): TipR
     .sort(byLastChecked)
     .map((e) => ({ path: contentPath("tips", e.id), title: e.data.title, description: e.data.description }));
 }
+
+/** The tips a promotion page lists before the booking (D67): those about its destination first,
+ * then the general ones, each group most recently checked first; at most `limit`. */
+export function tipsForTrip(destination: string, entries: readonly TipEntry[], limit: number): TipRef[] {
+  const about = tipsFor(destination, entries);
+  const general = [...entries]
+    .filter((e) => e.data.destinations.length === 0)
+    .sort(byLastChecked)
+    .map((e) => ({ path: contentPath("tips", e.id), title: e.data.title, description: e.data.description }));
+  return [...about, ...general].slice(0, limit);
+}

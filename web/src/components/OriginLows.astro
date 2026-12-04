@@ -1,0 +1,53 @@
+---
+// One origin on the home page (D67): its name as the link to its page, its low prices with the
+// biggest discounts now (highlights.originHighlights; the shared low-price view, D24), each a
+// link to its route page with the price on its data-obs, and the count of destinations watched
+// from there; an origin without low prices lists its cheapest routes now instead (the origin
+// page's numbers). No booking button here: the route page has it, with its disclosure.
+import type { OriginHighlight } from "../lib/highlights";
+import { capitalized, count, eur, fromPlace, nights, shortDate } from "../lib/format";
+
+interface Props {
+  highlight: OriginHighlight;
+}
+
+const { origin, lows, cheapest, allPromoted } = Astro.props.highlight;
+const from = fromPlace(origin.name, origin.article);
+---
+<article data-origin-lows={origin.iata} class="flex flex-col border-t-[3px] border-double border-ink bg-surface p-md sm:p-lg">
+  <h3 class="font-display text-title"><a href={origin.path} class="text-ink no-underline hover:underline">{capitalized(from)}</a></h3>
+  {lows.length > 0 ? (
+    <ul class="mt-xs">
+      {lows.map((v) => (
+        <li data-obs={v.obs} data-route={v.route} class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
+          <span class="min-w-0">
+            {v.path ? <a href={v.path} class="font-semibold">{v.headline}</a> : <span class="font-semibold">{v.headline}</span>}
+            <span class="block num text-small text-muted">{v.dates} · {v.nights}</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="num font-display text-title" data-obs={v.obs}>{v.price.text}</span>
+            {v.discount && <span class="block"><span class="tag tag-success num">{v.discount}</span></span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <>
+      <p class="mt-xs text-small text-muted" data-no-lows>{allPromoted ? "Os preços baixos desta partida estão nas promoções, acima." : "Sem preços abaixo do habitual neste momento."}{cheapest.length > 0 && " Os mais baratos agora:"}</p>
+      {cheapest.length > 0 && (
+        <ul>
+          {cheapest.map((r) => (
+            <li data-obs={r.cheapest!.obs} data-route={r.key} class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
+              <span class="min-w-0">
+                <a href={r.path} class="font-semibold">{r.city}</a>
+                <span class="block num text-small text-muted">{shortDate(r.cheapest!.departure)} → {shortDate(r.cheapest!.return)} · {nights(r.cheapest!.nights)}</span>
+              </span>
+              <span class="shrink-0 text-right num font-display text-title" data-obs={r.cheapest!.obs}>{eur(r.cheapest!.price)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )}
+  <p class="mt-auto pt-md text-small"><a href={origin.path} class="inline-flex min-h-6 items-center">{count(origin.routes.active, "destino", "destinos")} {from}</a></p>
+</article>

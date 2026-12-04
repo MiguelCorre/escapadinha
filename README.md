@@ -1018,9 +1018,13 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   build reads `web/src/data` and stops with a clear message when it is missing. Every file is
   validated against `contract/site/v1/*.schema.json` (ajv) before any page renders; a mismatch
   fails the build naming the file and the field. A fixture build carries `<html data-fixture>`.
-- **Pages:** `/` (live promotions, then the recently expired ones as one card per route, the
+- **Pages:** `/` (live promotions; then, D67, "Preços baixos por partida": one card per origin
+  with its three biggest discounts among the low prices, or its cheapest routes when it has
+  none, as links to route pages, never a booking link; the next three pontes; then the
+  recently expired promotions as one card per route, the
   most recent, at most `site.home_expired_max` (6) with "+ N promoções nesta rota nos últimos
-  30 dias" to the route page, D60), `/promos/` (the record: every live promotion, then every
+  30 dias" to the route page, D60), `/promos/feed.xml` (D67: an Atom feed of the live
+  promotions, linked from every page), `/promos/` (the record: every live promotion, then every
   expired one of the last `site.expired_promotions_days` grouped by route, newest first;
   indexed only while a promotion is live; JSON-LD `ItemList` of the live ones, no Offer),
   `/promos/<id>-<origem>-<destino>/`
@@ -1028,6 +1032,13 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   `/privacidade/` (linked from every footer), `404.html`, `robots.txt`, `sitemap.xml`,
   `og-default.png`. An expired promotion is `noindex`, has no booking button and says why (the
   recheck's reason).
+- **Finding your way (D67):** the menu names every section (Promoções, Explorar, Partidas,
+  Destinos, Roteiros, Dicas; `src/lib/nav.ts`) and marks the page's own; the footer is a site
+  map with every origin page. Under a promotion: the route's other low prices while it is
+  live, "Planeia a viagem" (the itinerary, the route's pages, up to four tips) and the other
+  live promotions. An origin page leads with the live promotions that leave from it.
+  `/destinos/` is grouped by kind, each destination with the cheapest price
+  found now from any origin, and has a search box (`src/lib/list-filter.ts`).
 - **SEO (D34):** every page has its canonical URL (contract `base_url` + path), OpenGraph and
   Twitter tags (`og:type` `article` on itineraries and tips). `sitemap.xml` is written after the
   build from the built pages themselves (`src/lib/sitemap.ts`): every page with a canonical URL

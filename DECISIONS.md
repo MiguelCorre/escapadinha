@@ -3998,3 +3998,93 @@ so nothing has to be hosted.
   list, no window date on the page, the rule's line), `school-holidays.test.ts` (the configured
   build's break without prices links nothing, its option shows the break's own days).
 
+## D67: As much to read and use as deferias.pt, better organised (2026-12-04)
+- **Context:** Miguel's goal of 2026-12-04: the site should give as much information and be
+  as useful as deferias.pt, but better organised and easier to use. Read side by side that
+  day. deferias.pt: a menu by origin ("de Lisboa", "do Porto", …), a feed of dozens of posts,
+  each deal an article with the dates by month, the baggage, links to its guide and to
+  insurance, eSIM and passenger-rights pieces, "related deals" under it, and alerts (push,
+  newsletter, Telegram, WhatsApp). Ours: a menu of three links (origin pages, itineraries and
+  tips reachable only from inside other pages), a home page of 2 live promotions over 6 expired
+  cards, a promotion page that ended at its booking steps, a destinations index of 160 bare
+  names, and no way to follow the site. The numbers were already better than theirs (typical
+  low, verdict, calendar, other sources, found and checked times); what was missing was the
+  way to them and what sits next to a promotion.
+- **1. The menu names every section; the footer is the site's map.** `src/lib/nav.ts` (`NAV`,
+  `navSection`): Promoções, Explorar, Partidas, Destinos, Roteiros, Dicas, the page's own
+  section underlined (a route page under Partidas, as its breadcrumb; a ponte or school-break
+  page under Explorar), `aria-current="page"` on the link's own target. Before, "Promoções"
+  was underlined on every page. The footer (`[data-site-map]`, on every page) links every
+  origin page ("Desde Lisboa", "Desde o Porto": deferias.pt's top menu), the record, the
+  explorer and its ponte and school-break lists, the destinations, the itineraries, the tips,
+  the feed, About and Privacy; each link a `.foot-link` (44 px on phones). On a phone the six
+  menu links wrap to a second row.
+- **2. The home page says where to go from each airport (amends D24's "the home page shows
+  promotions only").** After the live promotions: "Preços baixos por partida", one card per
+  origin (`OriginLows.astro`, `highlights.originHighlights`): its `HOME_LOWS_PER_ORIGIN` (3)
+  biggest discounts among the low prices, one row per destination at its cheapest
+  (`explorer.explore`, the explorer's own rule), never a route with a live promotion (its card
+  is right above); each row the shared low-price view (`low-prices.ts`), the price on its
+  `data-obs`, a link to the route page. An origin with no low price lists its three cheapest
+  routes instead (`routes.json` `cheapest`, the origin page's numbers and order, said as "Os
+  mais baratos agora"): on 2026-12-04 the live site had 7 low-price rows in all, none from
+  four of the six origins, so without it most cards would be empty. The section says the
+  prices are automatic and not reviewed and has **no booking link**: the route page has it,
+  with its disclosure. D24's two tiers stand: cards are promotions only, low prices are never
+  drawn as one. Then "Próximas pontes e feriados": the next three long weekends, the
+  explorer's own items (`explorer-data.ponteItems` / `breakItems` → `WindowItem`,
+  `TravelWindows.astro`, now shared with the explorer: an origin is a link only when its page
+  lists a price, D66). Then the expired record (D60) and the reading, as before. An origin
+  page (`/partidas/<origem>/`) now leads with the live promotions that leave from it, one
+  card each (deferias.pt's "ofertas de Lisboa"), above its lists of routes.
+- **3. A promotion page goes on after the booking steps.** Under the promotion: while it is
+  live, "Mais datas baratas de … para …", the route's other low prices
+  (`routes.routeLowPrices`, never the promotion's own dates; `LowPriceList` with its links and
+  disclosure), deferias.pt's "disponibilidade e exemplos de datas" with each date's own price
+  and observation; "Planeia a viagem" (`TripPlanning.astro`: the reviewed itinerary, the
+  route page, the hub, the origin page, and up to four tips, the destination's first, then
+  the general ones, `related.tipsForTrip`; no price); and "Outras promoções ativas"
+  (`highlights.otherPromotions`: the same origin's first, then the same destination's, at
+  most `OTHER_PROMOTIONS`, never the page's own route). An expired page gets the last two
+  only: it still has no booking link anywhere (D15), so a visitor who lands on a dead link
+  finds what is live.
+- **4. The destinations index is a list to use.** Grouped by kind in the origin pages' order
+  (`routes.KIND_ORDER`), A to Z inside a group, each destination with the cheapest price
+  found now from any origin (`highlights.cheapestTo`: `routes.json` `cheapest` of its active
+  routes, on `data-obs` and `data-route`), a mark when it has a live promotion or a reviewed
+  itinerary, jump links to the groups, and a search box (`src/lib/list-filter.ts`: hides the
+  names that do not match, accents and case ignored; it reads the page only, stores nothing,
+  calls nobody; hidden until its script runs, so without JavaScript the whole list shows).
+- **5. A feed instead of alerts.** deferias.pt's alerts need an account, an e-mail address or
+  a channel; ours are paused (D46, D57) and the privacy page promises no accounts and no
+  newsletter. `/promos/feed.xml` (`src/lib/feed.ts`, Atom): one entry per live promotion page
+  (D53), the most recently published first (`approved_at`), the page's headline and price as
+  the title, the one-line summary, dates and found time as the HTML summary; an expired
+  promotion leaves the feed. Prices stay traceable (D2): each entry carries `pn:obs` and
+  `pn:deal` (a namespace on the base URL), the summary's price sits on its `data-obs`, and
+  `web/test/feed.test.ts` checks every amount in the file against the contract (the pages'
+  checker reads HTML only). Linked from every page's `<head>` and footer and named on the
+  home page and `/promos/`. A static file: no cookie, nothing stored.
+- **6. Turkish Airlines by name.** The explorer showed "TK · voos diretos" on Lisboa →
+  Istambul: `i18n_pt.AIRLINES` + `TK` (D66's rule), `labels.json` hand-edited with the value
+  a regeneration writes (it holds no database data).
+- **Not done, and why:** hotels, packages, cruises and car hire (deferias.pt's other
+  categories) have no price source here, and D2 forbids a price we did not observe. The
+  search form stays on route and destination pages only (D34; the privacy page says where it
+  is). More itineraries and tips need a human review each (D33). How many low prices there
+  are to show is the detector's rule (`low_threshold`, `max_offer_age_days`): changing it is
+  measured with the backtest first (D44), not decided by a page.
+- **Fingerprint:** web sources only (`run_path.web_source_files`) plus one label: the next
+  run takes the full path and deploys. No contract change, no schema change.
+- **Tests:** `web/test/wayfinding.test.ts` (the menu's items, every page kind's section, the
+  one marked link; the site map on every built page; one home card per origin, Lisboa's row on
+  obs 65457, Porto's fallback in the origin page's order, no tracked link on the home page,
+  the next three pontes; under a live promotion the other low prices without its own date,
+  under an expired one no tracked link; the order of the other promotions and of the tips;
+  Porto's page leads with its two live promotions, Lisboa's has no such section;
+  the index's groups, every destination's cheapest price against the contract, the marks, the
+  search box and its matching), `web/test/feed.test.ts` (the built file is the module's
+  document, entries and order, every amount traced, the empty feed, the links on every
+  page), `traceability.test.ts` (the home page's and the promotion pages' new price counts),
+  `pages.test.ts` (six menu links; the promotion's own article holds its two buttons).
+

@@ -10,7 +10,10 @@ import { Font } from "astro:assets";
 import "../styles/global.css";
 import JsonLd from "../components/JsonLd.astro";
 import Logo from "../components/Logo.astro";
-import { lisbonTimestamp } from "../lib/format";
+import { upcomingPontes, upcomingSchoolHolidays } from "../lib/explorer-data";
+import { FEED_LINK_TEXT, FEED_PATH, FEED_TITLE } from "../lib/feed";
+import { capitalized, fromPlace, lisbonTimestamp } from "../lib/format";
+import { NAV, navSection } from "../lib/nav";
 import { BRAND } from "../lib/brand";
 import { TOKENS } from "../lib/tokens";
 
@@ -42,6 +45,11 @@ const og = `${base}${ogImage ?? "/og-default.png"}`;
 const ogAlt = (ogImage && ogImageAlt) || `Logótipo de ${BRAND}`;
 const analytics = data.meta.analytics_token ? JSON.stringify({ token: data.meta.analytics_token }) : null;
 const headRefs = Object.fromEntries(Object.entries(refs).map(([k, v]) => [`data-${k}`, v]));
+// D67: the menu names every section and marks the one this page belongs to; the footer is the
+// site's map (every origin page, the explorer's lists, the reading, the record).
+const section = navSection(path);
+const hasPontes = upcomingPontes(data).length > 0;
+const hasFerias = upcomingSchoolHolidays(data).length > 0;
 ---
 <!doctype html>
 <html lang="pt-PT" data-fixture={data.meta.fixture ? "true" : undefined}>
@@ -67,6 +75,7 @@ const headRefs = Object.fromEntries(Object.entries(refs).map(([k, v]) => [`data-
   <meta name="theme-color" content={TOKENS.themes.light.bg} media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content={TOKENS.themes.dark.bg} media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate" type="application/atom+xml" title={FEED_TITLE} href={FEED_PATH} />
   <Font cssVariable="--pn-font-display" preload={FONT_PRELOAD} />
   <Font cssVariable="--pn-font-text" preload={FONT_PRELOAD} />
   {jsonLd.map((block) => <JsonLd data={block.data} refs={block.refs} />)}
@@ -85,10 +94,12 @@ const headRefs = Object.fromEntries(Object.entries(refs).map(([k, v]) => [`data-
       <a href="/" class="text-ink" aria-label={`${BRAND}: início`}><Logo /></a>
       <nav aria-label="Principal">
         {/* D66: on phones each link is a 44 px tap target; from md up the look is unchanged. */}
-        <ul class="flex gap-lg">
-          <li><a class="nav-link label text-ink underline decoration-accent decoration-2 underline-offset-8" href="/#promocoes">Promoções</a></li>
-          <li><a class="nav-link label text-ink no-underline hover:underline" href="/destinos/">Destinos</a></li>
-          <li><a class="nav-link label text-ink no-underline hover:underline" href="/explorar/">Explorar</a></li>
+        <ul class="flex flex-wrap gap-x-lg">
+          {NAV.map((item) => (
+            <li><a class:list={["nav-link label text-ink", item.key === section
+              ? "underline decoration-accent decoration-2 underline-offset-8" : "no-underline hover:underline"]}
+              href={item.href} aria-current={item.href === path ? "page" : undefined}>{item.label}</a></li>
+          ))}
         </ul>
       </nav>
     </div>
@@ -98,11 +109,43 @@ const headRefs = Object.fromEntries(Object.entries(refs).map(([k, v]) => [`data-
     <slot />
   </main>
   <footer class="wrap pb-2xl">
-    <div class="double-rule pt-md text-small text-muted">
+    <nav aria-label="Mapa do site" class="double-rule grid gap-lg pt-md text-small sm:grid-cols-2 lg:grid-cols-4" data-site-map>
+      <div>
+        <p class="label text-muted">Partidas</p>
+        <ul class="mt-2xs">
+          {data.origins.origins.map((o) => <li><a class="foot-link" href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
+        </ul>
+      </div>
+      <div>
+        <p class="label text-muted">Procurar</p>
+        <ul class="mt-2xs">
+          <li><a class="foot-link" href="/promos/">Promoções recentes</a></li>
+          <li><a class="foot-link" href={FEED_PATH} data-feed-link>{FEED_LINK_TEXT}</a></li>
+          <li><a class="foot-link" href="/explorar/">Explorador de preços baixos</a></li>
+          {hasPontes && <li><a class="foot-link" href="/explorar/#pontes">Pontes e feriados</a></li>}
+          {hasFerias && <li><a class="foot-link" href="/explorar/#ferias-escolares">Férias escolares</a></li>}
+          <li><a class="foot-link" href="/destinos/">Destinos de A a Z</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="label text-muted">Ler</p>
+        <ul class="mt-2xs">
+          <li><a class="foot-link" href="/roteiros/">Roteiros</a></li>
+          <li><a class="foot-link" href="/dicas/">Dicas de viagem</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="label text-muted">Sobre</p>
+        <ul class="mt-2xs">
+          <li><a class="foot-link" href="/sobre/">Como funciona</a></li>
+          <li><a class="foot-link" href="/privacidade/">Privacidade</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="mt-lg border-t-2 border-rule pt-md text-small text-muted">
       <p class="max-w-measure">Os preços foram encontrados por viajantes no Aviasales e guardados por nós; não são preços ao vivo e podem já ter mudado. Confirma sempre o preço final antes de pagar.</p>
       <p class="mt-xs max-w-measure">{data.labels.disclosure.site}</p>
       <p class="mt-xs">Horas de Lisboa · Atualizado a <span class="num">{lisbonTimestamp(data.meta.generated_at)}</span></p>
-      <p class="mt-xs"><a href="/sobre/">Como funciona</a> · <a href="/privacidade/">Privacidade</a></p>
     </div>
   </footer>
 </body>

@@ -8,8 +8,10 @@
 // The nearest element carrying any of these attributes decides. Mirrors tests/test_traceability.py.
 import { describe, expect, it } from "vitest";
 import type { Promotion } from "../src/lib/contract";
+import { originHighlights, otherPromotions } from "../src/lib/highlights";
 import { priceInsight } from "../src/lib/price-insight";
 import { expiredByRoute, pagePromotions } from "../src/lib/promotion";
+import { routeLowPrices } from "../src/lib/routes";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, pageSource } from "./html";
 import { traceableAmounts, untraceable } from "./trace";
@@ -39,14 +41,25 @@ describe("traceability of prices", () => {
       return priceInsight(p.latest?.price ?? p.offer.price, route, p.offer.departure, det) ? 1 : 0;
     };
     // The home page (D60): the live cards and one card per route among the expired ones, capped;
-    // /promos/: every card once.
+    // /promos/: every card once. D67: the home page also shows every origin's rows (its low
+    // prices, else its cheapest routes), one price each.
     const homeCards = pages.filter((p) => p.live).length
       + Math.min(data.meta.home_expired_max ?? Infinity, expiredByRoute(data).length);
-    const expected = homeCards + pages.length + pages.reduce((n, p) => n + (p.live
+    const homeRows = originHighlights(data).reduce((n, h) => n + h.lows.length + h.cheapest.length, 0);
+    expect(homeRows).toBeGreaterThan(data.origins.origins.length);     // both kinds of row are there
+    // D67, under a promotion: one card per other live promotion; while it is live, the route's
+    // other low prices too (price and typical low each).
+    const under = (p: Promotion) => {
+      const route = data.routes.routes.find((r) => r.key === p.route)!;
+      const promoted = new Set(data.promotions.promotions.filter((x) => x.live && x.route === p.route).map((x) => x.offer.obs));
+      return otherPromotions(data, p).length + (p.live ? 2 * routeLowPrices(data, route, promoted).length : 0);
+    };
+    expect(pages.filter((p) => p.live).map(under)).toEqual([3, 7]);   // 412: a card and a low price; 408: a card and three low prices
+    const expected = homeCards + homeRows + pages.length + pages.reduce((n, p) => n + under(p) + (p.live
       ? 11 + (p.also_seen?.length ?? 0) + verdicts(p)
       : 2 + (p.expired?.reason?.includes("€") ? 1 : 0)), 0);
     expect(pages.filter((p) => p.live).map(verdicts)).toEqual([1, 1]);   // both live fixtures judged
-    expect(checked.get("/")).toBe(homeCards);
+    expect(checked.get("/")).toBe(homeCards + homeRows);
     expect(checked.get("/promos/")).toBe(pages.length);
     const promos = ["/", ...[...checked.keys()].filter((p) => p.startsWith("/promos/"))];
     expect(promos.reduce((n, p) => n + checked.get(p)!, 0)).toBe(expected);
@@ -60,7 +73,9 @@ describe("traceability of prices", () => {
     expect(onRoutePages).toBeGreaterThanOrEqual(minimum);
     // Origin pages show every route's cheapest price.
     const onOriginPages = data.origins.origins.reduce((n, o) => n + checked.get(o.path)!, 0);
-    expect(onOriginPages).toBe(routes.filter((r) => r.cheapest && r.status === "active").length);
+    // D67: and one card per live promotion that leaves from the origin.
+    expect(onOriginPages).toBe(routes.filter((r) => r.cheapest && r.status === "active").length
+      + pages.filter((p) => p.live).length);
     // The explorer shows Lisboa's destinations (Madeira only): price and typical low each (D31).
     expect(checked.get("/explorar/")).toBe(2);
   });

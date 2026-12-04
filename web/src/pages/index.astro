@@ -1,16 +1,22 @@
 ---
-// Home: live promotions first; then the recently expired ones reduced to one card per route (the
-// most recent, at most meta.home_expired_max, D60) with "+ N promoções nesta rota" linking to the
-// route page, and a link to /promos/, the full record. The home page shows promotions only (D24);
-// low prices live on route pages and in the explorer (#14+). Then the latest reviewed
-// itineraries and tips (D33), when there are any.
+// Home: live promotions first; then (D67) every origin with its low prices of the moment, the
+// automatic tier, said as such, each a link to its route page, and the next long weekends; then
+// the recently expired promotions reduced to one card per route (the most recent, at most
+// meta.home_expired_max, D60) with "+ N promoções nesta rota" linking to the route page, and a
+// link to /promos/, the full record. Then the latest reviewed itineraries and tips (D33), when
+// there are any.
 import data from "virtual:site-data";
 import Base from "../layouts/Base.astro";
 import ContentList from "../components/ContentList.astro";
+import OriginLows from "../components/OriginLows.astro";
 import PromotionCard from "../components/PromotionCard.astro";
+import TravelWindows from "../components/TravelWindows.astro";
 import { itineraries, tips } from "../collections";
 import { BRAND } from "../lib/brand";
 import { contentPath } from "../lib/content";
+import { FEED_LINK_TEXT, FEED_PATH } from "../lib/feed";
+import { breakItems, ponteItems } from "../lib/explorer-data";
+import { originHighlights } from "../lib/highlights";
 import { expiredByRoute, pagePromotions, promotionDates, promotionView } from "../lib/promotion";
 import { organizationLd, websiteLd } from "../lib/structured-data";
 
@@ -27,6 +33,12 @@ const expired = records.slice(0, cap).map((r) => ({
   promotion: r.latest, view: promotionView(data, r.latest),
   more: r.count > 1 && routePath(r.route) ? { count: r.count - 1, path: routePath(r.route)!, days } : null,
 }));
+// D67: what each origin leads with now, and the next long weekends (all of them in the explorer).
+const highlights = originHighlights(data);
+const det = data.meta.detector;
+const NEXT_PONTES = 3;
+const pontes = ponteItems(data).slice(0, NEXT_PONTES);
+const hasFerias = breakItems(data).length > 0;
 const LATEST = 3;
 const reading = [
   ...(await itineraries()).slice(0, LATEST).map((e) => ({ entry: e, path: contentPath("itineraries", e.id), meta: "Roteiro" })),
@@ -43,7 +55,7 @@ const reading = [
   <section class="max-w-measure">
     <p class="label text-accent">Caderno de viagem</p>
     <h1 class="mt-xs font-display text-[clamp(2.5rem,9vw,4.5rem)] leading-none tracking-[-0.01em] font-medium">Voos baratos desde Portugal</h1>
-    <p class="mt-md text-lead text-muted">Promoções revistas por nós, com o preço, as datas e o dia em que um viajante o encontrou. Estes preços desaparecem depressa: confirma sempre antes de pagar.</p>
+    <p class="mt-md text-lead text-muted">Promoções revistas por nós e os preços mais baixos de cada aeroporto, com as datas e o dia em que um viajante os encontrou. Estes preços desaparecem depressa: confirma sempre antes de pagar.</p>
   </section>
 
   <section id="promocoes" class="mt-2xl" aria-labelledby="titulo-promocoes">
@@ -55,7 +67,24 @@ const reading = [
     ) : (
       <p class="notice mt-lg max-w-measure">Neste momento não há promoções ativas. Os preços são verificados várias vezes por dia e as novas promoções aparecem aqui.</p>
     )}
+    <p class="mt-md max-w-measure text-small text-muted" data-follow>Para saberes das novas promoções sem vires cá, segue-as num leitor de feeds: <a href={FEED_PATH}>{FEED_LINK_TEXT}</a>. Sem conta nem endereço de e-mail.</p>
   </section>
+
+  <section id="partidas" class="mt-2xl" aria-labelledby="titulo-partidas" data-home-lows>
+    <h2 id="titulo-partidas" class="font-display text-headline">Preços baixos por partida</h2>
+    <p class="mt-xs max-w-measure text-small text-muted">Os maiores descontos de cada aeroporto, em preços de ida e volta encontrados por viajantes nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: abre a rota para veres as datas, o que é habitual e a ligação de reserva. Uma partida sem nenhum mostra os seus destinos mais baratos agora. <a href="/explorar/">Filtra por orçamento, mês e noites no explorador</a>.</p>
+    <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
+      {highlights.map((h) => <OriginLows highlight={h} />)}
+    </div>
+  </section>
+
+  {pontes.length > 0 && (
+    <section class="mt-2xl" aria-labelledby="titulo-pontes" data-home-pontes>
+      <h2 id="titulo-pontes" class="font-display text-headline">Próximas pontes e feriados</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">Escolhe a partida para veres os preços baixos com ida e volta dentro de cada ponte; as partidas sem preços para essas datas aparecem sem ligação. <a href="/explorar/#pontes">Todas as pontes</a>{hasFerias && <> · <a href="/explorar/#ferias-escolares">Férias escolares</a></>}.</p>
+      <TravelWindows items={pontes} />
+    </section>
+  )}
 
   {expired.length > 0 && (
     <section class="mt-2xl" aria-labelledby="titulo-expiradas" data-expired-routes={records.length}>

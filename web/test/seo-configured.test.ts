@@ -106,7 +106,8 @@ describe("a promotion published on Instagram (D36)", () => {
     // The booking button twice (D66: the phone's early one under the price, and the one under
     // the details), plus one link per date of the promotion's dates list (D53: this build's live
     // promotion has two dates; the member's link is build-site.ts's GROUP_MEMBER_LINK).
-    expect(page.querySelectorAll('a[rel~="sponsored"]')).toHaveLength(4);
+    // (Counted in the promotion's own article: the route's other low prices follow it, D67.)
+    expect(page.querySelectorAll('article[data-deal="412"] a[rel~="sponsored"]')).toHaveLength(4);
   });
 
   it("an unpublished or expired promotion has no post link", () => {
