@@ -3,7 +3,7 @@
 {# Details ("ficha"): paper page, captioned photo band, price block, rows, found vs checked. #}
 {% block style %}
 .band { height: 250px; margin-top: 30px; background-size: cover; background-position: center 40%; }
-.band.none { background: linear-gradient(160deg, #3D372C, #16140F); }
+.band.none { background: linear-gradient(160deg, {{ t.PALETTE.light.hero }}, {{ t.SCRIM }}); }
 .band-cap { margin-top: 10px; color: var(--pn-muted); }
 .title { font-size: var(--fs-headline); font-weight: 600; margin-top: 26px; }
 .title .to { color: var(--pn-accent); }

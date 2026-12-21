@@ -1,6 +1,7 @@
 ---
 // The typical low per departure month (design system §4 "Table"): month left, the typical low in
-// title size, the plain average as context and the days behind it in muted. A month with fewer
+// figures, the plain average as context and the days behind it in muted, and a bar under the month
+// that compares it with the route's dearest month (D79). A month with fewer
 // days than min_baseline_days says so instead of a number (D27). Traced by data-route (D2).
 import type { Route } from "../lib/contract";
 import { monthRows } from "../lib/routes";
@@ -13,22 +14,26 @@ interface Props {
 const { route, minDays } = Astro.props;
 const rows = monthRows(route, minDays);
 ---
-<table data-months data-route={route.key} class="mt-md w-full max-w-measure border-t-2 border-ink text-left">
+<div class="card mt-md max-w-measure overflow-x-auto px-md py-2xs sm:px-lg">
+<table data-months data-route={route.key} class="w-full text-left">
   <thead>
-    <tr class="border-b-2 border-rule">
+    <tr class="border-b border-rule">
       <th scope="col" class="label py-xs pr-sm font-semibold text-muted">Partida em</th>
       <th scope="col" class="label py-xs pr-sm text-right font-semibold text-muted">Mínimo habitual</th>
       <th scope="col" class="label py-xs pr-sm text-right font-semibold text-muted">Média</th>
       <th scope="col" class="label py-xs text-right font-semibold text-muted">Dados</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody class="rows">
     {rows.map((row) => (
-      <tr class="border-b-2 border-rule">
-        <th scope="row" class="py-sm pr-sm font-semibold">{row.label}</th>{" "}
+      <tr>
+        <th scope="row" class="w-2/5 py-sm pr-sm font-semibold sm:pr-md">
+          {row.label}
+          {row.share !== null && <span class="month-bar" aria-hidden="true"><span style={`width:${Math.round(row.share * 100)}%`}></span></span>}
+        </th>{" "}
         {row.typicalLow ? (
           <>
-            <td class="num py-sm pr-sm text-right font-display text-title">{row.typicalLow}</td>{" "}
+            <td class="num py-sm pr-sm text-right text-figure">{row.typicalLow}</td>{" "}
             <td class="num py-sm pr-sm text-right text-muted">{row.average}</td>{" "}
           </>
         ) : (
@@ -39,3 +44,4 @@ const rows = monthRows(route, minDays);
     ))}
   </tbody>
 </table>
+</div>

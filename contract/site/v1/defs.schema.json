@@ -69,7 +69,17 @@
         "photographer_url": {"type": "string", "pattern": "^https://"},
         "source": {"type": "string"},
         "source_url": {"type": "string", "pattern": "^https://"},
-        "license": {"type": "string"}
+        "license": {"type": "string"},
+        "images": {
+          "type": "object",
+          "description": "The photo on the site, written by the build from `file` (D79): `large` 720 x 900, `small` 192 x 192, both centre crops. The pages that show it large name the photographer. Added within v1: an older export may lack it (no photo then).",
+          "additionalProperties": false,
+          "required": ["large", "small"],
+          "properties": {
+            "large": {"type": "string", "pattern": "^/img/destinos/[a-z0-9-]+\\.webp$"},
+            "small": {"type": "string", "pattern": "^/img/destinos/[a-z0-9-]+-mini\\.webp$"}
+          }
+        }
       }
     }
   }

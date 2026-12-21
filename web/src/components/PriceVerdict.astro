@@ -19,10 +19,10 @@ interface Props {
 
 const { price, route, departure, det, compact = false } = Astro.props;
 const insight = priceInsight(price, route, departure, det);
-const tagClass = { baixo: "tag tag-success", habitual: "tag border-2 border-rule", alto: "tag tag-warning" };
+const tagClass = { baixo: "tag tag-success", habitual: "tag tag-plain", alto: "tag tag-warning" };
 ---
 {insight && !compact && (
-  <p data-verdict={insight.verdict} class="mt-xs max-w-measure">
+  <p data-verdict={insight.verdict} class="mt-sm max-w-measure">
     <span class={tagClass[insight.verdict]}>{priceVerdict(insight.verdict, insight.month)}</span>
     <span class="text-small text-muted"> · mínimo habitual <span class="num font-semibold text-ink" data-route={route.key}>{eur(insight.typicalLow)}</span>, {VERDICT_NOTE}</span>
   </p>

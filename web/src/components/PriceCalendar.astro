@@ -1,7 +1,9 @@
 ---
 // Calendar of the cheapest found prices (story 34, D30): one Monday-first month grid per departure
 // month, each day with the cheapest fresh offer departing then (routes.json `calendar`), the
-// month's lowest marked. Every price cell carries its observation (data-obs, D2).
+// month's lowest marked and its lowest third tinted (D79). The "€" is on the page but out of sight,
+// so a price with cents fits its cell on a phone (the page says the prices are in euros). Every
+// price cell carries its observation (data-obs, D2).
 import type { Route } from "../lib/contract";
 import { WEEKDAYS, WEEKDAYS_SHORT } from "../lib/format";
 import { calendarMonths } from "../lib/routes";
@@ -13,10 +15,11 @@ interface Props {
 const { route } = Astro.props;
 const months = calendarMonths(route);
 ---
-<div data-calendar data-route={route.key} class="mt-md grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
+<div data-calendar data-route={route.key} class="mt-lg grid gap-md md:grid-cols-2 md:gap-lg">
   {months.map((m) => (
-    <table class="w-full table-fixed border-t-2 border-ink text-center">
-      <caption class="pb-xs text-left font-semibold">{m.label}</caption>
+    <div class="card self-start px-xs py-md sm:p-md">
+    <table class="w-full table-fixed border-separate border-spacing-[2px] text-center">
+      <caption class="px-2xs pb-xs text-left font-display text-title first-letter:uppercase">{m.label}</caption>
       <thead>
         <tr>
           {WEEKDAYS_SHORT.map((d, i) => <th scope="col" abbr={WEEKDAYS[i]} class="py-2xs text-caption font-normal text-muted">{d}</th>)}
@@ -27,17 +30,18 @@ const months = calendarMonths(route);
           <tr>
             {week.map((cell) => cell === null ? <td></td> : cell.price ? (
               <td data-obs={cell.price.obs} title={cell.price.title}
-                class:list={["border border-bg px-0 py-2xs align-top", cell.price.cheapest ? "bg-success-bg text-success" : "bg-surface"]}>
-                <span class="block text-caption text-muted">{cell.day}</span>{" "}
-                <span class="num block text-caption font-semibold whitespace-nowrap">{cell.price.text}</span>{" "}
+                class:list={["calendar-day", cell.price.cheapest ? "calendar-lowest" : cell.price.low && "calendar-low"]}>
+                <span class="block text-caption">{cell.day}</span>{" "}
+                <span class="calendar-price num">{cell.price.text.replace(/\s?€$/, "")}<span class="sr-only"> €</span></span>{" "}
                 <span class="sr-only">{cell.price.title}{cell.price.cheapest ? ", o mais barato do mês" : ""}</span>{" "}
               </td>
             ) : (
-              <td class="py-2xs align-top text-caption text-muted">{cell.day}{" "}</td>
+              <td class="calendar-none">{cell.day}{" "}</td>
             ))}
           </tr>
         ))}
       </tbody>
     </table>
+    </div>
   ))}
 </div>

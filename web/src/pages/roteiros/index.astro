@@ -6,19 +6,9 @@ import Base from "../../layouts/Base.astro";
 import ContentList from "../../components/ContentList.astro";
 import { itineraries } from "../../collections";
 import { BRAND } from "../../lib/brand";
-import { contentPath } from "../../lib/content";
-import { count } from "../../lib/format";
+import { itineraryItem } from "../../lib/content-list";
 
-const items = (await itineraries()).map((e) => {
-  const city = data.destinations.destinations.find((d) => d.code === e.data.destination)?.city;
-  return {
-    path: contentPath("itineraries", e.id),
-    title: e.data.title,
-    description: e.data.description,
-    lastChecked: e.data.last_checked,
-    meta: [city, count(e.data.days, "dia", "dias")].filter(Boolean).join(" · "),
-  };
-});
+const items = (await itineraries()).map((e) => itineraryItem(data, e));
 ---
 <Base
   title={`Roteiros de viagem · ${BRAND}`}
@@ -27,7 +17,7 @@ const items = (await itineraries()).map((e) => {
   noindex={items.length === 0}
 >
   <header class="max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Roteiros</h1>
+    <h1 class="page-title">Roteiros</h1>
     <p class="mt-md text-lead text-muted">O que fazer em cada destino, dia a dia. Cada roteiro diz quando os factos foram verificados e liga às fontes oficiais.</p>
   </header>
   <section class="mt-xl" aria-label="Roteiros">

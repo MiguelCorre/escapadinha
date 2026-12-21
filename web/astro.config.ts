@@ -14,10 +14,12 @@ const tokens = JSON.parse(readFileSync(new URL("../docs/design/tokens.json", imp
 
 // The self-hosted OFL fonts shared with the slides (assets/fonts/, D22), served through Astro's
 // Fonts API so it adds metric-matched fallbacks (size-adjust). font-display: optional (D28): the
-// web font is used only when it arrives before first paint, so it never moves the layout. Every
-// page preloads the two roman files (Base.astro, D66): a preloaded optional font holds the first
-// paint for its short block period, so it shows on a first visit too; the italics are not preloaded. Family names and fallback stacks come from tokens.json; the Tailwind theme
-// (src/styles/tokens.css) points font-display / font-text at these variables.
+// web font is used only when it arrives before first paint, so it never moves the layout. A page
+// preloads the roman file of each family it uses (Base.astro, D66): Fraunces everywhere, Source
+// Serif 4 on the articles only (D79). A preloaded optional font holds the first paint for its short
+// block period, so it shows on a first visit too; the italics are not preloaded. Everything else is
+// the device's own sans (font-ui), no file. Family names and fallback stacks come from tokens.json;
+// the Tailwind theme (src/styles/tokens.css) points font-display / font-text at these variables.
 const FONT_FILES: Record<string, { normal: string; italic: string; weight: string }> = {
   display: { normal: "Fraunces-Roman.woff2", italic: "Fraunces-Italic.woff2", weight: "100 900" },
   text: { normal: "SourceSerif4-Roman.woff2", italic: "SourceSerif4-Italic.woff2", weight: "200 900" },

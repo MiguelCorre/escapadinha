@@ -19,7 +19,7 @@ export const getStaticPaths = (async () => {
 
 const { entry } = Astro.props;
 const { data } = entry;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 // The affiliate blocks in the body find their links by the article (D37).
 Astro.locals.article = { key: articleKey("tips", entry.id), affiliates: data.affiliates };
 const path = contentPath("tips", entry.id);
@@ -33,10 +33,11 @@ const article = data.reviewed
   path={path}
   noindex={!data.reviewed}
   ogType="article"
+  longRead
   jsonLd={article ? [{ data: article }] : []}
 >
-  <div class="mb-lg"><Breadcrumbs crumbs={[{ name: "Dicas", path: "/dicas/" }, { name: data.title, path }]} /></div>
-  <ContentArticle kicker="Dica" title={data.title} description={data.description} reviewed={data.reviewed}
+  <div><Breadcrumbs crumbs={[{ name: "Dicas", path: "/dicas/" }, { name: data.title, path }]} /></div>
+  <ContentArticle title={data.title} description={data.description} reviewed={data.reviewed} headings={headings}
     lastChecked={data.last_checked} sources={data.sources}>
     <Content components={MDX_COMPONENTS} />
   </ContentArticle>

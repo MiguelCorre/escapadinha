@@ -1,6 +1,8 @@
-"""Ponto Nómada design tokens (design system, issue #12): one source for slides, docs and tests.
+"""Ponto Nómada design tokens (design system, issue #12): one source for the website, the slides,
+the docs and the tests.
 
-Direction A "Caderno de Viagem" (DECISIONS D20) is the base palette; this module adds the state
+The palette is "Calçada" (DECISIONS D79, which replaces D20's paper and terracotta): limestone and
+basalt neutrals, azulejo cobalt as the one accent, a vermilion dot. This module also has the state
 colours (success, warning, expired), the photo/scrim rules, type scales, spacing, radii and
 shadows. `docs/design/tokens.json` is generated from `tailwind()`:
 
@@ -16,31 +18,46 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from escapadinha.design_directions.contrast import MINIMUM, over, ratio
-from escapadinha.design_directions.directions import CADERNO
 
 # --- colour -------------------------------------------------------------------------------------
 
-STATES = {
+# `hero` is the cobalt band (the home page's top, every page's footer): text on it is `on-hero` or
+# `on-hero-muted`. `spot` is the logo's dot, repeated as the mark of a live promotion: a shape,
+# never text, always next to words.
+BASE = {
     "light": {
-        "success": "#2F6830", "success-bg": "#E4EEDC",     # "abaixo do habitual", live deal
-        "warning": "#835400", "warning-bg": "#F6EACB",     # remote airport, warming up, check
-        "expired": "#8F1D33", "expired-bg": "#F7E1DF",     # expired deal: never a booking link
+        "bg": "#F4F5F3", "surface": "#FFFFFF", "ink": "#15181C", "muted": "#565D66",
+        "accent": "#1D3FBB", "on-accent": "#FFFFFF", "rule": "#D8DBDA",
+        "hero": "#1B3AAE", "on-hero": "#FFFFFF", "on-hero-muted": "#CBD5FA", "spot": "#E8502F",
     },
     "dark": {
-        "success": "#93C98C", "success-bg": "#1D2A1B",
-        "warning": "#E3B65C", "warning-bg": "#2D2514",
-        "expired": "#F4A3AE", "expired-bg": "#331A1D",
+        "bg": "#101317", "surface": "#1A1E24", "ink": "#ECEEEF", "muted": "#A5ADB7",
+        "accent": "#9DB2FF", "on-accent": "#10142A", "rule": "#2F353D",
+        "hero": "#1A2A73", "on-hero": "#FFFFFF", "on-hero-muted": "#BFCBF7", "spot": "#FF7A57",
     },
 }
 
-# Text on photographs is always paper-coloured and sits on a warm-ink scrim. Contrast is measured
-# against the scrim composited over a pure white pixel (the worst possible photo).
-PHOTO_INK = "#FFFDF8"
-SCRIM = "#16140F"
-SCRIM_TEXT_ALPHA = 0.70          # minimum scrim opacity wherever text sits on a photo
-SCRIM_RGB = " ".join(str(int(SCRIM[i:i + 2], 16)) for i in (1, 3, 5))   # '22 20 15' for CSS rgb()
+STATES = {
+    "light": {
+        "success": "#14683C", "success-bg": "#E1F1E6",     # "abaixo do habitual", live deal
+        "warning": "#7A4F00", "warning-bg": "#FBEFCF",     # remote airport, warming up, check
+        "expired": "#5B4A50", "expired-bg": "#ECE8E9",     # expired deal: never a booking link
+    },
+    "dark": {
+        "success": "#86D3A2", "success-bg": "#15301F",
+        "warning": "#EBC06A", "warning-bg": "#33270F",
+        "expired": "#C9B7BD", "expired-bg": "#2A2427",
+    },
+}
 
-PALETTE = {mode: {**CADERNO.palette(mode), **STATES[mode]} for mode in ("light", "dark")}
+# Text on photographs is always white and sits on a basalt scrim. Contrast is measured
+# against the scrim composited over a pure white pixel (the worst possible photo).
+PHOTO_INK = "#FFFFFF"
+SCRIM = "#0F1216"
+SCRIM_TEXT_ALPHA = 0.70          # minimum scrim opacity wherever text sits on a photo
+SCRIM_RGB = " ".join(str(int(SCRIM[i:i + 2], 16)) for i in (1, 3, 5))   # '15 18 22' for CSS rgb()
+
+PALETTE = {mode: {**BASE[mode], **STATES[mode]} for mode in ("light", "dark")}
 
 
 @dataclass(frozen=True)
@@ -72,6 +89,8 @@ PAIRS = (
     Pair("Expired on its tint", "expired", "expired-bg", "body"),
     Pair("Ink on expired tint", "ink", "expired-bg", "body"),
     Pair("Muted on expired tint", "muted", "expired-bg", "body"),
+    Pair("Text on the cobalt band", "on-hero", "hero", "body"),
+    Pair("Muted text on the cobalt band", "on-hero-muted", "hero", "body"),
     Pair("Text on photo (scrim over white, worst case)", PHOTO_INK, "photo", "body"),
 )
 
@@ -111,8 +130,12 @@ def contrast(palette: dict[str, dict[str, str]] | None = None) -> list[ContrastR
 # --- type ---------------------------------------------------------------------------------------
 
 FONT_FAMILY = {
-    "display": ["Fraunces", "Iowan Old Style", "Georgia", "serif"],        # headlines, prices
-    "text": ["Source Serif 4", "Georgia", "Times New Roman", "serif"],      # body, data, labels
+    "display": ["Fraunces", "Iowan Old Style", "Georgia", "serif"],        # places and headlines
+    "text": ["Source Serif 4", "Georgia", "Times New Roman", "serif"],      # long reads, slides
+    # The website's interface: facts, prices, dates, labels, forms (D79). The device's own sans:
+    # nothing to download, and its figures line up at every size.
+    "ui": ["Segoe UI Variable Text", "system-ui", "-apple-system", "Segoe UI", "Roboto",
+           "Helvetica Neue", "Arial", "sans-serif"],
 }
 
 # Self-hosted WOFF2 files in assets/fonts/ (Latin subset of the Google Fonts variable fonts).
@@ -125,16 +148,17 @@ FONT_FILES = (
 
 # Web scale (16 px root). Tailwind shape: [size, {lineHeight, letterSpacing, fontWeight}].
 FONT_SIZE = {
-    "display-xl": ["4.5rem", {"lineHeight": "1", "letterSpacing": "-0.01em", "fontWeight": "500"}],
-    "display": ["3.5rem", {"lineHeight": "1.05", "letterSpacing": "-0.005em", "fontWeight": "500"}],
-    "headline": ["2.25rem", {"lineHeight": "1.1", "letterSpacing": "0", "fontWeight": "600"}],
-    "title": ["1.5rem", {"lineHeight": "1.2", "letterSpacing": "0", "fontWeight": "600"}],
-    "price-xl": ["4rem", {"lineHeight": "1", "letterSpacing": "-0.02em", "fontWeight": "600"}],
-    "price": ["2.5rem", {"lineHeight": "1", "letterSpacing": "-0.01em", "fontWeight": "600"}],
-    "lead": ["1.25rem", {"lineHeight": "1.55", "letterSpacing": "0", "fontWeight": "400"}],
-    "body": ["1.125rem", {"lineHeight": "1.6", "letterSpacing": "0", "fontWeight": "400"}],
+    "display-xl": ["4.25rem", {"lineHeight": "1", "letterSpacing": "-0.025em", "fontWeight": "500"}],
+    "display": ["3.25rem", {"lineHeight": "1.05", "letterSpacing": "-0.02em", "fontWeight": "500"}],
+    "headline": ["2rem", {"lineHeight": "1.15", "letterSpacing": "-0.015em", "fontWeight": "550"}],
+    "title": ["1.375rem", {"lineHeight": "1.25", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+    "price-xl": ["3.75rem", {"lineHeight": "1", "letterSpacing": "-0.035em", "fontWeight": "700"}],
+    "price": ["2.25rem", {"lineHeight": "1", "letterSpacing": "-0.03em", "fontWeight": "700"}],
+    "figure": ["1.25rem", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+    "lead": ["1.1875rem", {"lineHeight": "1.55", "letterSpacing": "0", "fontWeight": "400"}],
+    "body": ["1.0625rem", {"lineHeight": "1.6", "letterSpacing": "0", "fontWeight": "400"}],
     "small": ["0.9375rem", {"lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400"}],
-    "label": ["0.8125rem", {"lineHeight": "1.3", "letterSpacing": "0.14em", "fontWeight": "600"}],
+    "label": ["0.8125rem", {"lineHeight": "1.35", "letterSpacing": "0.01em", "fontWeight": "600"}],
     "caption": ["0.8125rem", {"lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "400"}],
 }
 
@@ -154,13 +178,14 @@ SPACING = {
 }
 SLIDE_SPACING = {"gutter": "72px", "card-pad": "52px", "stack": "28px"}
 
-BORDER_RADIUS = {"none": "0", "sm": "2px", "md": "4px", "full": "9999px"}
+BORDER_RADIUS = {"none": "0", "sm": "4px", "md": "8px", "lg": "14px", "full": "9999px"}
 
 BOX_SHADOW = {
     "none": "none",
-    "card": "0 1px 0 rgba(30, 27, 22, 0.06), 0 10px 28px -14px rgba(30, 27, 22, 0.28)",
-    "lifted": "0 2px 0 rgba(30, 27, 22, 0.08), 0 28px 60px -24px rgba(22, 20, 15, 0.6)",
-    "focus": "0 0 0 3px var(--pn-accent)",
+    "card": "0 1px 2px rgba(15, 18, 22, 0.05), 0 14px 32px -18px rgba(15, 18, 22, 0.32)",
+    "lifted": "0 2px 0 rgba(15, 18, 22, 0.08), 0 28px 60px -24px rgba(15, 18, 22, 0.6)",
+    # A page-coloured gap, then the ring: visible on paper, on a card and on the cobalt band.
+    "focus": "0 0 0 2px var(--pn-bg), 0 0 0 5px var(--pn-accent)",
 }
 
 
@@ -190,7 +215,7 @@ def tailwind() -> dict:
 
 
 def css_vars(mode: str) -> str:
-    """`--pn-bg: #F5F0E6; ...` for one mode (used by the slide templates)."""
+    """`--pn-bg: #F4F5F3; ...` for one mode (used by the slide templates)."""
     return " ".join(f"--pn-{k}: {v};" for k, v in PALETTE[mode].items())
 
 

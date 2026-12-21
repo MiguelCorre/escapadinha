@@ -169,6 +169,10 @@ passenger count is never a price: it has no "€" and no `data-obs`.
 **Photos:** every destination of an active route gets a Pixabay photo automatically (query:
 `photos.queries` override, else the English city name), at most `photos.max_per_run` (40) per
 discovery or run, so ~160 destinations take four runs. Failures are retried next time.
+The slides use it, and so does the site (D79): `site build` writes a 720 × 900 and a 192 × 192
+WebP per destination (`website/images.py`), converted once and kept under `photos-web/`. A photo
+nobody has, or that is not a readable picture, becomes a cobalt placeholder and is named in the
+build's report.
 
 ### What a run collects: the day's pass (DECISIONS D42)
 Every run asks the routes that have returned a price for the next 3 departure months
@@ -892,7 +896,7 @@ uv run escapadinha site crawl --sitemap https://pontonomada.pt/sitemap.xml   # e
 | Pages | |
 |---|---|
 | `/` | Live promotions, then recently expired ones, latest itineraries and tips |
-| `/promos/<id>-<origem>-<destino>/` | A promotion: slides, details, booking button (live only), expiry notice (expired: `noindex`) |
+| `/promos/<id>-<origem>-<destino>/` | A promotion: the destination's photo, price, booking button (live only), details, expiry notice (expired: `noindex`) |
 | `/voos/<origem>-<destino>/` | A route: promotions, recent low prices, calendar, typical low per month (D30); with none of these, `noindex` (D55) |
 | `/partidas/<origem>/`, `/destinos/<destino>/` | Origin pages and destination hubs (+ index pages); routes with nothing to show are plain links after the others, and a hub with no such route and no itinerary is `noindex` (D55) |
 | `/explorar/`, `/pontes/<feriado>-<ano>/<origem>/` | Explorer and long weekends (D31) |
@@ -980,7 +984,7 @@ uv run escapadinha export fixtures --db data/escapadinha.db    # regenerate the 
 | `labels.json` | pt-PT names from `i18n_pt.py` (airlines, airports + remote flag, route kinds, months, disclosures: `site`, `post` and, since D37, `affiliate` for the affiliate blocks) |
 | `origins.json` | The Portuguese origins (name, slug, origin page path `/partidas/<slug>/`, active/dormant routes, low prices, live promotions) |
 | `routes.json` | Every route: kind, status, rules, page path, typical low and plain average per departure month (null while the month has too few days), cheapest fresh offer, calendar (cheapest fresh offer per departure date, D30), counts |
-| `destinations.json` | Destination hubs: city, hub path `/destinos/<slug>/` (stable once exported: a same-name city found later takes its code; paths remembered in `site.paths` for 301s), airports, routes from Portugal, photo credit |
+| `destinations.json` | Destination hubs: city, hub path `/destinos/<slug>/` (stable once exported: a same-name city found later takes its code; paths remembered in `site.paths` for 301s), airports, routes from Portugal, photo credit and its two files on the site (`photo.images`, D79) |
 | `promotions.json` | Approved deals, live and expired after approval (for `site.expired_promotions_days`, 30, after expiring): offer, typical low, paths, slide/thumb/OG image paths, tracked link (live only), expiry reason with the recheck price's observation |
 | `low-prices/<ORIGIN>.json` | One origin's low prices for the explorer: compact rows `[obs, dest, price, dep, ret, found, fetched, airline, stops, airport, typical, link, baggage, found_at, link_kind]`; `link_kind` `airline` (D70) = the airline's own offer, `link` its own page, no commission |
 | `pontes.json` | Every long weekend ("pontes", D31) of `content/holidays.yaml`, past ones too: holiday, days off, bridge day, travel window, one page path per origin. No prices, no display text (added within v1: older exports lack it) |
@@ -1244,8 +1248,9 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   Tailwind's default colours, fonts, sizes, radii and shadows (`src/lib/tokens.ts` is the same data
   for code: theme-color, the OG image, the review page; no other colour is allowed, a test checks
   it); fonts come from `assets/fonts/`
-  through Astro's Fonts API (metric-matched fallbacks, `font-display: optional`, the two roman
-  files preloaded on every page, D66), the logo from `assets/logo-light.svg`.
+  through Astro's Fonts API (metric-matched fallbacks, `font-display: optional`): Fraunces' roman
+  file preloaded on every page, Source Serif 4's on the itineraries and tips only; prices, labels
+  and forms use the device's own sans (`font-ui`, D79). The logo comes from `assets/logo-light.svg`.
 - **CI:** `.github/workflows/web.yml` runs on pull requests touching `web/`, `contract/`, the
   tokens, fonts or logo: `npm ci`, `npm run typecheck`, `npm test`, fixture build, Lighthouse CI (reports kept as an
   artifact). Measured locally on 2026-10-13: performance 0.94, accessibility 1, SEO 1 on all
@@ -1258,7 +1263,7 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
 ## Visual directions (M2, issue #11)
 
 Three candidate looks for Ponto Nómada, each as a home page and a promotion page built from
-the real database and the cached photos. Miguel chose **A · Caderno de Viagem** (DECISIONS D20); the pages stay as the reference for #12.
+the real database and the cached photos. Miguel chose **A · Caderno de Viagem** (DECISIONS D20); the pages stay as the reference for #12. The look of today is "Calçada" (D79), described in the design system.
 
 ```bash
 uv run escapadinha design directions               # writes output/directions/ (7 pages + photos)
@@ -1373,6 +1378,7 @@ nothing changes: the database is `data/escapadinha.db` and objects live under `d
 | `review/events/pending/`, `review/events/archive/<YYYY-MM>/` | Review decisions waiting / applied or refused (D26) |
 | `review/snapshot.json`, `review/slides/<id>/` | The review queue for any UI, written by every run (D26) |
 | `photos/<destination>.jpg` | The Pixabay photo cache (`assets/photos/`), uploaded when fetched (D25) |
+| `photos-web/<destination>-<hash>.webp` | The site's version of each photo (720 × 900), made once (D79) |
 | `output/<date>/<deal or guide folder>/…` | Rendered slides, caption, meta (`output/`), uploaded when rendered (D25) |
 
 A runner downloads a photo or a rendered folder the first time it needs it (rendering a slide,
@@ -1576,19 +1582,20 @@ query under `photos.queries` and run `photos fetch --dest LIS`).
 ## Fonts and branding
 
 The look is the **design system** in [docs/design/design-system.md](docs/design/design-system.md)
-(direction A "Caderno de Viagem", DECISIONS D20/D22): type, colour tokens (light/dark, contrast table),
-spacing, components (price block, card, tag, notice, …), photo treatment and tone of voice.
+("Calçada", DECISIONS D79, D22): type, colour tokens (light/dark, contrast table), spacing,
+components (price block, cards, place rows, the waves, tag, notice, …), photo treatment and tone of
+voice.
 
 - **Tokens:** values live in `src/escapadinha/renderer/tokens.py`; `docs/design/tokens.json` is the
   Tailwind-ready copy for the website. After changing a token, regenerate it:
   `uv run python -c "from escapadinha.renderer import tokens; tokens.write_json()"` (a test fails
   if it is stale or a colour pair drops below WCAG AA), then `npm run tokens` in `web/` for the
   Astro site's Tailwind theme and `TOKENS` module (`test_web_tokens.py` fails until you do).
-- **Fonts:** Fraunces (headlines, prices) and Source Serif 4 (text), SIL OFL 1.1, self-hosted as
+- **Fonts:** Fraunces (places, headlines) and Source Serif 4 (articles, slides), SIL OFL 1.1, self-hosted as
   WOFF2 in `assets/fonts/` with their licences. The slides inline them, so rendering works offline.
 - **Logo (provisional):** `assets/logo-light.svg` (on paper) and `assets/logo-dark.svg` (on photos
   and dark slides). The designer's logo (M6) replaces both files.
-- **Slides:** deal = cover (photo + paper card with price, dates, "encontrado a"), ficha (details,
+- **Slides:** deal = cover (photo + white panel with price, dates, "encontrado a"), ficha (details,
   found vs checked), CTA (dark, disclosure). Guides: photo cover, paper tip pages, dark CTA.
 - The `brand` block in `config.yaml` sets the name, tagline and handle.
 

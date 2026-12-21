@@ -33,19 +33,18 @@ const monthPages = data.origins.origins.filter((o) => o.months_path);
   path="/explorar/"
 >
   <section class="max-w-measure">
-    <p class="label text-accent">Explorador</p>
-    <h1 class="mt-xs font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-none font-medium">Para onde posso ir?</h1>
-    <p class="mt-md text-lead text-muted">Preços baixos dos últimos dias, encontrados por viajantes ou publicados pela companhia aérea, abaixo do habitual de cada rota. Cada destino aparece pelo preço mais baixo; confirma sempre antes de pagar.</p>
+    <h1 class="page-title">Para onde posso ir?</h1>
+    <p class="mt-md text-lead text-muted">Preços abaixo do habitual de cada rota, dos últimos dias. Cada destino aparece pelo preço mais baixo; confirma sempre antes de pagar.</p>
   </section>
 
   <noscript><style is:inline>#explorer{display:none}</style></noscript>
-  <form id="explorer" class="mt-xl grid gap-md border-t-[3px] border-double border-ink pt-md sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
+  <form id="explorer" class="card mt-lg grid grid-cols-2 items-end gap-x-sm gap-y-md p-md sm:gap-md sm:p-lg lg:grid-cols-4 [&>*]:min-w-0">
     <label class="flex flex-col gap-2xs text-small font-semibold">Partida
       <select name="origem" class="field">
         {data.origins.origins.map((o) => <option value={o.iata} selected={o.iata === origin}>{o.name}</option>)}
       </select>
     </label>
-    <label class="flex flex-col gap-2xs text-small font-semibold">Orçamento máximo, em euros
+    <label class="flex flex-col gap-2xs text-small font-semibold">Orçamento (€)
       <input name="orcamento" type="number" min="1" step="1" inputmode="numeric" placeholder="sem limite" class="field" />
     </label>
     <label class="flex flex-col gap-2xs text-small font-semibold">Mês de partida
@@ -54,31 +53,33 @@ const monthPages = data.origins.origins.filter((o) => o.months_path);
         {months(data).map((m) => <option value={m}>{monthYear(m)}</option>)}
       </select>
     </label>
-    <fieldset class="flex min-w-0 flex-col gap-2xs text-small font-semibold">
-      <legend>Noites</legend>
+    <fieldset class="min-w-0 text-small font-semibold">
+      <legend class="mb-2xs">Noites</legend>
       <div class="flex items-center gap-xs">
-        <input name="noites_min" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no mínimo" placeholder="mín." class="field flex-1" />
+        <input name="noites_min" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no mínimo" placeholder="mín." class="field min-w-0 flex-1" />
         <span aria-hidden="true">a</span>
-        <input name="noites_max" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no máximo" placeholder="máx." class="field flex-1" />
+        <input name="noites_max" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no máximo" placeholder="máx." class="field min-w-0 flex-1" />
       </div>
     </fieldset>
-    <label class="flex items-center gap-xs text-small"><input name="diretos" type="checkbox" class="size-5 accent-accent" /> Só voos diretos</label>
-    <label class="flex items-center gap-xs text-small"><input name="fim_de_semana" type="checkbox" class="size-5 accent-accent" /> Só fins de semana (partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)</label>
-    <label class="flex flex-col gap-2xs text-small font-semibold sm:col-span-2">Pontes e feriados
+    <label class="flex flex-col gap-2xs text-small font-semibold lg:col-span-2">Pontes e feriados
       <select name="ponte" class="field">
         <option value="">Todas as datas</option>
         {pontes.map((p) => <option value={p.slug}>{p.label} ({p.range})</option>)}
       </select>
     </label>
     {ferias.length > 0 && (
-      <label class="flex flex-col gap-2xs text-small font-semibold sm:col-span-2">Férias escolares
+      <label class="flex flex-col gap-2xs text-small font-semibold lg:col-span-2">Férias escolares
         <select name="ferias" class="field">
           <option value="">Todas as datas</option>
           {ferias.map((b) => <option value={b.slug}>{b.label} ({b.range})</option>)}
         </select>
       </label>
     )}
-    <p class="text-small text-muted sm:col-span-2 lg:col-span-4" data-window-rule>Nas pontes e nas férias escolares contam as viagens com partida a partir da véspera do primeiro dia livre e regresso até ao dia seguinte ao último.</p>
+    <div class="col-span-2 flex flex-wrap gap-x-xl lg:col-span-4">
+      <label class="check"><input name="diretos" type="checkbox" class="size-5 flex-none accent-accent" /> Só voos diretos</label>
+      <label class="check"><input name="fim_de_semana" type="checkbox" class="size-5 flex-none accent-accent" /> <span>Só fins de semana <span class="text-muted">(partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)</span></span></label>
+    </div>
+    <p class="col-span-2 text-caption text-muted lg:col-span-4" data-window-rule>Nas pontes e nas férias escolares contam as viagens com partida a partir da véspera do primeiro dia livre e regresso até ao dia seguinte ao último.</p>
   </form>
 
   <ExplorerResults heading="Destinos" results={results} places={placesFor(data, origin)} disclosure={data.labels.disclosure.site}
@@ -91,16 +92,16 @@ const monthPages = data.origins.origins.filter((o) => o.months_path);
   )}
 
   {pontes.length > 0 && (
-    <section id="pontes" class="mt-2xl" aria-labelledby="titulo-pontes">
-      <h2 id="titulo-pontes" class="font-display text-headline">Pontes e feriados</h2>
+    <section id="pontes" class="mt-3xl" aria-labelledby="titulo-pontes">
+      <h2 id="titulo-pontes" class="section-title">Pontes e feriados</h2>
       <p class="mt-xs max-w-measure text-small text-muted">Fins de semana prolongados com os feriados nacionais. Cada página mostra os preços baixos com ida e volta dentro da ponte; as partidas sem preços para essas datas aparecem sem ligação.</p>
       <TravelWindows items={pontes} />
     </section>
   )}
 
   {ferias.length > 0 && (
-    <section id="ferias-escolares" class="mt-2xl" aria-labelledby="titulo-ferias">
-      <h2 id="titulo-ferias" class="font-display text-headline">Férias escolares</h2>
+    <section id="ferias-escolares" class="mt-3xl" aria-labelledby="titulo-ferias">
+      <h2 id="titulo-ferias" class="section-title">Férias escolares</h2>
       <p class="mt-xs max-w-measure text-small text-muted">As interrupções letivas do continente, da Madeira e dos Açores, segundo os calendários oficiais. Cada página mostra os preços baixos com ida e volta dentro das férias; as partidas sem preços para essas datas aparecem sem ligação.</p>
       <TravelWindows items={ferias} />
     </section>

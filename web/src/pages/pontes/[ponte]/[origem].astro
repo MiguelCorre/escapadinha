@@ -40,8 +40,7 @@ const { start, end } = ponte.window;
   noindex={past || results.length === 0}
 >
   <section class="max-w-measure">
-    <p class="label text-accent">Pontes e feriados</p>
-    <h1 class="mt-xs font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-none font-medium">{title}</h1>
+    <h1 class="page-title">{title}</h1>
     {past && (
       <p data-past class="notice notice-warning mt-md">Esta ponte já passou. Vê as próximas pontes e feriados no <a href="/explorar/#pontes">explorador</a>.</p>
     )}
@@ -61,9 +60,9 @@ const { start, end } = ponte.window;
     <p class="notice mt-xl max-w-measure">Ainda não há preços baixos para estas datas. Os preços são verificados várias vezes por dia: volta mais perto da ponte ou procura outras datas no <a href="/explorar/">explorador</a>.</p>
   )}
 
-  <section class="mt-2xl max-w-measure text-small text-muted">
+  <section class="mt-3xl max-w-measure text-small text-muted">
     {others.length > 0 && (
-      <p data-other-origins>Esta ponte com partida de outros aeroportos:
+      <p data-other-origins>Esta ponte com partida de outros aeroportos:{" "}
         {others.map((o, i) => <>{i > 0 && " · "}<a href={o.path}>{names[o.iata] ?? o.iata}</a></>)}
       </p>
     )}

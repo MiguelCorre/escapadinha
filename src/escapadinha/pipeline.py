@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import time
@@ -33,7 +34,7 @@ from escapadinha.collector.travelpayouts import (
 )
 from escapadinha.config import DESTINATION_PROGRAMMES, Context, DetectorConfig
 from escapadinha.guides import load_guide
-from escapadinha.models import Deal, Observation, Post, Route, RouteRules, Promotion
+from escapadinha.models import Deal, Observation, Photo, Post, Promotion, Route, RouteRules
 from escapadinha.photos import PhotoSourceError, PixabayClient, fetch_photo
 from escapadinha import probe
 from escapadinha.probe import results as probe_results
@@ -1994,6 +1995,38 @@ def _photo(ctx: Context, conn: sqlite3.Connection, key: str | None) -> tuple[Pho
 def photo_files(ctx: Context) -> Mirror:
     """The Pixabay photo cache, also kept under `photos/` in the object store when R2 is set."""
     return Mirror(ctx.object_store if ctx.remote_store else None, ctx.photos_dir, "photos")
+
+
+def web_photo_files(ctx: Context) -> Mirror:
+    """The site's versions of the destination photos (`images.photo_large`, D79), kept under
+    `photos-web/` in the object store: a runner downloads 80 KB per destination instead of the
+    original and never converts a photo twice."""
+    return Mirror(ctx.object_store if ctx.remote_store else None, ctx.web_photos_dir, "photos-web")
+
+
+def web_photo(ctx: Context, photo: Photo) -> Path | None:
+    """The site's version of one destination photo, made (and stored) the first time. Its name
+    carries the photo's source and the crop, so another photo or size is another file. None when
+    neither this machine nor the store has the original, or when it is not a readable picture:
+    one bad photo never stops the site (the build puts the placeholder there)."""
+    from escapadinha.website import images
+
+    made_from = f"{photo.source_url} {images.PHOTO_LARGE} {images.PHOTO_QUALITY}"
+    name = f"{Path(photo.file_path).stem}-{hashlib.sha256(made_from.encode()).hexdigest()[:10]}.webp"
+    files = web_photo_files(ctx)
+    found = files.file(name)
+    if found is not None:
+        return found
+    original = photo_files(ctx).file(photo.file_path)
+    if original is None:
+        return None
+    out = ctx.web_photos_dir / name
+    try:
+        images.photo_large(original, out)
+    except OSError:                             # PIL's UnidentifiedImageError is one
+        return None
+    files.put(out)
+    return out
 
 
 def output_files(ctx: Context) -> Mirror:

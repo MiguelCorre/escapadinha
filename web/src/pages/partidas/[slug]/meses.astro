@@ -48,35 +48,35 @@ const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.mo
   <Breadcrumbs crumbs={[{ name: "Partidas", path: "/partidas/" }, { name: origin.name, path: origin.path }, { name: "Mês a mês", path }]} />
 
   <header class="mt-lg max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Voos {from}, mês a mês</h1>
+    <h1 class="page-title">Voos {from}, mês a mês</h1>
     {groups.length > 0 ? (
       <p class="mt-md text-lead text-muted">{count(destinations, "destino", "destinos")} com preço agora {atPlace("a partir de", origin)}. Em cada mês de partida, cada destino aparece pelo preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias, do mais barato ao mais caro.</p>
     ) : (
       <p class="mt-md text-lead text-muted" data-no-month-prices>Não encontrámos nenhum preço {atPlace("a partir de", origin)} nos últimos {det.max_offer_age_days} dias. <a href={origin.path}>Todos os destinos {from}</a>.</p>
     )}
     {groups.length > 0 && (
-      <p class="mt-sm text-small text-muted">São os preços de agora, não promoções: mudam depressa, por isso abre a rota para veres o calendário e a ligação de reserva. Quando temos histórico da rota, a etiqueta diz se o preço é baixo, habitual ou alto para esse mês, {VERDICT_NOTE}.</p>
+      <p class="mt-sm text-small text-muted">São os preços de agora, não promoções: mudam depressa. Quando temos histórico da rota, a etiqueta diz se o preço é baixo, habitual ou alto para esse mês, {VERDICT_NOTE}.</p>
     )}
   </header>
 
   {groups.length > 1 && (
     <nav class="mt-lg" aria-label="Meses de partida">
-      <ul class="flex flex-wrap gap-x-lg gap-y-xs">
-        {groups.map((g) => <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href={`#mes-${g.month}`}>{capitalized(monthYear(g.month))} ({g.rows.length})</a></li>)}
+      <ul class="flex flex-wrap gap-xs">
+        {groups.map((g) => <li><a class="chip" href={`#mes-${g.month}`}>{capitalized(monthYear(g.month))} <span class="num font-normal text-muted">({g.rows.length})</span></a></li>)}
       </ul>
     </nav>
   )}
 
   {groups.map((g) => (
-    <section class="mt-2xl" aria-labelledby={`mes-${g.month}`} data-month={g.month}>
-      <h2 id={`mes-${g.month}`} class="font-display text-headline">{capitalized(monthYear(g.month))}</h2>
+    <section class="mt-3xl" aria-labelledby={`mes-${g.month}`} data-month={g.month}>
+      <h2 id={`mes-${g.month}`} class="section-title">{capitalized(monthYear(g.month))}</h2>
       <p class="mt-2xs text-small text-muted">{count(g.rows.length, "destino", "destinos")} com partida neste mês</p>
-      <div class="mt-sm">
+      <div>
         <MonthPriceRows rows={g.rows.slice(0, MONTH_ROWS_SHOWN)} det={det} />
       </div>
       {g.rows.length > MONTH_ROWS_SHOWN && (
         <details class="mt-sm" data-month-more>
-          <summary class="inline-flex min-h-[44px] cursor-pointer items-center text-small font-semibold md:min-h-6">Mais {count(g.rows.length - MONTH_ROWS_SHOWN, "destino", "destinos")} em {monthYear(g.month)}</summary>
+          <summary class="inline-flex min-h-[44px] items-center text-small font-semibold text-accent md:min-h-7">Mais {count(g.rows.length - MONTH_ROWS_SHOWN, "destino", "destinos")} em {monthYear(g.month)}</summary>
           <MonthPriceRows rows={g.rows.slice(MONTH_ROWS_SHOWN)} det={det} />
         </details>
       )}

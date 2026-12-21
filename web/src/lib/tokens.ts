@@ -4,39 +4,47 @@
 export const TOKENS = {
   "themes": {
     "light": {
-      "bg": "#F5F0E6",
-      "surface": "#FFFDF8",
-      "ink": "#1E1B16",
-      "muted": "#5F574B",
-      "accent": "#A23E1C",
+      "bg": "#F4F5F3",
+      "surface": "#FFFFFF",
+      "ink": "#15181C",
+      "muted": "#565D66",
+      "accent": "#1D3FBB",
       "on-accent": "#FFFFFF",
-      "rule": "#D3C8B4",
-      "success": "#2F6830",
-      "success-bg": "#E4EEDC",
-      "warning": "#835400",
-      "warning-bg": "#F6EACB",
-      "expired": "#8F1D33",
-      "expired-bg": "#F7E1DF"
+      "rule": "#D8DBDA",
+      "hero": "#1B3AAE",
+      "on-hero": "#FFFFFF",
+      "on-hero-muted": "#CBD5FA",
+      "spot": "#E8502F",
+      "success": "#14683C",
+      "success-bg": "#E1F1E6",
+      "warning": "#7A4F00",
+      "warning-bg": "#FBEFCF",
+      "expired": "#5B4A50",
+      "expired-bg": "#ECE8E9"
     },
     "dark": {
-      "bg": "#16140F",
-      "surface": "#201D17",
-      "ink": "#EEE7D8",
-      "muted": "#B3A994",
-      "accent": "#F0936B",
-      "on-accent": "#16140F",
-      "rule": "#3D372C",
-      "success": "#93C98C",
-      "success-bg": "#1D2A1B",
-      "warning": "#E3B65C",
-      "warning-bg": "#2D2514",
-      "expired": "#F4A3AE",
-      "expired-bg": "#331A1D"
+      "bg": "#101317",
+      "surface": "#1A1E24",
+      "ink": "#ECEEEF",
+      "muted": "#A5ADB7",
+      "accent": "#9DB2FF",
+      "on-accent": "#10142A",
+      "rule": "#2F353D",
+      "hero": "#1A2A73",
+      "on-hero": "#FFFFFF",
+      "on-hero-muted": "#BFCBF7",
+      "spot": "#FF7A57",
+      "success": "#86D3A2",
+      "success-bg": "#15301F",
+      "warning": "#EBC06A",
+      "warning-bg": "#33270F",
+      "expired": "#C9B7BD",
+      "expired-bg": "#2A2427"
     }
   },
   "photo": {
-    "ink": "#FFFDF8",
-    "scrim": "#16140F",
+    "ink": "#FFFFFF",
+    "scrim": "#0F1216",
     "scrimTextAlpha": 0.7
   },
   "colors": {
@@ -47,6 +55,10 @@ export const TOKENS = {
     "accent": "var(--pn-accent)",
     "on-accent": "var(--pn-on-accent)",
     "rule": "var(--pn-rule)",
+    "hero": "var(--pn-hero)",
+    "on-hero": "var(--pn-on-hero)",
+    "on-hero-muted": "var(--pn-on-hero-muted)",
+    "spot": "var(--pn-spot)",
     "success": "var(--pn-success)",
     "success-bg": "var(--pn-success-bg)",
     "warning": "var(--pn-warning)",
@@ -66,59 +78,77 @@ export const TOKENS = {
       "Georgia",
       "Times New Roman",
       "serif"
+    ],
+    "ui": [
+      "Segoe UI Variable Text",
+      "system-ui",
+      "-apple-system",
+      "Segoe UI",
+      "Roboto",
+      "Helvetica Neue",
+      "Arial",
+      "sans-serif"
     ]
   },
   "fontSize": {
     "display-xl": [
-      "4.5rem",
+      "4.25rem",
       {
         "lineHeight": "1",
-        "letterSpacing": "-0.01em",
+        "letterSpacing": "-0.025em",
         "fontWeight": "500"
       }
     ],
     "display": [
-      "3.5rem",
+      "3.25rem",
       {
         "lineHeight": "1.05",
-        "letterSpacing": "-0.005em",
+        "letterSpacing": "-0.02em",
         "fontWeight": "500"
       }
     ],
     "headline": [
-      "2.25rem",
+      "2rem",
       {
-        "lineHeight": "1.1",
-        "letterSpacing": "0",
-        "fontWeight": "600"
+        "lineHeight": "1.15",
+        "letterSpacing": "-0.015em",
+        "fontWeight": "550"
       }
     ],
     "title": [
-      "1.5rem",
+      "1.375rem",
       {
-        "lineHeight": "1.2",
-        "letterSpacing": "0",
-        "fontWeight": "600"
-      }
-    ],
-    "price-xl": [
-      "4rem",
-      {
-        "lineHeight": "1",
-        "letterSpacing": "-0.02em",
-        "fontWeight": "600"
-      }
-    ],
-    "price": [
-      "2.5rem",
-      {
-        "lineHeight": "1",
+        "lineHeight": "1.25",
         "letterSpacing": "-0.01em",
         "fontWeight": "600"
       }
     ],
-    "lead": [
+    "price-xl": [
+      "3.75rem",
+      {
+        "lineHeight": "1",
+        "letterSpacing": "-0.035em",
+        "fontWeight": "700"
+      }
+    ],
+    "price": [
+      "2.25rem",
+      {
+        "lineHeight": "1",
+        "letterSpacing": "-0.03em",
+        "fontWeight": "700"
+      }
+    ],
+    "figure": [
       "1.25rem",
+      {
+        "lineHeight": "1.2",
+        "letterSpacing": "-0.02em",
+        "fontWeight": "700"
+      }
+    ],
+    "lead": [
+      "1.1875rem",
       {
         "lineHeight": "1.55",
         "letterSpacing": "0",
@@ -126,7 +156,7 @@ export const TOKENS = {
       }
     ],
     "body": [
-      "1.125rem",
+      "1.0625rem",
       {
         "lineHeight": "1.6",
         "letterSpacing": "0",
@@ -144,8 +174,8 @@ export const TOKENS = {
     "label": [
       "0.8125rem",
       {
-        "lineHeight": "1.3",
-        "letterSpacing": "0.14em",
+        "lineHeight": "1.35",
+        "letterSpacing": "0.01em",
         "fontWeight": "600"
       }
     ],
@@ -171,15 +201,16 @@ export const TOKENS = {
   },
   "borderRadius": {
     "none": "0",
-    "sm": "2px",
-    "md": "4px",
+    "sm": "4px",
+    "md": "8px",
+    "lg": "14px",
     "full": "9999px"
   },
   "boxShadow": {
     "none": "none",
-    "card": "0 1px 0 rgba(30, 27, 22, 0.06), 0 10px 28px -14px rgba(30, 27, 22, 0.28)",
-    "lifted": "0 2px 0 rgba(30, 27, 22, 0.08), 0 28px 60px -24px rgba(22, 20, 15, 0.6)",
-    "focus": "0 0 0 3px var(--pn-accent)"
+    "card": "0 1px 2px rgba(15, 18, 22, 0.05), 0 14px 32px -18px rgba(15, 18, 22, 0.32)",
+    "lifted": "0 2px 0 rgba(15, 18, 22, 0.08), 0 28px 60px -24px rgba(15, 18, 22, 0.6)",
+    "focus": "0 0 0 2px var(--pn-bg), 0 0 0 5px var(--pn-accent)"
   },
   "slides": {
     "width": 1080,

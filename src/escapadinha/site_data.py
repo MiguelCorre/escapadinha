@@ -8,7 +8,7 @@ matches them, from the database and the detector's rules:
     origins.json         Portuguese departure airports
     routes.json          every route: rules, status, monthly typical lows and averages, cheapest,
                          calendar of the cheapest fresh offer per departure date
-    destinations.json    destination hubs (city, airports, routes from Portugal, photo credit)
+    destinations.json    destination hubs (city, airports, routes from Portugal, photo and its credit)
     promotions.json      approved deals, live and recently expired (paths, images, links)
     low-prices/XXX.json  one origin's low prices at date level, compact rows (explorer)
     pontes.json          the Portuguese long weekends of the holiday calendar (D31), page paths
@@ -45,9 +45,9 @@ from escapadinha.presentation import (
 )
 from escapadinha.storage import db
 from escapadinha.website import (
-    DESTINATION_KEY, DESTINATIONS, LIVE, deal_image_paths, destination_path, destination_slugs, node,
-    origin_months_path, origin_slug, ponte_path, promo_slug, promotion_path, public_deal_rows,
-    redirects, route_slug, school_holiday_path,
+    DESTINATION_KEY, DESTINATIONS, LIVE, deal_image_paths, destination_image_paths,
+    destination_path, destination_slugs, node, origin_months_path, origin_slug, ponte_path,
+    promo_slug, promotion_path, public_deal_rows, redirects, route_slug, school_holiday_path,
 )
 
 VERSION = 1
@@ -496,7 +496,8 @@ def _destinations(conn: sqlite3.Connection, all_routes: list[Route],
             "photo": None if photo is None else {
                 "file": photo.file_path, "photographer": photo.photographer,
                 "photographer_url": photo.photographer_url, "source": photo.source.capitalize(),
-                "source_url": photo.source_url, "license": photo.license},
+                "source_url": photo.source_url, "license": photo.license,
+                "images": destination_image_paths(slugs[code])},
         })
     return out
 

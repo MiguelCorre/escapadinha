@@ -654,14 +654,15 @@ def _site_build(until: float | None):
     pages = ", ".join(f"{n} {kind}" for kind, n in sorted(summary.pages.items()))
     console.print(f"Site built in [bold]{node.dist_dir(ctx)}[/] in {summary.seconds} s"
                   + (" (npm ci ran)" if summary.installed else "") + f": {pages}; "
-                  f"{summary.images} promotion images, {summary.redirects} redirects, "
+                  f"{summary.images} promotion images, {summary.photos} destination photos, "
+                  f"{summary.redirects} redirects, "
                   f"{summary.size_bytes / 1_000_000:.1f} MB")
     for skipped in summary.skipped_redirects:
         console.print(f"  [yellow]![/] redirect left out: {escape(skipped)}")
     for warning in summary.warnings:
         console.print(f"  [yellow]![/] {escape(warning)}")
     for path in summary.missing_images:
-        console.print(f"  [yellow]![/] image missing (slides not rendered or stored): {path}")
+        console.print(f"  [yellow]![/] image missing (slides or photo not made or stored): {path}")
     site = ctx.config.site
     if not site.on_final_domain:
         console.print(f"  [dim]Served at {site.base_url}; final domain {site.domain} not "

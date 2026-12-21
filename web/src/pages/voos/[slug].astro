@@ -15,14 +15,17 @@ import SearchWidget from "../../components/SearchWidget.astro";
 import ItineraryLink from "../../components/ItineraryLink.astro";
 import LowPriceList from "../../components/LowPriceList.astro";
 import MonthTable from "../../components/MonthTable.astro";
+import PlaceHeader from "../../components/PlaceHeader.astro";
 import PriceCalendar from "../../components/PriceCalendar.astro";
 import PriceVerdict from "../../components/PriceVerdict.astro";
-import PromotionCard from "../../components/PromotionCard.astro";
+import PromotionGrid from "../../components/PromotionGrid.astro";
 import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
+import TripDates from "../../components/TripDates.astro";
 import type { Route } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
-import { atPlace, eur, foundAt, fromPlace, nights, numericDate, shortDate } from "../../lib/format";
+import { atPlace, eurParts, foundAt, fromPlace, nights, numericDate, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
+import { photoOf } from "../../lib/photos";
 import { expiredOnRoute, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { demandView, routeLowPrices, rulesText, typicalLowRule } from "../../lib/routes";
 
@@ -44,7 +47,8 @@ const destination = data.destinations.destinations.find((d) => d.code === route.
 // D53: one card per promotion (its lead date), as on the home page; every live date's offer is
 // left out of the low prices, since its promotion page lists it.
 const promotions = pagePromotions(data).filter((p) => p.route === route.key);
-const live = promotions.filter((p) => p.live);
+const live = promotions.filter((p) => p.live)
+  .map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
 const expired = expiredOnRoute(data, route.key);   // newest first; the older ones compact (D66)
 const liveDates = data.promotions.promotions.filter((p) => p.live && p.route === route.key);
 const lows = routeLowPrices(data, route, new Set(liveDates.map((p) => p.offer.obs)));
@@ -57,6 +61,14 @@ const there = { name: route.city, article: destination.article };
 const name = `${atPlace("de", origin)} ${atPlace("para", there)}`;
 const demand = demandView(route, data.meta.demand);
 const thin = demand?.thin === true && !cheapest;
+const photo = photoOf(data, route.destination);
+// The page is long: its parts that have something to show, as links under the price.
+const jumps = [
+  live.length > 0 && { href: "#titulo-promocoes", label: "Promoções" },
+  lows.length > 0 && { href: "#titulo-baixos", label: "Preços baixos" },
+  route.calendar.length > 0 && { href: "#titulo-calendario", label: "Calendário" },
+  route.months.length > 0 && { href: "#titulo-meses", label: "Mínimo por mês" },
+].filter((x) => x !== false);
 ---
 <Base
   title={`Voos baratos ${name} · ${BRAND}`}
@@ -67,15 +79,38 @@ const thin = demand?.thin === true && !cheapest;
   <Breadcrumbs crumbs={[{ name: `Voos ${fromPlace(origin.name, origin.article)}`, path: origin.path },
     { name: route.city, path: destination.path }, { name: `${origin.name} → ${route.city}`, path: route.path }]} />
 
-  <header class="mt-lg max-w-measure">
-    <p class="label text-accent">{data.labels.kinds[route.kind]}</p>
-    <h1 class="mt-xs font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Voos {name}</h1>
-    <p class="mt-md text-lead text-muted">Acompanhamos esta rota várias vezes por dia. Aqui estão as promoções, os preços baixos encontrados nos últimos dias, o calendário dos preços mais baixos e o preço mínimo habitual de ida e volta, para saberes se um preço é mesmo bom.</p>
-    <p class="mt-xs text-small text-muted">Contamos {rulesText(route)}.</p>
-    {demand && (
-      <p data-demand class="mt-xs text-small text-muted">Procura: cerca de <span class="num">{demand.paxMonth}</span> passageiros por mês nesta ligação, nos dois sentidos (Eurostat, dados até {demand.period}).</p>
+  <PlaceHeader photo={photo} alt={`Fotografia de ${route.city}`}>
+    <header class="max-w-measure">
+      <h1 class="page-title">Voos {name}</h1>
+      <p class="mt-md text-lead text-muted">O preço mais baixo de agora, o calendário e o que é habitual pagar em cada mês, para saberes se um preço é mesmo bom.</p>
+    </header>
+
+    {cheapest && (
+      <div class="card mt-lg max-w-measure p-md sm:p-lg" data-cheapest>
+        <p data-obs={cheapest.obs}>
+          <span class="label block text-muted">Mais barato agora</span>
+          <span class="num mt-2xs block text-price-xl">{eurParts(cheapest.price).amount}<span class="price-sign">{"\u00a0"}€</span></span>
+          <span class="mt-2xs block text-small text-muted">ida e volta, por pessoa</span>
+          <span class="num mt-xs block font-semibold"><TripDates dates={`${shortDate(cheapest.departure)} → ${shortDate(cheapest.return)}`} nights={nights(cheapest.nights)} /></span>
+          {foundAt(cheapest.found_at, cheapest.found_date) && <span class="mt-2xs block text-small text-muted">Encontrado a <span class="num text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
+        </p>
+        <PriceVerdict price={cheapest.price} route={route} departure={cheapest.departure} det={det} />
+      </div>
     )}
-  </header>
+
+    <p class="mt-md max-w-measure text-small text-muted">Contamos {rulesText(route)}.{demand && (
+        <>{" "}<span data-demand>Procura: cerca de <span class="num">{demand.paxMonth}</span> passageiros por mês nesta ligação, nos dois sentidos (Eurostat, dados até {demand.period}).</span></>
+      )}
+    </p>
+
+    {jumps.length > 1 && (
+      <nav class="mt-lg" aria-label="Nesta página">
+        <ul class="flex flex-wrap gap-xs">
+          {jumps.map((x) => <li><a class="chip" href={x.href}>{x.label}</a></li>)}
+        </ul>
+      </nav>
+    )}
+  </PlaceHeader>
 
   {thin && (
     <div data-demand-thin class="notice mt-lg max-w-measure text-ink">
@@ -101,30 +136,18 @@ const thin = demand?.thin === true && !cheapest;
     </div>
   )}
 
-  {cheapest && (
-    <p data-obs={cheapest.obs} class="mt-lg max-w-measure">
-      <span class="label block text-muted">Mais barato agora</span>
-      <span class="num mt-2xs block font-display text-price">{eur(cheapest.price)}</span>
-      <span class="num mt-xs block font-semibold">{shortDate(cheapest.departure)} → {shortDate(cheapest.return)} <span class="font-normal text-muted">· {nights(cheapest.nights)}</span></span>
-      {foundAt(cheapest.found_at, cheapest.found_date) && <span class="block text-small text-muted">Encontrado a <span class="num font-semibold text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
-    </p>
-  )}
-  {cheapest && <PriceVerdict price={cheapest.price} route={route} departure={cheapest.departure} det={det} />}
-
   {live.length > 0 && (
-    <section class="mt-2xl" aria-labelledby="titulo-promocoes">
-      <h2 id="titulo-promocoes" class="font-display text-headline">Promoções ativas</h2>
-      <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
-        {live.map((p) => <PromotionCard promotion={p} view={promotionView(data, p)} dates={promotionDates(data, p).length} />)}
-      </div>
+    <section class="mt-3xl" aria-labelledby="titulo-promocoes">
+      <h2 id="titulo-promocoes" class="section-title">Promoções ativas</h2>
+      <PromotionGrid items={live} bare={photo !== null} />
     </section>
   )}
 
-  <section class="mt-2xl" aria-labelledby="titulo-baixos">
-    <h2 id="titulo-baixos" class="font-display text-headline">Preços baixos recentes</h2>
+  <section class="mt-3xl" aria-labelledby="titulo-baixos">
+    <h2 id="titulo-baixos" class="section-title">Preços baixos recentes</h2>
     {lows.length ? (
       <>
-        <p class="mt-xs max-w-measure text-small text-muted">Preços de ida e volta encontrados por viajantes ou publicados pela companhia aérea nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do preço mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: o preço pode já ter mudado, confirma-o antes de pagar.</p>
+        <p class="mt-xs max-w-measure text-small text-muted">Dos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: o preço pode já ter mudado, confirma-o antes de pagar.</p>
         <LowPriceList lows={lows} routeKey={route.key} labels={data.labels} />
       </>
     ) : (
@@ -132,11 +155,11 @@ const thin = demand?.thin === true && !cheapest;
     )}
   </section>
 
-  <section class="mt-2xl" aria-labelledby="titulo-calendario">
-    <h2 id="titulo-calendario" class="font-display text-headline">Calendário dos preços mais baixos</h2>
+  <section class="mt-3xl" aria-labelledby="titulo-calendario">
+    <h2 id="titulo-calendario" class="section-title">Calendário dos preços mais baixos</h2>
     {route.calendar.length ? (
       <>
-        <p class="mt-xs max-w-measure text-small text-muted">O preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias para cada dia de partida, por pessoa. A verde, o mais barato de cada mês.</p>
+        <p class="mt-xs max-w-measure text-small text-muted">O preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias para cada dia de partida, por pessoa, em euros. A verde forte, o mais barato de cada mês; a verde claro, os mais baixos a seguir.</p>
         <PriceCalendar route={route} />
       </>
     ) : (
@@ -144,8 +167,8 @@ const thin = demand?.thin === true && !cheapest;
     )}
   </section>
 
-  <section class="mt-2xl" aria-labelledby="titulo-meses">
-    <h2 id="titulo-meses" class="font-display text-headline">Preço mínimo habitual por mês de partida</h2>
+  <section class="mt-3xl" aria-labelledby="titulo-meses">
+    <h2 id="titulo-meses" class="section-title">Preço mínimo habitual por mês de partida</h2>
     {route.months.length ? (
       <>
         <MonthTable route={route} minDays={det.min_baseline_days} />
@@ -159,8 +182,8 @@ const thin = demand?.thin === true && !cheapest;
   <SearchWidget about={name} />
 
   {expired.length > 0 && (
-    <section class="mt-2xl" aria-labelledby="titulo-expiradas">
-      <h2 id="titulo-expiradas" class="font-display text-headline">Promoções recentes (já expiradas)</h2>
+    <section class="mt-3xl" aria-labelledby="titulo-expiradas">
+      <h2 id="titulo-expiradas" class="section-title">Promoções recentes (já expiradas)</h2>
       <ExpiredPromotions promotions={expired} />
     </section>
   )}

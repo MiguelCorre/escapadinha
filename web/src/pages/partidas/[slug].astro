@@ -8,12 +8,14 @@ import type { GetStaticPaths } from "astro";
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
-import PromotionCard from "../../components/PromotionCard.astro";
+import DestinationPhoto from "../../components/DestinationPhoto.astro";
+import PromotionGrid from "../../components/PromotionGrid.astro";
 import type { Origin } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
 import { upcomingSchoolHolidays } from "../../lib/explorer-data";
 import { atPlace, count, eur, fromPlace, schoolHolidayName, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
+import { photoOf } from "../../lib/photos";
 import { pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { originGroups } from "../../lib/routes";
 
@@ -51,41 +53,43 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
   <Breadcrumbs crumbs={[{ name: "Partidas", path: "/partidas/" }, { name: origin.name, path: origin.path }]} />
 
   <header class="mt-lg max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Voos {fromPlace(origin.name, origin.article)}</h1>
-    <p class="mt-md text-lead text-muted">{count(total, "destino", "destinos")} que acompanhamos {atPlace("a partir de", origin)}, com o preço de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias. Abre uma rota para veres o calendário de preços e o que é habitual em cada mês.</p>
+    <h1 class="page-title">Voos {fromPlace(origin.name, origin.article)}</h1>
+    <p class="mt-md text-lead text-muted">{count(total, "destino", "destinos")} que acompanhamos {atPlace("a partir de", origin)}, com o preço de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias.</p>
     {origin.months_path && (
-      <p class="mt-sm" data-months-link><a class="inline-flex min-h-[44px] items-center font-semibold md:min-h-6" href={origin.months_path}>Preços {fromPlace(origin.name, origin.article)}, mês a mês →</a></p>
+      <p class="mt-md" data-months-link><a class="btn" href={origin.months_path}>Preços {fromPlace(origin.name, origin.article)}, mês a mês</a></p>
     )}
     {ferias.length > 0 && (
-      <p data-school-holidays class="mt-sm flex flex-wrap gap-x-md gap-y-xs text-small"><span class="font-semibold">Férias escolares:</span>
-        {ferias.map((f) => <a class="inline-flex min-h-6 min-w-6 items-center" href={f.path}>{f.label}</a>)}
-      </p>
+      <details data-school-holidays class="mt-sm text-small">
+        <summary class="inline-flex min-h-[44px] items-center font-semibold text-accent md:min-h-7">Preços baixos nas férias escolares ({ferias.length})</summary>
+        <ul class="mt-2xs flex flex-wrap gap-x-md gap-y-xs">
+          {ferias.map((f) => <li><a class="inline-flex min-h-6 min-w-6 items-center" href={f.path}>{f.label}</a></li>)}
+        </ul>
+      </details>
     )}
   </header>
 
   {live.length > 0 && (
-    <section class="mt-2xl" aria-labelledby="titulo-promocoes" data-origin-promotions>
-      <h2 id="titulo-promocoes" class="font-display text-headline">Promoções ativas {fromPlace(origin.name, origin.article)}</h2>
-      <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
-        {live.map(({ promotion, view, dates }) => <PromotionCard promotion={promotion} view={view} dates={dates} />)}
-      </div>
+    <section class="mt-3xl" aria-labelledby="titulo-promocoes" data-origin-promotions>
+      <h2 id="titulo-promocoes" class="section-title">Promoções ativas {fromPlace(origin.name, origin.article)}</h2>
+      <PromotionGrid items={live} />
     </section>
   )}
 
   {groups.map((g) => (
-    <section class="mt-2xl" aria-labelledby={`grupo-${g.kind}`}>
-      <h2 id={`grupo-${g.kind}`} class="font-display text-headline">{g.label}</h2>
+    <section class="mt-3xl" aria-labelledby={`grupo-${g.kind}`}>
+      <h2 id={`grupo-${g.kind}`} class="section-title">{g.label}</h2>
       {g.shown.length > 0 && (
-        <ul class="mt-md grid max-w-measure">
+        <ul class="place-rows">
           {g.shown.map((r) => (
-            <li data-route={r.key} class="flex flex-wrap items-baseline justify-between gap-x-md gap-y-2xs border-b-2 border-rule py-sm">
-              <a href={r.path} class="font-semibold">{r.city}</a>
+            <li data-route={r.key} class="place-row">
+              <DestinationPhoto photo={photoOf(data, r.destination)} size="small" />
+              <a href={r.path} class="plain-link min-w-0 flex-1 font-semibold after:absolute after:inset-0">{r.city}</a>
               {r.status === "dormant" ? (
                 <span class="tag tag-expired">rota {data.labels.route_status.dormant}</span>
               ) : r.cheapest ? (
-                <span data-obs={r.cheapest.obs} class="text-right">
-                  <span class="text-small text-muted">desde </span><span class="num font-display text-title">{eur(r.cheapest.price)}</span>
-                  <span class="block num text-small text-muted">{shortDate(r.cheapest.departure)} → {shortDate(r.cheapest.return)}</span>
+                <span data-obs={r.cheapest.obs} class="shrink-0 text-right">
+                  <span class="text-caption text-muted">desde </span><span class="num text-figure">{eur(r.cheapest.price)}</span>
+                  <span class="block num text-caption text-muted">{shortDate(r.cheapest.departure)} → {shortDate(r.cheapest.return)}</span>
                 </span>
               ) : (
                 <span class="text-small text-muted">sem preços recentes</span>
@@ -97,9 +101,9 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
       {g.unpriced.length > 0 && (
         <div data-unpriced class="mt-md max-w-measure">
           <p class="label text-muted">Sem preços para mostrar, por agora</p>
-          <ul class="mt-2xs flex flex-wrap gap-x-md gap-y-2xs">
+          <ul class="mt-2xs flex flex-wrap gap-x-lg text-small">
             {g.unpriced.map((r) => (
-              <li data-route={r.key}><a href={r.path}>{r.city}</a>{r.status === "dormant" && <span class="text-small text-muted"> (rota {data.labels.route_status.dormant})</span>}</li>
+              <li data-route={r.key}><a class="inline-flex min-h-[44px] items-center md:min-h-7" href={r.path}>{r.city}</a>{r.status === "dormant" && <span class="text-small text-muted"> (rota {data.labels.route_status.dormant})</span>}</li>
             ))}
           </ul>
         </div>

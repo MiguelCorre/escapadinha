@@ -120,6 +120,12 @@ def promo_image_dir(deal_id: int) -> str:
     return f"promos/{deal_id}"
 
 
+def destination_image_paths(slug: str) -> dict[str, str]:
+    """Site paths of a destination's photo (D79), at its hub's slug: `large` (cards, hubs, route
+    and promotion pages) and `small` (the thumbnail of a list's row)."""
+    return {"large": f"/img/destinos/{slug}.webp", "small": f"/img/destinos/{slug}-mini.webp"}
+
+
 def deal_image_paths(ctx: Context, deal: Deal) -> tuple[list[str], str | None, str | None] | None:
     """(slides, thumb, og) site paths the build writes for a rendered deal, else None. The
     slide names come from `pipeline.deal_slide_names` (on a runner: the object store's listing,

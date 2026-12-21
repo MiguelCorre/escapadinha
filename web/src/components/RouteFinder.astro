@@ -4,6 +4,7 @@
 // script shows the chosen origin's and opens the chosen route (it reads the page only, stores
 // nothing, calls nobody). Without it the form stays hidden and the links to the origin pages,
 // which list every destination, stay. No price here: the route page has them, each traced.
+// It sits on the home page's cobalt area (D79), so the fallback's text is on-hero.
 import data from "virtual:site-data";
 import { atPlace, count } from "../lib/format";
 import { finderOrigins } from "../lib/route-finder";
@@ -13,24 +14,24 @@ const origins = finderOrigins(data);
 const articles = new Map(data.origins.origins.map((o) => [o.iata, o]));
 ---
 {origins.length > 0 && (
-  <div class="mt-lg max-w-measure" data-route-finder-box>
-    <form hidden data-route-finder class="grid gap-sm border-t-[3px] border-double border-ink bg-surface p-md sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="Procurar uma rota">
-      <label class="flex flex-col gap-2xs text-small font-semibold">De
-        <select class="field" data-finder-origin>
+  <div class="mt-xl" data-route-finder-box>
+    <form hidden data-route-finder class="grid gap-md rounded-lg bg-surface p-md text-ink shadow-lifted md:grid-cols-[1fr_1fr_auto] md:items-end md:p-lg" aria-label="Procurar uma rota">
+      <label class="flex min-w-0 flex-col gap-2xs text-small font-semibold">De
+        <select class="field field-big" data-finder-origin>
           {origins.map((o) => <option value={o.iata}>{o.name}</option>)}
         </select>
       </label>
-      <label class="flex flex-col gap-2xs text-small font-semibold">Para
+      <label class="flex min-w-0 flex-col gap-2xs text-small font-semibold">Para
         {origins.map((o, i) => (
-          <select class="field" data-finder-destinations={o.iata} aria-label={`Destino ${atPlace("desde", articles.get(o.iata)!)}`} hidden={i > 0} disabled={i > 0}>
+          <select class="field field-big" data-finder-destinations={o.iata} aria-label={`Destino ${atPlace("desde", articles.get(o.iata)!)}`} hidden={i > 0} disabled={i > 0}>
             {o.destinations.map((d) => <option value={d.path}>{d.name}</option>)}
           </select>
         ))}
       </label>
-      <button type="submit" class="btn min-h-11">Ver preços →</button>
-      <p class="text-small text-muted sm:col-span-3">Abre a página da rota: o preço mais baixo de agora, o calendário e o que é habitual pagar em cada mês.</p>
+      <button type="submit" class="btn min-h-[56px]">Ver preços</button>
+      <p class="hidden text-small text-muted md:col-span-3 md:block">Abre a página da rota: o preço mais baixo de agora, o calendário e o que é habitual pagar em cada mês.</p>
     </form>
-    <p class="text-small text-muted" data-finder-fallback>Escolhe a partida para veres todos os destinos:
+    <p class="on-hero text-small text-on-hero-muted" data-finder-fallback>Escolhe a partida para veres todos os destinos:{" "}
       {origins.map((o, i) => <>{i > 0 && " · "}<a href={o.path}>{o.name}</a> ({count(destinationsFrom(articles.get(o.iata)!), "destino", "destinos")})</>)}.
     </p>
   </div>

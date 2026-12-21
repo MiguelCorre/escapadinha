@@ -1,0 +1,19 @@
+---
+// The top of a page about a place (D79: route pages, destination hubs, itineraries): what the
+// page says in the first column, the destination's credited photo in the second, and above the
+// text as a strip on phones. Without a photo the text has the page to itself.
+import type { PhotoView } from "../lib/photos";
+import DestinationPhoto from "./DestinationPhoto.astro";
+
+interface Props {
+  photo: PhotoView | null;
+  /** What the photo shows: "Fotografia de Paris". */
+  alt: string;
+}
+
+const { photo, alt } = Astro.props;
+---
+<div class:list={["mt-sm md:mt-lg", photo && "grid gap-lg md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"]}>
+  {photo && <DestinationPhoto photo={photo} alt={alt} eager credit class="aspect-[2/1] rounded-lg sm:aspect-[5/2] md:order-last md:aspect-[4/5] md:self-start" />}
+  <div class="min-w-0"><slot /></div>
+</div>

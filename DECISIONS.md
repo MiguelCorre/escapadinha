@@ -275,6 +275,9 @@ so nothing has to be hosted.
   its own Project (step 9) moved to #27, so `brand.handle` and `affiliate.projects.instagram` (584711) stay.
 
 ## D20: Visual direction A "Caderno de Viagem" (2026-10-13, #11)
+*Replaced by D79 (2026-12-21) on the site: palette, type roles, components. The slides keep this
+composition in the new colours.*
+
 - **Decided by Miguel (2026-10-13): direction A, as is** (no mix, no further notes). Three
   directions were built as real pages (`uv run escapadinha design directions`, then open
   `output/directions/index.html`); B and C below are kept for the record.
@@ -4589,3 +4592,68 @@ long-haul ones among them.
 - **Tests:** the web suite builds the fixture site with the real reviewed entries
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
   `tests/test_affiliate_blocks.py` reads the same front matter.
+
+## D79: Visual overhaul: "Calçada" replaces "Caderno de Viagem" (2026-12-21)
+- **Context.** Miguel asked for a visual and UX overhaul of the site. D20's look (cream paper,
+  terracotta, double rules, serif for everything) had three problems on the pages of today: it
+  showed almost no photographs, so a page about a place looked like a page of text; prices in a
+  high-contrast serif were slow to compare in a list; and long pages (route, origin, destinations)
+  gave every section the same weight. This decision replaces D20's palette and components and
+  amends D22 (fonts), D28 (tokens), D60 and D67 (home page), D66 (preloads, early button).
+- **The direction.** Azulejo cobalt, limestone and basalt neutrals, the wave pavement ("mar
+  largo") as the one ornament (`src/lib/calcada.ts`, `Calcada.astro`: one SVG pattern, no file),
+  and the logo's dot in vermilion as the mark of what is live. The contract is
+  `docs/design/design-system.md`; values only in `renderer/tokens.py`, as before, with new
+  tokens `hero`, `on-hero`, `on-hero-muted`, `spot`, the type size `figure` and the family `ui`.
+  Every text pair passes WCAG AA in light and dark (lowest 5.48:1, tested).
+- **Type.** Fraunces for places and headlines; the device's own sans (`font-ui`) for prices,
+  dates, labels, forms and short text; Source Serif 4 only in the body of itineraries and tips and
+  on the slides. So a page outside the articles preloads one font file (87 kB) instead of two
+  (311 kB); `web/test/fonts.test.ts` pins which page has which.
+- **The destination photos are on the site.** The pipeline already had one Pixabay photo per
+  destination for the slides. The build now writes it twice, `/img/destinos/<slug>.webp`
+  (720 x 900) and `<slug>-mini.webp` (192 x 192, about 6 kB), at the hub's slug
+  (`website.destination_image_paths`), and the contract names them:
+  `destinations.json` `photo.images {large, small}`, an additive v1 field (the committed fixture
+  was hand-edited for it, on its 8 destinations with a photo, with the values an export writes).
+  `pipeline.web_photo` converts a photo once and keeps the result under `photos-web/` in the
+  object store, named after its source and the crop; so only the first full path downloads the
+  originals (about 160). A photo that is missing or unreadable never stops the build: the pages'
+  own cobalt placeholder is written at its path and the build's report names it. A page credits
+  its large photo, with a link (D5); a card or a row leads to a page that does.
+- **What changed for the visitor.**
+  - *Home page:* a cobalt top with the "De, Para" finder as its one control, the live promotions as
+    photo cards (one alone takes the width, two share it: `PromotionGrid.astro`), the low prices per
+    origin with thumbnails, the next pontes, itineraries and tips, and the expired promotions last.
+  - *Promotion page:* the destination's photo instead of the slide carousel (it repeated the page's
+    text as an image, and the slides stay as the page's OG image and for the posts), a price panel
+    with the booking button on every screen (`[data-cta-early]`, D66's phone-only button), then the
+    details. The button under the details repeats it on phones only.
+  - *Route page and destination hub:* the answer first ("Mais barato agora", in a panel beside the
+    photo), a jump list "Nesta página", a calendar of two months side by side whose lowest third is
+    tinted (months with at least six priced days, `routes.LOW_THIRD_MIN_DAYS`), and a bar per month
+    against the route's dearest typical low (`MonthRow.share`); the number is always beside it.
+  - *Lists of places* (origin pages, prices by month, `/destinos/`): photo, name, price, in up to
+    three columns, the whole row one link. The school holidays of an origin sit in a `<details>`.
+  - *Explorer:* the filters two by two on a phone (half the height), the switches on one line.
+  - *Articles:* the photo and the article's sections beside the text, in view while reading.
+  - *Header:* slim, in view from `md` up; on phones one row that scrolls sideways, started where the
+    page's own section shows (`Base.astro`'s script: it reads the page, stores nothing).
+  - *Everywhere:* a line of dates breaks between the two dates, never inside one
+    (`src/lib/trip-dates.ts`), and a price never parts from its "€".
+- **What did not change.** Every rule about prices: `data-obs` / `data-deal` / `data-route`, the
+  booking button only through `cta.ts` with its disclosure, low-price rows only through
+  `low-prices.ts`, nothing said that the contract does not say. No URL, no copy rule, no cookie, no
+  storage, no third-party request, no new dependency, no new font file.
+- **The slides** take the new colours and keep D20's composition (double rules, square corners,
+  serif prices): Instagram and Telegram stay paused (D46), so a redesign there waits. Slides already
+  rendered keep their old look until their promotion is rendered again; only a shared link's
+  preview image shows it.
+- **Not chosen.** A webfont sans (Inter and the like): one more download for what the device already
+  has. Photos of each slide's size on lists: 192 px is enough at 56 px on a 3x screen. A map: no
+  third party (D34). A "Menu" button on phones: it hides six links behind a seventh.
+- **Tests:** `web/test/calcada.test.ts`, `photos.test.ts` (views, credit, sizes, `trip-dates`),
+  `pages.test.ts` (button on every screen, photo stand-ins of a fixture build),
+  `routes.test.ts` (the bar), `fonts.test.ts`, `tokens.test.ts`; `tests/test_destination_photos.py`
+  (converted once, taken from the store on a runner, missing and broken photos),
+  `tests/test_actions.py` (a fresh runner builds the same photos), `tests/test_design_system.py`.

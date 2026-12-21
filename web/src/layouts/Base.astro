@@ -1,6 +1,7 @@
 ---
 // Every page: pt-PT document, SEO head (canonical, OpenGraph and Twitter tags, JSON-LD the page
-// passes, D34), masthead with the double rule, footer with where the numbers come from, the
+// passes, D34), the menu, the page (a full-width `hero` slot, then the page's column), and the
+// cobalt footer under the wave pavement (D79) with where the numbers come from, the
 // disclosure and the About / Privacy links. Pages pass `refs` (data-obs / data-deal / data-route)
 // when their <title> or description shows a price, so it stays traceable (D2). The Cloudflare
 // Web Analytics beacon is added only when the contract has a token (D34: null while the zone's
@@ -8,6 +9,7 @@
 import data from "virtual:site-data";
 import { Font } from "astro:assets";
 import "../styles/global.css";
+import Calcada from "../components/Calcada.astro";
 import JsonLd from "../components/JsonLd.astro";
 import Logo from "../components/Logo.astro";
 import { upcomingPontes, upcomingSchoolHolidays } from "../lib/explorer-data";
@@ -18,7 +20,7 @@ import { NAV, navSection } from "../lib/nav";
 import { BRAND } from "../lib/brand";
 import { TOKENS } from "../lib/tokens";
 
-/** The font files every page preloads (D66): the roman of each family, never the italic. */
+/** The font files a page preloads (D66): the roman of each family it uses, never the italic. */
 const FONT_PRELOAD = [{ style: "normal" as const }];
 
 interface Props {
@@ -34,12 +36,16 @@ interface Props {
   refs?: Record<string, string | number>;
   /** "article" for itineraries and tips; "website" otherwise. */
   ogType?: "website" | "article";
+  /** The page sets long text in the text serif (itineraries, tips, D79): only then is its font
+   * on the page. Everything else uses Fraunces and the device's own sans. */
+  longRead?: boolean;
   /** JSON-LD blocks for <head>, each with the references of any price inside. */
   jsonLd?: { data: object; refs?: Record<string, string | number> }[];
 }
 
 const {
   title, description, path, noindex = false, ogImage, ogImageAlt, refs = {}, ogType = "website", jsonLd = [],
+  longRead = false,
 } = Astro.props;
 const base = data.meta.base_url;
 const og = `${base}${ogImage ?? "/og-default.png"}`;
@@ -78,7 +84,7 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="alternate" type="application/atom+xml" title={FEED_TITLE} href={FEED_PATH} />
   <Font cssVariable="--pn-font-display" preload={FONT_PRELOAD} />
-  <Font cssVariable="--pn-font-text" preload={FONT_PRELOAD} />
+  {longRead && <Font cssVariable="--pn-font-text" preload={FONT_PRELOAD} />}
   {jsonLd.map((block) => <JsonLd data={block.data} refs={block.refs} />)}
   {analytics && <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={analytics}></script>}
   <script>
@@ -86,68 +92,80 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
     // Ours, a few lines, no storage and no request; without it the absolute time stays.
     import { upgradeFoundAt } from "../lib/found-ago";
     upgradeFoundAt(document);
+    // D79: on a phone the menu is wider than the screen; start it where the page's own section shows.
+    const here = document.querySelector<HTMLElement>(".nav-row [data-here]");
+    const row = here?.closest<HTMLElement>(".nav-row");
+    if (here && row && here.offsetLeft + here.offsetWidth > row.clientWidth - 40) row.scrollLeft = here.offsetLeft - 80;
   </script>
 </head>
 <body class="flex min-h-screen flex-col">
-  <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute focus:left-md focus:top-md focus:bg-surface focus:p-xs">Saltar para o conteúdo</a>
-  <header class="wrap pt-md">
-    <div class="flex flex-wrap items-center justify-between gap-md pb-sm">
-      <a href="/" class="text-ink" aria-label={`${BRAND}: início`}><Logo /></a>
-      <nav aria-label="Principal">
-        {/* D66: on phones each link is a 44 px tap target; from md up the look is unchanged. */}
-        <ul class="flex flex-wrap gap-x-lg">
+  <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute focus:left-md focus:top-md focus:z-30 focus:rounded-md focus:bg-surface focus:p-sm">Saltar para o conteúdo</a>
+  <header class="border-b border-rule bg-bg md:sticky md:top-0 md:z-20" data-site-header>
+    <div class="wrap md:flex md:items-center md:justify-between md:gap-lg">
+      <a href="/" class="inline-flex pt-sm pb-2xs text-ink md:py-md" aria-label={`${BRAND}: início`}><Logo /></a>
+      {/* D79: on phones the menu is one row that scrolls sideways (every section one tap away,
+          nothing behind a button); each link stays a 44 px target (D66). */}
+      <nav aria-label="Principal" class="nav-row -mx-md md:mx-0 md:-mr-xs">
+        <ul class="flex w-max gap-2xs px-xs pr-2xl md:gap-0 md:px-0 lg:gap-xs">
           {NAV.map((item) => (
-            <li><a class:list={["nav-link label text-ink", item.key === section
-              ? "underline decoration-accent decoration-2 underline-offset-8" : "no-underline hover:underline"]}
-              href={item.href} aria-current={item.href === path ? "page" : undefined}>{item.label}</a></li>
+            <li><a class:list={["nav-link text-ink underline-offset-[9px]", item.key === section
+              ? "underline decoration-accent decoration-[3px]" : "no-underline hover:underline"]}
+              href={item.href} aria-current={item.href === path ? "page" : undefined} data-here={item.key === section ? "" : undefined}>{item.label}</a></li>
           ))}
         </ul>
       </nav>
     </div>
-    <div class="double-rule"></div>
   </header>
-  <main id="conteudo" class="wrap flex-1 py-xl">
-    <slot />
+  <main id="conteudo" class="flex-1">
+    <slot name="hero" />
+    <div class="wrap pt-lg pb-3xl md:pt-xl"><slot /></div>
   </main>
-  <footer class="wrap pb-2xl">
-    <nav aria-label="Mapa do site" class="double-rule grid gap-lg pt-md text-small sm:grid-cols-2 lg:grid-cols-4" data-site-map>
-      <div>
-        <p class="label text-muted">Partidas</p>
-        <ul class="mt-2xs">
-          {data.origins.origins.map((o) => <li><a class="foot-link" href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
-        </ul>
+  <footer>
+    <Calcada id="calcada-rodape" from="bg" to="hero" />
+    <div class="bg-hero text-on-hero">
+      <div class="wrap pt-lg pb-2xl">
+        <nav aria-label="Mapa do site" class="grid grid-cols-2 gap-x-lg gap-y-xl text-small lg:grid-cols-4" data-site-map>
+          <div>
+            <p class="label text-on-hero-muted">Partidas</p>
+            <ul class="mt-2xs">
+              {data.origins.origins.map((o) => <li><a class="foot-link" href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <p class="label text-on-hero-muted">Procurar</p>
+            <ul class="mt-2xs">
+              <li><a class="foot-link" href="/promos/">Promoções recentes</a></li>
+              <li><a class="foot-link" href={ALERTS_PATH} data-alerts-link>{ALERTS_LINK_TEXT}</a></li>
+              <li><a class="foot-link" href={FEED_PATH} data-feed-link>{FEED_LINK_TEXT}</a></li>
+              <li><a class="foot-link" href="/explorar/">Explorador de preços baixos</a></li>
+              {hasPontes && <li><a class="foot-link" href="/explorar/#pontes">Pontes e feriados</a></li>}
+              {hasFerias && <li><a class="foot-link" href="/explorar/#ferias-escolares">Férias escolares</a></li>}
+              <li><a class="foot-link" href="/destinos/">Destinos de A a Z</a></li>
+            </ul>
+          </div>
+          <div>
+            <p class="label text-on-hero-muted">Ler</p>
+            <ul class="mt-2xs">
+              <li><a class="foot-link" href="/roteiros/">Roteiros</a></li>
+              <li><a class="foot-link" href="/dicas/">Dicas de viagem</a></li>
+            </ul>
+          </div>
+          <div>
+            <p class="label text-on-hero-muted">Sobre</p>
+            <ul class="mt-2xs">
+              <li><a class="foot-link" href="/sobre/">Como funciona</a></li>
+              <li><a class="foot-link" href="/privacidade/">Privacidade</a></li>
+            </ul>
+          </div>
+        </nav>
+        <div class="mt-2xl grid gap-md text-small text-on-hero-muted md:grid-cols-2 md:gap-xl">
+          <p>Os preços foram encontrados por viajantes no Aviasales ou publicados pela própria companhia aérea, e guardados por nós; não são preços ao vivo e podem já ter mudado. Confirma sempre o preço final antes de pagar.</p>
+          <div>
+            <p>{data.labels.disclosure.site}</p>
+            <p class="mt-xs">Horas de Lisboa · Atualizado a <span class="num">{lisbonTimestamp(data.meta.generated_at)}</span></p>
+          </div>
+        </div>
       </div>
-      <div>
-        <p class="label text-muted">Procurar</p>
-        <ul class="mt-2xs">
-          <li><a class="foot-link" href="/promos/">Promoções recentes</a></li>
-          <li><a class="foot-link" href={ALERTS_PATH} data-alerts-link>{ALERTS_LINK_TEXT}</a></li>
-          <li><a class="foot-link" href={FEED_PATH} data-feed-link>{FEED_LINK_TEXT}</a></li>
-          <li><a class="foot-link" href="/explorar/">Explorador de preços baixos</a></li>
-          {hasPontes && <li><a class="foot-link" href="/explorar/#pontes">Pontes e feriados</a></li>}
-          {hasFerias && <li><a class="foot-link" href="/explorar/#ferias-escolares">Férias escolares</a></li>}
-          <li><a class="foot-link" href="/destinos/">Destinos de A a Z</a></li>
-        </ul>
-      </div>
-      <div>
-        <p class="label text-muted">Ler</p>
-        <ul class="mt-2xs">
-          <li><a class="foot-link" href="/roteiros/">Roteiros</a></li>
-          <li><a class="foot-link" href="/dicas/">Dicas de viagem</a></li>
-        </ul>
-      </div>
-      <div>
-        <p class="label text-muted">Sobre</p>
-        <ul class="mt-2xs">
-          <li><a class="foot-link" href="/sobre/">Como funciona</a></li>
-          <li><a class="foot-link" href="/privacidade/">Privacidade</a></li>
-        </ul>
-      </div>
-    </nav>
-    <div class="mt-lg border-t-2 border-rule pt-md text-small text-muted">
-      <p class="max-w-measure">Os preços foram encontrados por viajantes no Aviasales ou publicados pela própria companhia aérea, e guardados por nós; não são preços ao vivo e podem já ter mudado. Confirma sempre o preço final antes de pagar.</p>
-      <p class="mt-xs max-w-measure">{data.labels.disclosure.site}</p>
-      <p class="mt-xs">Horas de Lisboa · Atualizado a <span class="num">{lisbonTimestamp(data.meta.generated_at)}</span></p>
     </div>
   </footer>
 </body>

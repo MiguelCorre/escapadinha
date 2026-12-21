@@ -1,31 +1,33 @@
 ---
 // The design system's price block (§4): price, dates and when it was found, always together and
 // in this order. The price element carries data-obs (D2). Expired: the amount struck through in
-// muted, an "Expirada" stamp instead of the discount tag.
+// muted, an "Expirada" tag instead of the discount.
 import type { PromotionView } from "../lib/promotion";
+import TripDates from "./TripDates.astro";
 
 interface Props {
   view: PromotionView;
-  size?: "page" | "card";
+  /** page: the promotion's own page; card: a card in a list; row: a compact (expired) card. */
+  size?: "page" | "card" | "row";
 }
 
 const { view, size = "card" } = Astro.props;
-const priceClass = size === "page" ? "text-price-xl" : "text-price";
+const priceClass = { page: "text-price-xl", card: "text-price", row: "text-figure" }[size];
 const { amount, currency } = view.price;
 ---
 <div class="price-block">
-  <div class="flex flex-wrap items-end gap-x-md gap-y-xs">
-    <p data-obs={view.obs} class:list={["font-display num", priceClass, view.live ? "text-ink" : "text-muted"]}>
-      {view.live ? amount : <s>{amount}</s>}<span class="price-sign">{" "}{currency}</span>
+  <div class:list={["flex flex-wrap items-center gap-y-2xs", size === "row" ? "gap-x-xs" : "gap-x-sm"]}>
+    <p data-obs={view.obs} class:list={["num", priceClass, view.live ? "text-ink" : "text-muted"]}>
+      {view.live ? amount : <s>{amount}</s>}<span class="price-sign">{"\u00a0"}{currency}</span>
     </p>
     {view.live && view.discount && (
-      <p class="pb-2xs"><span class="tag tag-success num">{view.discount.text}</span> <span class="text-small text-success">abaixo do habitual</span></p>
+      <p class="flex flex-wrap items-center gap-x-xs"><span class="tag tag-success num">{view.discount.text}</span> <span class="text-small text-success">abaixo do habitual</span></p>
     )}
-    {!view.live && <p class="pb-2xs"><span class="stamp stamp-expired">Expirada</span></p>}
+    {!view.live && <p><span class="tag tag-expired">Expirada</span></p>}
   </div>
-  <p class="mt-2xs text-small text-muted">ida e volta, por pessoa</p>
-  <p class="mt-xs font-semibold num">{view.dates} <span class="font-normal text-muted">· {view.nights}</span></p>
-  {view.foundOn && (
-    <p class="mt-2xs text-small text-muted">{view.foundBy} <span class="num font-semibold text-ink" data-found-at={view.foundAtUtc ?? undefined}>{view.foundOn}</span></p>
+  {size !== "row" && <p class="mt-2xs text-small text-muted">ida e volta, por pessoa</p>}
+  <p class:list={["num", size === "row" ? "mt-2xs text-small" : "mt-xs font-semibold"]}><TripDates dates={view.dates} nights={view.nights} /></p>
+  {view.foundOn && size !== "row" && (
+    <p class="mt-2xs text-small text-muted">{view.foundBy} <span class="num text-ink" data-found-at={view.foundAtUtc ?? undefined}>{view.foundOn}</span></p>
   )}
 </div>

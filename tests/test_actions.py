@@ -437,7 +437,8 @@ def test_a_fresh_runner_builds_the_same_site_as_the_pc(tmp_path, bucket, deploym
         {"700001": {str(deal_id): {"url": f"https://aviasales.tpo.lu/site-old-{deal_id}",
                                    "error": None}}}), "utf-8")
     (pc.photos_dir).mkdir(parents=True)
-    (pc.photos_dir / "LON.jpg").write_bytes(b"jpeg bytes of London")
+    Image.new("RGB", (900, 1200), "#336699").save(pc.photos_dir / "LON.jpg", "JPEG")
+    london = (pc.photos_dir / "LON.jpg").read_bytes()
     db.upsert_photo(conn, Photo("LON", "LON.jpg", "pixabay", "https://pixabay.com/p-1/", "Ana",
                                 "https://pixabay.com/users/ana-1/", "Pixabay", NOW))
     slide(pc.output_dir / "2026-10-01" / f"guia-{GUIDE}" / "slide_01.png")
@@ -467,12 +468,14 @@ def test_a_fresh_runner_builds_the_same_site_as_the_pc(tmp_path, bucket, deploym
     assert promo["booking_link"] == f"https://aviasales.tpo.lu/site-old-{deal_id}"  # cached link
     assert len(respx.calls) == links_made                           # no duplicate partner link
     assert (runner_dist / "img" / "promos" / str(deal_id) / "slide_01.webp").is_file()
+    assert (runner_dist / "img" / "destinos" / "londres.webp").is_file()    # D79, by the hash the PC's
+    assert not (runner.photos_dir / "LON.jpg").exists()             # its 720 x 900 version was enough
     assert site_deploy.deploy(runner, conn) == (False, "site unchanged since last deploy, skipped")
     assert len(deployments) == 1
 
     deal, obs = db.get_deal(conn, deal_id)
     _, photo = pipeline.deal_view(runner, conn, deal, obs)          # rendering a slide needs it
-    assert photo.read_bytes() == b"jpeg bytes of London"
+    assert photo.read_bytes() == london
 
 
 @respx.mock

@@ -4,9 +4,13 @@
 // link to its route page with the price on its data-obs, and the count of destinations watched
 // from there; an origin without low prices lists its cheapest routes now instead (the origin
 // page's numbers). No booking button here: the route page has it, with its disclosure.
+import data from "virtual:site-data";
 import type { OriginHighlight } from "../lib/highlights";
 import { capitalized, count, eur, fromPlace, nights, shortDate } from "../lib/format";
+import { photoOf } from "../lib/photos";
 import { destinationsFrom } from "../lib/routes";
+import DestinationPhoto from "./DestinationPhoto.astro";
+import TripDates from "./TripDates.astro";
 
 interface Props {
   highlight: OriginHighlight;
@@ -14,20 +18,22 @@ interface Props {
 
 const { origin, lows, cheapest, allPromoted } = Astro.props.highlight;
 const from = fromPlace(origin.name, origin.article);
+const row = "relative flex items-center gap-sm py-sm";
 ---
-<article data-origin-lows={origin.iata} class="flex flex-col border-t-[3px] border-double border-ink bg-surface p-md sm:p-lg">
-  <h3 class="font-display text-title"><a href={origin.path} class="text-ink no-underline hover:underline">{capitalized(from)}</a></h3>
+<article data-origin-lows={origin.iata} class:list={["card flex flex-col p-md", lows.length + cheapest.length === 0 && "self-start"]}>
+  <h3 class="font-display text-title"><a href={origin.path} class="plain-link">{capitalized(from)}</a></h3>
   {lows.length > 0 ? (
-    <ul class="mt-xs">
+    <ul class="rows mt-xs">
       {lows.map((v) => (
-        <li data-obs={v.obs} data-route={v.route} class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-          <span class="min-w-0">
-            {v.path ? <a href={v.path} class="font-semibold">{v.headline}</a> : <span class="font-semibold">{v.headline}</span>}
-            <span class="block num text-small text-muted">{v.dates} · {v.nights}</span>
+        <li data-obs={v.obs} data-route={v.route} class={row}>
+          <DestinationPhoto photo={photoOf(data, v.route.split("-")[1])} size="small" class="size-12" />
+          <span class="min-w-0 flex-1">
+            {v.path ? <a href={v.path} class="plain-link font-semibold after:absolute after:inset-0">{v.headline}</a> : <span class="font-semibold">{v.headline}</span>}
+            <span class="block num text-caption text-muted"><TripDates dates={v.dates} nights={v.nights} /></span>
           </span>
           <span class="shrink-0 text-right">
-            <span class="num font-display text-title" data-obs={v.obs}>{v.price.text}</span>
-            {v.discount && <span class="block"><span class="tag tag-success num">{v.discount}</span></span>}
+            <span class="num block text-figure" data-obs={v.obs}>{v.price.text}</span>
+            {v.discount && <span class="tag tag-success num">{v.discount}</span>}
           </span>
         </li>
       ))}
@@ -36,22 +42,23 @@ const from = fromPlace(origin.name, origin.article);
     <>
       <p class="mt-xs text-small text-muted" data-no-lows>{allPromoted ? "Os preços baixos desta partida estão nas promoções, acima." : "Sem preços abaixo do habitual neste momento."}{cheapest.length > 0 && " Os mais baratos agora:"}</p>
       {cheapest.length > 0 && (
-        <ul>
+        <ul class="rows">
           {cheapest.map((r) => (
-            <li data-obs={r.cheapest!.obs} data-route={r.key} class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-              <span class="min-w-0">
-                <a href={r.path} class="font-semibold">{r.city}</a>
-                <span class="block num text-small text-muted">{shortDate(r.cheapest!.departure)} → {shortDate(r.cheapest!.return)} · {nights(r.cheapest!.nights)}</span>
+            <li data-obs={r.cheapest!.obs} data-route={r.key} class={row}>
+              <DestinationPhoto photo={photoOf(data, r.destination)} size="small" class="size-12" />
+              <span class="min-w-0 flex-1">
+                <a href={r.path} class="plain-link font-semibold after:absolute after:inset-0">{r.city}</a>
+                <span class="block num text-caption text-muted"><TripDates dates={`${shortDate(r.cheapest!.departure)} → ${shortDate(r.cheapest!.return)}`} nights={nights(r.cheapest!.nights)} /></span>
               </span>
-              <span class="shrink-0 text-right num font-display text-title" data-obs={r.cheapest!.obs}>{eur(r.cheapest!.price)}</span>
+              <span class="num shrink-0 text-right text-figure" data-obs={r.cheapest!.obs}>{eur(r.cheapest!.price)}</span>
             </li>
           ))}
         </ul>
       )}
     </>
   )}
-  <p class="mt-auto flex flex-wrap gap-x-md gap-y-xs pt-md text-small">
-    <a href={origin.path} class="inline-flex min-h-6 items-center">{count(destinationsFrom(origin), "destino", "destinos")} {from}</a>
-    {origin.months_path && <a href={origin.months_path} class="inline-flex min-h-6 items-center" data-months-link>Preços mês a mês</a>}
+  <p class:list={["flex flex-wrap gap-x-md border-t border-rule pt-sm text-small", lows.length + cheapest.length === 0 ? "mt-md" : "mt-auto"]}>
+    <a href={origin.path} class="inline-flex min-h-[44px] items-center font-semibold md:min-h-7">{count(destinationsFrom(origin), "destino", "destinos")} {from}</a>
+    {origin.months_path && <a href={origin.months_path} class="inline-flex min-h-[44px] items-center md:min-h-7" data-months-link>Preços mês a mês</a>}
   </p>
 </article>
