@@ -6,7 +6,7 @@
 // own pages). JSON-LD: an ItemList of the live promotions only (no Offer for an expired one, D34).
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
-import PromotionCard from "../../components/PromotionCard.astro";
+import PromotionGrid from "../../components/PromotionGrid.astro";
 import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
 import { BRAND } from "../../lib/brand";
 import { ALERTS_LINK_TEXT, ALERTS_PATH } from "../../lib/alerts";
@@ -32,25 +32,23 @@ const list = live.length ? itemListLd(data, "Promoções ativas", live.map((x) =
   jsonLd={list ? [{ data: list }] : []}
 >
   <header class="max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Promoções recentes</h1>
+    <h1 class="page-title">Promoções recentes</h1>
     <p class="mt-md text-lead text-muted">O registo do que encontrámos nos últimos {days} dias: {live.length} {live.length === 1 ? "promoção ativa" : "promoções ativas"} e {expiredCount} {expiredCount === 1 ? "expirada" : "expiradas"}, por rota. As expiradas ficam como registo, sem ligação de reserva.</p>
     <p class="mt-xs text-small text-muted" data-follow>As ativas também num leitor de feeds: <a href={ALERTS_PATH}>{ALERTS_LINK_TEXT}</a>.</p>
   </header>
 
-  <section id="ativas" class="mt-2xl" aria-labelledby="titulo-ativas">
-    <h2 id="titulo-ativas" class="font-display text-headline">Ativas</h2>
+  <section id="ativas" class="mt-xl" aria-labelledby="titulo-ativas">
+    <h2 id="titulo-ativas" class="section-title">Ativas</h2>
     {live.length ? (
-      <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
-        {live.map(({ promotion, view, dates }, i) => <PromotionCard promotion={promotion} view={view} dates={dates} eager={i === 0} />)}
-      </div>
+      <PromotionGrid items={live} eager />
     ) : (
       <p class="notice mt-lg max-w-measure">Neste momento não há promoções ativas. Os preços são verificados várias vezes por dia e as novas promoções aparecem na <a href="/">página inicial</a>.</p>
     )}
   </section>
 
   {groups.length > 0 && (
-    <section id="expiradas" class="mt-2xl" aria-labelledby="titulo-expiradas">
-      <h2 id="titulo-expiradas" class="font-display text-headline">Expiradas, por rota</h2>
+    <section id="expiradas" class="mt-3xl" aria-labelledby="titulo-expiradas">
+      <h2 id="titulo-expiradas" class="section-title">Expiradas, por rota</h2>
       {groups.map((g) => (
         <section class="mt-xl" data-route-group={g.key} aria-labelledby={`rota-${g.key}`}>
           <h3 id={`rota-${g.key}`} class="font-display text-title">{g.route ? <a href={g.route.path} class="text-ink">{g.title}</a> : g.title} <span class="text-small text-muted">· {g.items.length}</span></h3>

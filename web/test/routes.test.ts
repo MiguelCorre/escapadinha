@@ -100,9 +100,19 @@ describe("monthRows", () => {
       ],
     }), 4);
     expect(rows).toEqual([
-      { month: "2026-11", label: "novembro de 2026", typicalLow: "87 €", average: "95,50 €", days: "6 dias" },
-      { month: "2026-12", label: "dezembro de 2026", typicalLow: null, average: null, days: "2 de 4 dias" },
+      { month: "2026-11", label: "novembro de 2026", typicalLow: "87 €", average: "95,50 €", days: "6 dias", share: 1 },
+      { month: "2026-12", label: "dezembro de 2026", typicalLow: null, average: null, days: "2 de 4 dias", share: null },
     ]);
+  });
+
+  it("compares each month with the route's dearest, for the bar under its name (D79)", () => {
+    const rows = monthRows(route({
+      months: [
+        { month: "2026-11", typical_low: 60, average: 70, days: 8 },
+        { month: "2026-12", typical_low: 120, average: 130, days: 8 },
+      ],
+    }), 4);
+    expect(rows.map((r) => r.share)).toEqual([0.5, 1]);
   });
 });
 

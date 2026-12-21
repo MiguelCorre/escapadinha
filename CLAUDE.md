@@ -388,6 +388,23 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   archived under their own `enrich` run (scope `enrich`, source `travelpayouts-graphql`). HTTP in
   tests: respx only.
 - pt-PT formatting lives in `i18n_pt.py` (no OS locale). Times are shown in Europe/Lisbon.
+- **The look is "Calçada" (D79, contract `docs/design/design-system.md`):** Fraunces only for places
+  and headlines, `font-ui` (the device's own sans, no file) for prices, dates, labels and forms,
+  Source Serif 4 only in article bodies (`Base.astro` `longRead`: it alone loads that font) and on
+  the slides. `accent` is what can be pressed, `hero` is the cobalt band (home page top and
+  footer, joined to the page by `Calcada.astro`), `spot` marks a live promotion only and is never
+  text. Component classes live in `src/styles/global.css`; a list of live promotions is only
+  `PromotionGrid.astro`; a trip's dates print only through `src/lib/trip-dates.ts`
+  (`TripDates.astro`), so no line breaks inside a date.
+- **Destination photos on the site (D79):** the contract's `destinations.json` `photo.images`
+  (paths only from `website.destination_image_paths`), read on the site only through
+  `src/lib/photos.ts` and drawn by `DestinationPhoto.astro` (large: with `credit`, D5, and its
+  size) or `low-prices.ts` (thumbnail). The files are written by `astro._destination_photos` from
+  `pipeline.web_photo` (converted once, `photos-web/` in the object store, the name carries the
+  source and the crop); a missing or unreadable photo gets `images.write_photo_placeholder` and a
+  line in `BuildSummary.missing`, never a stopped build. A fixture build has stand-ins
+  (`src/lib/fixture-images.ts` `fixturePhotos`). Changing a size: `images.PHOTO_*`,
+  `photos.PHOTO_SIZE` and the schema's description together.
 - **No step around a technical barrier, ever** (D13 as amended by D47): no stealth plugins,
   proxies, captcha solving or user-agent spoofing, no retries on a 403/429, no booking-site or
   metasearch scraping. An airline's own fare-finder JSON is a source (`collector/ryanair.py`)
@@ -622,7 +639,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - `src/escapadinha/storage/objects.py`: `ObjectStore` + `LocalObjectStore` (`data/objects/`); `archive.py`: per-run raw archive
 - `src/escapadinha/storage/s3.py`: `S3ObjectStore` (R2, conditional-write lock); `sync.py`: database
   pull/push, `run_session` (lock → pull → daily backup → push → unlock), restore, `store check`;
-  `mirror.py`: `Mirror` (a local folder also kept under a store prefix: `photos/`, `output/`)
+  `mirror.py`: `Mirror` (a local folder also kept under a store prefix: `photos/`, `photos-web/`, `output/`)
 - `src/escapadinha/run_path.py`: fast/full decision (`decide`, `fingerprint` incl. `site_data_digest`,
   `record_full_path(ctx, conn, export)`: records the export the full path wrote, never a re-read)
 - `.github/workflows/pipeline.yml`: `escapadinha run` on Actions, dispatched every 30 min (D41,
@@ -697,7 +714,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `node.py` (finds npm/npx/node, `run` with the full path's one deadline, `web_dir`/`dist_dir`,
   `BuildError`; light, so the CLI imports it at the top),
   `crawl.py` (`site crawl`: a sitemap against a build or the live site),
-  `images.py` (promotion WebP/thumb/OG + JPEG slides for Instagram, D36), `redirects.py` (rules), `deploy.py` (wrangler in `web/`,
+  `images.py` (promotion WebP/thumb/OG + JPEG slides for Instagram, D36; destination photos, D79), `redirects.py` (rules), `deploy.py` (wrangler in `web/`,
   `function_files`, `deploy_hash`, fixture refusal); `__init__.py` shares with the export
   `public_deal_rows`, `route_slug`, `promo_slug`, `deal_image_paths`, ... (the Jinja site was
   deleted in #23 phase 2; its old URLs, `docs/cutover/jinja-sitemap-2026-10-14.xml`, must keep
@@ -729,7 +746,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `itinerary.ts` + `related.ts`, `affiliates.ts` (blocks D37, components in
   `src/components/mdx-components.ts`); SEO D34: `structured-data.ts`, `sitemap.ts` (Astro integration),
   `indexable.ts` (D55),
-  `search-widget.ts`; D67: `nav.ts`, `highlights.ts`, `list-filter.ts`, `feed.ts` + `pages/promos/feed.xml.ts`;
+  `search-widget.ts`; D67: `nav.ts`, `highlights.ts`, `list-filter.ts`, `feed.ts` + `pages/promos/feed.xml.ts`; D79: `calcada.ts`, `photos.ts`, `content-list.ts`, `trip-dates.ts`;
   D68: `months.ts` + `pages/partidas/[slug]/meses.astro`),
   `src/content.config.ts` + `src/collections.ts` (MDX collections + review gate), tests in
   `web/test/` (fixture build + a configured build with fake analytics/widget values in

@@ -42,8 +42,9 @@ describe("explorer page", () => {
     expect(form.hasAttribute("hidden")).toBe(false);         // in place from the first paint
     expect(pageSource("/explorar/")).toContain("<noscript><style>#explorer{display:none}</style></noscript>");
     const names = form.querySelectorAll("[name]").map((e) => e.getAttribute("name"));
-    expect(names).toEqual(["origem", "orcamento", "mes", "noites_min", "noites_max", "diretos",
-      "fim_de_semana", "ponte", "ferias"]);     // ferias: the reviewed school calendar (D61)
+    // The selects first, then the two switches on one line (D79).
+    expect(names).toEqual(["origem", "orcamento", "mes", "noites_min", "noites_max",
+      "ponte", "ferias", "diretos", "fim_de_semana"]);     // ferias: the reviewed school calendar (D61)
     const origins = form.querySelectorAll("select[name=origem] option").map((o) => o.getAttribute("value"));
     expect(origins).toEqual(["LIS", "OPO", "FAO"]);
     const pontes = form.querySelectorAll("select[name=ponte] option").map((o) => o.getAttribute("value"));
@@ -76,9 +77,13 @@ describe("explorer page", () => {
   it("draws a low price exactly like the route page does (one shared row, low-prices.ts)", () => {
     const explorer = doc().querySelector('#explorer-results li[data-obs="65457"]')!;
     const route = page("/voos/lisboa-madeira/").querySelector('[data-low-prices] li[data-obs="65457"]')!;
-    const body = (li: typeof explorer) => li.childNodes
-      .filter((n) => !["h3"].includes((n as typeof li).rawTagName) && !text(n as typeof li).startsWith("Mais "))
-      .map((n) => text(n as typeof li)).join(" | ");
+    // The explorer adds the destination (its photo and name) and how many other dates it has.
+    const body = (li: typeof explorer) => {
+      for (const el of li.querySelectorAll("h3, [data-photo], p")) {
+        if (el.rawTagName !== "p" || text(el).startsWith("Mais ")) el.remove();
+      }
+      return text(li);
+    };
     expect(body(explorer)).toBe(body(route));
     expect(body(route)).toContain("Encontrado por um viajante a 01/11/2026 às 13:10 · visto por nós a");   // D59
     expect(body(route)).toContain("Ver voo e reservar →");

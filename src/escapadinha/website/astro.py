@@ -9,7 +9,8 @@
 2. `npm run build` with `SITE_DATA_DIR` = the export (absolute), so a stray variable pointing at
    the fixtures can't be what gets built; the build validates the data and writes `web/dist`;
 3. the promotion images the contract names (`promotions[].images`), converted from the rendered
-   slides (`pipeline.deal_folder`: downloaded on a runner, each once, D25) into `web/dist/img/`;
+   slides (`pipeline.deal_folder`: downloaded on a runner, each once, D25) into `web/dist/img/`,
+   and the destination photos it names (`destinations[].photo.images`, D79, `pipeline.web_photo`);
 4. `_redirects` and `_headers` (`website.routing`), so every old URL keeps working.
 
 `deploy.deploy` then uploads `web/dist` with the review Function.
@@ -31,7 +32,7 @@ from escapadinha.config import Context
 from escapadinha.storage import db
 from escapadinha.website import deploy as site_deploy
 from escapadinha.website import node, redirects
-from escapadinha.website.images import write_promo_images
+from escapadinha.website.images import write_photo, write_photo_placeholder, write_promo_images
 from escapadinha.website.node import BuildError
 
 STAMP = ".escapadinha-npm-ci"     # in web/node_modules: what it was installed from (`install_key`)
@@ -42,6 +43,7 @@ class BuildSummary:
     installed: bool                             # npm ci ran
     pages: Counter = field(default_factory=Counter)   # first path segment ('voos', '/' ...) -> pages
     images: int = 0
+    photos: int = 0                             # destination photos (D79)
     missing_images: list[str] = field(default_factory=list)   # contract paths not produced
     redirects: int = 0
     skipped_redirects: list[str] = field(default_factory=list)
@@ -121,6 +123,28 @@ def _promotion_images(ctx: Context, conn: sqlite3.Connection, data: Path, dist: 
     return written, missing
 
 
+def _destination_photos(ctx: Context, conn: sqlite3.Connection, data: Path, dist: Path
+                        ) -> tuple[int, list[str]]:
+    """Write every destination photo the contract names (D79); (photos, paths without one). A
+    path whose photo is nowhere to be found gets the pages' own cobalt placeholder, so a page
+    never shows the browser's broken-image mark."""
+    destinations = json.loads((data / "destinations.json").read_text("utf-8"))["destinations"]
+    written, missing = 0, []
+    for d in destinations:
+        paths = (d["photo"] or {}).get("images")
+        if not paths:
+            continue
+        photo = db.get_photo(conn, d["code"])
+        large = pipeline.web_photo(ctx, photo) if photo else None
+        if large is None:
+            missing += [paths["large"], paths["small"]]
+            write_photo_placeholder(dist / paths["large"].lstrip("/"), dist / paths["small"].lstrip("/"))
+            continue
+        write_photo(large, dist / paths["large"].lstrip("/"), dist / paths["small"].lstrip("/"))
+        written += 1
+    return written, missing
+
+
 def page_counts(dist: Path) -> Counter:
     """Built HTML pages by first path segment ('/' for the home page, '404' for 404.html)."""
     counts = Counter()
@@ -152,18 +176,20 @@ def astro_build(web: Path, data: Path, dist: Path | None = None, *,
 
 
 def finish(ctx: Context, conn: sqlite3.Connection, data: Path, dist: Path, *, content: Path
-           ) -> tuple[int, list[str], redirects.RedirectPlan]:
-    """What the pipeline adds to a build: promotion images, `_redirects`, `_headers`.
+           ) -> tuple[int, int, list[str], redirects.RedirectPlan]:
+    """What the pipeline adds to a build: promotion images, destination photos, `_redirects`,
+    `_headers`; (promotion images, photos, missing paths, redirects).
     `content`: the web package's content collections (itineraries/tips, for `legacy_path`)."""
     from escapadinha.website import routing
 
     images, missing = _promotion_images(ctx, conn, data, dist)
+    photos, missing_photos = _destination_photos(ctx, conn, data, dist)
     plan = routing.write(ctx, conn, data, dist, content=content)
-    return images, missing, plan
+    return images, photos, missing + missing_photos, plan
 
 
 def build(ctx: Context, conn: sqlite3.Connection, *, until: float | None = None) -> BuildSummary:
-    """npm ci (when needed) → astro build on the export → promotion images → routing files.
+    """npm ci (when needed) → astro build on the export → images and photos → routing files.
     `until`: the full path's deadline (`node.deadline()`), shared with the deploy (D35)."""
     started = time.monotonic()
     until = node.deadline() if until is None else until
@@ -179,7 +205,7 @@ def build(ctx: Context, conn: sqlite3.Connection, *, until: float | None = None)
     installed = ensure_dependencies(web, until)
     dist = node.dist_dir(ctx)
     astro_build(web, data, until=until)
-    images, missing, plan = finish(ctx, conn, data, dist, content=web / "src" / "content")
+    images, photos, missing, plan = finish(ctx, conn, data, dist, content=web / "src" / "content")
     size = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file())
     return BuildSummary(round(time.monotonic() - started, 1), installed, page_counts(dist),
-                        images, missing, len(plan.rules), plan.skipped, size, plan.warnings)
+                        images, photos, missing, len(plan.rules), plan.skipped, size, plan.warnings)

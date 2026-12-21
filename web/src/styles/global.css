@@ -1,7 +1,10 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
-/* Fonts: @font-face rules come from Astro's Fonts API (astro.config.ts, <Font> in the layout). */
+/* The design system "Calçada" (docs/design/design-system.md, D79). Serif for places, sans for
+   facts: Fraunces names places and sections, the device's own sans carries prices, dates, labels
+   and forms, Source Serif 4 sets the long reads. @font-face rules come from Astro's Fonts API
+   (astro.config.ts, <Font> in the layout). */
 
 @layer base {
   html {
@@ -9,59 +12,159 @@
     color: var(--pn-ink);
     color-scheme: light dark;
     -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 1rem;
   }
   body {
-    @apply font-text text-body bg-bg text-ink;
+    @apply font-ui text-body bg-bg text-ink;
     font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  p, li { text-wrap: pretty; }
   :focus-visible {
     outline: none;
+    border-radius: var(--radius-sm);
     box-shadow: var(--shadow-focus);
   }
-  /* Secondary action: accent text with a 1px underline (design system §4 "Button"). */
+  /* A link in running text: accent and underlined. Titles, rows and chips opt out by class. */
   a {
     color: var(--pn-accent);
     text-decoration: underline;
     text-decoration-thickness: 1px;
-    text-underline-offset: 0.18em;
+    text-underline-offset: 0.2em;
   }
+  a:hover { text-decoration-thickness: 2px; }
+  summary { cursor: pointer; }
+}
+
+/* The header sticks from md up: a target of #ancora stops under it. */
+@media (width >= 48rem) {
+  html { scroll-padding-top: 6rem; }
+}
+
+/* Pages cross-fade into each other where the browser can; nothing moves for whoever asks. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+  html { scroll-behavior: smooth; }
 }
 
 @layer components {
-  /* The design system's components (docs/design/design-system.md §4). */
-  .wrap { @apply mx-auto w-full max-w-page px-md; }
+  .wrap { @apply mx-auto w-full max-w-page px-md md:px-lg; }
   .num { font-variant-numeric: lining-nums tabular-nums; }
-  .label { @apply text-label font-text uppercase; }
-  /* D66: the header's links are 44 px tap targets on phones (WCAG 2.5.5); unchanged from md up. */
-  .nav-link { @apply inline-flex min-h-[44px] items-center md:inline md:min-h-0; }
+  .label { @apply text-label; }
+
+  /* Titles. */
+  .hero-title { @apply max-w-[16ch] font-display text-display-xl; font-size: clamp(2.75rem, 1.5rem + 5.6vw, 5rem); }
+  .page-title { @apply font-display text-display; font-size: clamp(2.25rem, 1.6rem + 2.8vw, 3.25rem); }
+  .section-title { @apply font-display text-headline; font-size: clamp(1.625rem, 1.4rem + 1vw, 2rem); }
+  /* A title or a row's name that is a link: ink, underlined on hover only. */
+  .plain-link { @apply text-ink no-underline hover:underline; }
+
+  /* D66: the header's links are 44 px tap targets (WCAG 2.5.5). */
+  .nav-link { @apply inline-flex min-h-[44px] items-center px-xs text-small font-semibold whitespace-nowrap; }
+  /* On phones the menu is one row that scrolls sideways; its right edge fades to say so. */
+  .nav-row { @apply overflow-x-auto; scrollbar-width: none; mask-image: linear-gradient(to right, black calc(100% - 2.5rem), transparent); }
+  .nav-row::-webkit-scrollbar { display: none; }
+  @media (width >= 48rem) { .nav-row { overflow: visible; mask-image: none; } }
   /* D67: the footer's site map: each link a 24 px target at least (WCAG 2.5.8), 44 px on phones. */
-  .foot-link { @apply inline-flex min-h-[44px] items-center md:min-h-6; }
-  .double-rule { border-top: 3px double var(--pn-ink); }
-  .tag { @apply inline-block rounded-sm px-xs py-2xs text-small font-semibold; }
+  .foot-link { @apply inline-flex min-h-[44px] items-center text-on-hero no-underline hover:underline md:min-h-7; }
+
+  /* Surfaces. */
+  .card { @apply rounded-lg border border-rule bg-surface; }
+  .card-hover { transition: box-shadow 180ms ease-out, border-color 180ms ease-out; }
+  .card-hover:hover { box-shadow: var(--shadow-card); border-color: color-mix(in srgb, var(--pn-accent) 45%, var(--pn-rule)); }
+  /* A photograph's box: the cobalt shows until the file arrives, and stays when there is none. */
+  .photo-placeholder, .thumb { background-image: linear-gradient(160deg, var(--pn-hero), var(--pn-photo-scrim)); }
+  .thumb { @apply size-14 shrink-0 overflow-hidden rounded-md; }
+  .thumb img { @apply h-full w-full object-cover; }
+  /* The photographer, on the photo itself (D5): on its own scrim, whatever is under it. */
+  .photo-credit {
+    @apply absolute right-0 bottom-0 max-w-full truncate rounded-tl-md px-xs py-2xs text-caption;
+    color: var(--pn-photo-ink);
+    background: color-mix(in srgb, var(--pn-photo-scrim) calc(var(--pn-photo-scrim-text-alpha) * 100%), transparent);
+  }
+  .photo-credit a { color: inherit; text-decoration: none; }
+  .photo-credit a:hover { text-decoration: underline; }
+  .photo-past img { filter: grayscale(1) contrast(0.92); opacity: 0.8; }
+
+  /* Tags: a state always says itself in words. */
+  .tag { @apply inline-block rounded-sm px-[7px] py-[2px] text-label whitespace-nowrap; }
   .tag-success { @apply bg-success-bg text-success; }
   .tag-expired { @apply bg-expired-bg text-expired; }
   .tag-warning { @apply bg-warning-bg text-warning; }
-  .stamp { @apply inline-block px-xs py-2xs font-text text-label uppercase; border: 3px solid var(--pn-accent); color: var(--pn-accent); }
-  .stamp-expired { border-color: var(--pn-expired); color: var(--pn-expired); }
+  .tag-plain { @apply bg-bg text-muted; box-shadow: inset 0 0 0 1px var(--pn-rule); }
+  /* The "ponto": the logo's dot next to what is live now. */
+  .live-dot { @apply inline-block size-[0.55em] shrink-0 rounded-full bg-spot; }
+
+  /* Actions. */
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center bg-accent px-[22px] py-[14px] font-text font-semibold text-on-accent no-underline;
-    letter-spacing: 0.04em;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-xs rounded-md bg-accent px-lg py-sm font-semibold text-on-accent no-underline;
+    transition: background-color 140ms ease-out;
   }
-  .btn:hover { @apply underline underline-offset-4; }
-  /* Explorer filters (D31): a plain field on the surface, at least 44px tall. */
-  .field { @apply min-h-11 w-full min-w-0 border border-rule bg-surface px-xs py-2xs font-text text-body font-normal text-ink; }
-  .notice { @apply border-l-[6px] border-rule py-xs pl-md text-small; }
-  .notice-expired { @apply border-expired bg-expired-bg pr-md; }
-  .notice-warning { @apply border-warning bg-warning-bg pr-md; }
-  /* Itinerary and tip bodies (MDX, D33): plain elements from Markdown, spaced on the scale. */
+  .btn:hover { background: color-mix(in srgb, var(--pn-accent) 86%, var(--pn-ink)); text-decoration: none; }
+  .btn:active { background: color-mix(in srgb, var(--pn-accent) 74%, var(--pn-ink)); }
+  /* A choice among few: months, groups, airports. */
+  .chip {
+    @apply inline-flex min-h-[44px] items-center gap-xs rounded-full border border-rule bg-surface px-md text-small font-semibold text-ink no-underline md:min-h-9;
+    transition: border-color 140ms ease-out;
+  }
+  a.chip:hover { border-color: var(--pn-accent); color: var(--pn-accent); }
+  .field { @apply min-h-[48px] w-full min-w-0 rounded-md border bg-surface px-sm py-2xs font-ui text-body font-normal text-ink; border-color: color-mix(in srgb, var(--pn-ink) 38%, var(--pn-surface)); }
+  /* Two fields share a phone's width in the explorer; 16 px, or iOS zooms in on focus. */
+  @media (width < 40rem) { .field:not(.field-big) { @apply px-xs; font-size: 1rem; } }
+  .field:hover { border-color: var(--pn-accent); }
+  .field-big { @apply min-h-[56px] text-lead font-semibold; }
+  /* Links on the cobalt: the text's own colour, underlined. */
+  .on-hero a { @apply text-on-hero; }
+  .check { @apply flex min-h-[44px] items-center gap-xs text-small; }
+
+  /* Notices: a tinted panel; the words say what kind it is. */
+  .notice { @apply rounded-md border border-rule bg-surface px-md py-sm text-small; }
+  .notice-expired { @apply border-transparent bg-expired-bg; }
+  .notice-warning { @apply border-transparent bg-warning-bg; }
+
+  /* A list of facts: hairlines between the rows, none after the last. */
+  .rows > * { @apply border-b border-rule; }
+  .rows > *:last-child { @apply border-b-0; }
+
+  /* The price calendar: a day with a price, the month's lowest third, its lowest, no price. */
+  .calendar-day { @apply rounded-sm bg-bg px-0 py-2xs align-top text-muted; }
+  .calendar-low { @apply bg-success-bg text-success; }
+  .calendar-lowest { @apply bg-success text-bg; }
+  .calendar-none { @apply px-0 py-2xs align-top text-caption text-muted; }
+  .calendar-price { @apply block font-semibold whitespace-nowrap; font-size: 0.75rem; line-height: 1.3; letter-spacing: -0.02em; }
+  .calendar-day .calendar-price { color: var(--pn-ink); }
+  .calendar-low .calendar-price, .calendar-lowest .calendar-price { color: inherit; }
+  @media (width >= 40rem) { .calendar-price { font-size: 0.875rem; } }
+  /* The month table's bar: how a month compares with the route's dearest one. */
+  .month-bar { @apply mt-2xs block h-1 w-full max-w-[12rem] overflow-hidden rounded-full bg-bg; }
+  .month-bar > span { @apply block h-full rounded-full bg-accent; }
+
+  /* Places with a price (origin pages, prices by month, the destinations index): photo, name,
+     price; one column on phones, two and three beside each other, the whole row one link. */
+  .place-rows { @apply mt-md grid gap-x-xl sm:grid-cols-2 lg:grid-cols-3; }
+  .place-row { @apply relative flex min-h-[72px] items-center gap-sm border-b border-rule py-xs; }
+  .place-row:hover { border-color: var(--pn-accent); }
+
+  /* A fact on a promotion page: what it is on the left, what we know on the right. */
+  .fact { @apply flex items-baseline justify-between gap-lg py-sm; }
+  .fact dt { @apply shrink-0 text-muted; }
+  .fact dd { @apply text-right font-semibold; }
+  /* Numbered steps that really are a sequence. */
+  .steps { @apply grid gap-sm; counter-reset: step; }
+  .steps > li { @apply relative pl-xl; counter-increment: step; }
+  .steps > li::before { @apply absolute left-0 grid size-6 place-items-center rounded-full bg-accent text-caption font-bold text-on-accent; top: 0.15em; content: counter(step); }
+
+  /* Itinerary and tip bodies (MDX, D33): long reads, so the text serif. */
   .prose > * + * { margin-top: var(--spacing-md); }
-  .prose h2 { @apply mt-xl font-display text-headline; }
-  .prose h3 { @apply mt-lg font-display text-title; }
+  .prose h2 { @apply mt-2xl font-display text-headline; font-size: clamp(1.5rem, 1.35rem + 0.7vw, 1.875rem); }
+  .prose h3 { @apply mt-xl font-display text-title; }
   .prose ul { @apply list-disc pl-lg; }
   .prose ol { @apply list-decimal pl-lg; }
-  .prose li + li { margin-top: var(--spacing-2xs); }
-  .price-sign { font-size: 0.4em; vertical-align: 0.9em; margin-left: 0.08em; }
-  /* Behind a photo or slide until it loads (or in a fixture build, D28): dark in both schemes,
-     like the photo it stands for (design system §5). */
-  .photo-placeholder { background-image: linear-gradient(to bottom, var(--pn-dark-rule), var(--pn-photo-scrim)); }
+  .prose li + li { margin-top: var(--spacing-xs); }
+  .prose li::marker { color: var(--pn-muted); }
+  .long-read { @apply font-text; font-size: 1.125rem; line-height: 1.65; }
+
+  .price-sign { font-size: 0.55em; font-weight: 600; vertical-align: 0.42em; letter-spacing: 0; }
 }

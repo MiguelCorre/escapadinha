@@ -7,6 +7,7 @@ import { lisbonDay } from "./dates";
 import { dateRange, ponteTitle, schoolHolidayName, schoolHolidayTitle } from "./format";
 import { NO_FILTERS, explore, type BreakWindow, type Demand, type ExploreResult, type PonteWindow } from "./explorer";
 import type { Places } from "./low-prices";
+import { smallPhotos } from "./photos";
 import { arrivalAirport } from "./promotion";
 
 /** /explorar/dados/<ORIGIN>.json */
@@ -41,7 +42,7 @@ export function dataFile(iata: string): string {
 }
 
 /** Names of the destinations, arrival airports and airlines that `rows` (default: all of the
- * origin's low prices) mention, and the route pages (D30) the rows link to. */
+ * origin's low prices) mention, the route pages (D30) the rows link to and the small photos. */
 export function placesFor(data: SiteData, iata: string,
   rows: readonly LowPriceRow[] = data.lowPrices[iata]?.rows ?? []): Places {
   const cities: Record<string, string> = {};
@@ -63,7 +64,7 @@ export function placesFor(data: SiteData, iata: string,
   if (!direct && rows.some((r) => r[14] === "airline")) {
     throw new Error("labels.json has no disclosure.direct for an airline's low-price row (D70)");
   }
-  return { origin: iata, cities, airports, airlines, paths, direct };
+  return { origin: iata, cities, airports, airlines, paths, direct, photos: smallPhotos(data, Object.keys(cities)) };
 }
 
 /** /explorar/dados/<ORIGIN>.json. Every row's link passes the booking-link rule here, at build

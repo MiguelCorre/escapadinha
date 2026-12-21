@@ -18,15 +18,15 @@ const { promotions } = Astro.props;
 const cards = promotions.slice(0, EXPIRED_CARDS_PER_ROUTE);
 const older = promotions.slice(EXPIRED_CARDS_PER_ROUTE).map((p) => promotionView(data, p));
 ---
-<div class="mt-md grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
+<div class="mt-md grid gap-md sm:grid-cols-2 lg:grid-cols-3">
   {cards.map((p) => <PromotionCard promotion={p} view={promotionView(data, p)} />)}
 </div>
 {older.length > 0 && (
   <details class="mt-lg max-w-measure" data-expired-record>
-    <summary class="cursor-pointer text-small font-semibold">{count(older.length, "promoção anterior", "promoções anteriores")}</summary>
-    <ul class="mt-sm grid gap-xs text-small">
+    <summary class="inline-flex min-h-[44px] items-center text-small font-semibold text-accent md:min-h-7">{count(older.length, "promoção anterior", "promoções anteriores")}</summary>
+    <ul class="rows mt-xs text-small">
       {older.map((v) => (
-        <li data-deal={v.id} class="border-t border-rule pt-xs">
+        <li data-deal={v.id} class="py-xs">
           <a href={v.path} class="num">{v.dates}</a>
           <span class="text-muted"> · </span><span data-obs={v.obs} class="num font-semibold text-muted"><s>{eur(v.priceEur)}</s></span>
           {v.foundOn && <span class="text-muted"> · encontrado a <span class="num" data-found-at={v.foundAtUtc ?? undefined}>{v.foundOn}</span></span>}

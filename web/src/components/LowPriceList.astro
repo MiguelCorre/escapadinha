@@ -21,7 +21,7 @@ const partner = lows.some((l) => !l.direct);
 const direct = lows.some((l) => l.direct);
 ---
 <div data-low-prices data-cta data-route={routeKey} class="mt-md">
-  <ul class="grid gap-xl sm:grid-cols-2 lg:grid-cols-3" set:html={lows.map((l) => lowPriceHtml(l, { headline: false })).join("")} />
+  <ul class="grid gap-md sm:grid-cols-2 md:gap-lg lg:grid-cols-3" set:html={lows.map((l) => lowPriceHtml(l, { headline: false })).join("")} />
   {partner && <p class="notice mt-md max-w-measure text-muted" data-partner-note>{labels.disclosure.site} {CTA_NOTE}</p>}
   {direct && <p class="notice mt-md max-w-measure text-muted" data-direct-note>{airlineNote(null)}</p>}
 </div>

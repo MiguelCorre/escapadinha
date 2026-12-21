@@ -3,10 +3,14 @@
 // the link to its route page, the trip's dates and nights, the price on its observation and,
 // when the month can judge it, the verdict with the typical low on data-route (PriceVerdict,
 // D58). No booking link: the route page has it, with its disclosure.
+import data from "virtual:site-data";
+import DestinationPhoto from "./DestinationPhoto.astro";
 import PriceVerdict from "./PriceVerdict.astro";
+import TripDates from "./TripDates.astro";
 import type { Detector } from "../lib/contract";
 import { eur, nights, shortDate } from "../lib/format";
 import type { MonthPrice } from "../lib/months";
+import { photoOf } from "../lib/photos";
 
 interface Props {
   rows: MonthPrice[];
@@ -15,15 +19,16 @@ interface Props {
 
 const { rows, det } = Astro.props;
 ---
-<ul class="grid max-w-measure">
+<ul class="place-rows">
   {rows.map((r) => (
-    <li data-month-price data-route={r.route.key} class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-      <span class="min-w-0">
-        <a href={r.route.path} class="font-semibold">{r.route.city}</a>
-        <span class="block num text-small text-muted">{shortDate(r.day.dep)} → {shortDate(r.day.ret)} · {nights(r.nights)}</span>
+    <li data-month-price data-route={r.route.key} class="place-row">
+      <DestinationPhoto photo={photoOf(data, r.route.destination)} size="small" />
+      <span class="min-w-0 flex-1">
+        <a href={r.route.path} class="plain-link font-semibold after:absolute after:inset-0">{r.route.city}</a>
+        <span class="block num text-caption text-muted"><TripDates dates={`${shortDate(r.day.dep)} → ${shortDate(r.day.ret)}`} nights={nights(r.nights)} /></span>
       </span>
       <span class="shrink-0 text-right">
-        <span class="num font-display text-title" data-obs={r.day.obs}>{eur(r.day.price)}</span>
+        <span class="num text-figure" data-obs={r.day.obs}>{eur(r.day.price)}</span>
         <PriceVerdict compact price={r.day.price} route={r.route} departure={r.day.dep} det={det} />
       </span>
     </li>

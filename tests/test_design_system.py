@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from escapadinha.design_directions.directions import CADERNO
 from escapadinha.renderer import tokens
 
 REPO = Path(__file__).parent.parent
@@ -23,11 +22,20 @@ def test_json_is_generated_from_code():
 
 
 @pytest.mark.parametrize("mode", ["light", "dark"])
-def test_json_themes_extend_direction_a(mode):
+def test_json_themes_are_calcada(mode):
+    """The palette's names (D79): neutrals, the one accent, the cobalt band with its two text
+    colours, the logo's dot, and the states."""
     theme = load()["themes"][mode]
-    # The chosen direction's palette (D20) is the base, unchanged.
-    assert {k: theme[k] for k in CADERNO.palette(mode)} == CADERNO.palette(mode)
-    assert {"success", "success-bg", "warning", "warning-bg", "expired", "expired-bg"} <= set(theme)
+    assert set(theme) == {"bg", "surface", "ink", "muted", "rule", "accent", "on-accent",
+                          "hero", "on-hero", "on-hero-muted", "spot", "success", "success-bg",
+                          "warning", "warning-bg", "expired", "expired-bg"}
+    assert load()["themes"]["light"]["accent"] == "#1D3FBB"
+
+
+def test_the_interface_type_needs_no_font_file():
+    """Facts, prices and labels use the device's own sans (D79): only Fraunces and Source Serif 4
+    are files."""
+    assert "system-ui" in load()["fontFamily"]["ui"]
 
 
 def test_json_shape_is_tailwind_ready():

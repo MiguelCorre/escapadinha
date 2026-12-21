@@ -18,10 +18,10 @@ interface Props {
 const { heading, results, places, disclosure, status } = Astro.props;
 ---
 <div data-cta class="mt-xl">
-  <h2 class="font-display text-headline">{heading}</h2>
-  <p class="mt-md notice text-muted">{disclosure} {CTA_NOTE}</p>
+  <h2 class="section-title">{heading}</h2>
   {status !== undefined && (
-    <p id="explorer-status" class="mt-md font-semibold" role="status" aria-live="polite">{status}</p>
+    <p id="explorer-status" class="mt-2xs font-semibold" role="status" aria-live="polite">{status}</p>
   )}
-  <ul id="explorer-results" class="mt-md grid gap-xl sm:grid-cols-2 lg:grid-cols-3" set:html={resultsHtml(results, places)} />
+  <p class="mt-2xs text-small text-muted">{disclosure} {CTA_NOTE}</p>
+  <ul id="explorer-results" class="mt-md grid gap-md sm:grid-cols-2 md:gap-lg lg:grid-cols-3" set:html={resultsHtml(results, places)} />
 </div>

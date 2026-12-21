@@ -215,8 +215,8 @@ function section(id: string, title: string, deals: SnapshotDeal[], body: string,
 }
 
 // The design system's palette, radii and focus ring (docs/design/design-system.md §2–§4), from
-// the generated TOKENS (src/lib/tokens.ts, `npm run tokens`): no colour of its own. The web
-// fonts aren't served to the Function, so the text stack falls back to Georgia.
+// the generated TOKENS (src/lib/tokens.ts, `npm run tokens`): no colour of its own. The type is
+// the device's own sans, as on the site (D79): the web fonts aren't served to the Function.
 const palette = (theme: Record<string, string>) =>
   Object.entries(theme).map(([name, value]) => `--pn-${name}: ${value};`).join(" ");
 const stack = (fonts: readonly string[]) => fonts.map((f) => (/\s/.test(f) ? `"${f}"` : f)).join(", ");
@@ -226,16 +226,16 @@ const CSS = `
 :root { color-scheme: light dark; ${palette(TOKENS.themes.light)} }
 @media (prefers-color-scheme: dark) { :root { ${palette(TOKENS.themes.dark)} } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--pn-bg); color: var(--pn-ink); font: 16px/1.45 ${stack(TOKENS.fontFamily.text)}; }
+body { margin: 0; background: var(--pn-bg); color: var(--pn-ink); font: 16px/1.45 ${stack(TOKENS.fontFamily.ui)}; }
 header, main, footer { max-width: 680px; margin: 0 auto; padding: 0 16px; }
 header { padding-top: 16px; }
 h1 { margin: 0; font-size: 21px; }
 h2 { font-size: 17px; margin: 28px 0 10px; }
 .count { display: inline-block; min-width: 24px; padding: 0 7px; border-radius: ${radius.sm}; background: var(--pn-rule); font-size: 13px; text-align: center; }
 .meta { color: var(--pn-muted); font-size: 14px; margin: 4px 0 0; overflow-wrap: anywhere; }
-.card { background: var(--pn-surface); border: 1px solid var(--pn-rule); border-top: 3px double var(--pn-ink); border-radius: ${radius.none}; overflow: hidden; margin-bottom: 16px; }
+.card { background: var(--pn-surface); border: 1px solid var(--pn-rule); border-radius: ${radius.lg}; overflow: hidden; margin-bottom: 16px; }
 .slides { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px; background: var(--pn-bg); }
-.slides a { flex: 0 0 72%; scroll-snap-align: start; border-radius: ${radius.none}; overflow: hidden; background: var(--pn-rule); }
+.slides a { flex: 0 0 72%; scroll-snap-align: start; border-radius: ${radius.md}; overflow: hidden; background: var(--pn-rule); }
 .slides img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
 .slides .none { margin: 0; padding: 24px 8px; color: var(--pn-muted); width: 100%; text-align: center; }
 .info { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -253,21 +253,21 @@ dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 a { color: var(--pn-accent); overflow-wrap: anywhere; }
 :focus-visible { outline: none; box-shadow: ${shadow.focus}; }
 .bad { color: var(--pn-expired); }
-.notice { margin: 0; padding: 9px 12px; border-left: 6px solid var(--pn-rule); font-size: 14px; overflow-wrap: anywhere; }
-.notice.ok { border-color: var(--pn-success); background: var(--pn-success-bg); color: var(--pn-ink); }
-.notice.bad { border-color: var(--pn-expired); background: var(--pn-expired-bg); color: var(--pn-ink); }
-.notice.warn { border-color: var(--pn-warning); background: var(--pn-warning-bg); color: var(--pn-ink); }
+.notice { margin: 0; padding: 9px 12px; border-radius: ${radius.md}; background: var(--pn-bg); font-size: 14px; overflow-wrap: anywhere; }
+.notice.ok { background: var(--pn-success-bg); color: var(--pn-ink); }
+.notice.bad { background: var(--pn-expired-bg); color: var(--pn-ink); }
+.notice.warn { background: var(--pn-warning-bg); color: var(--pn-ink); }
 details summary { cursor: pointer; color: var(--pn-muted); font-size: 14px; padding: 4px 0; }
-pre.copy { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ${stack(TOKENS.fontFamily.text)}; background: var(--pn-bg);
-  border-radius: ${radius.none}; padding: 10px 12px; margin: 6px 0 8px; max-height: 260px; overflow: auto; }
+pre.copy { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ${stack(TOKENS.fontFamily.ui)}; background: var(--pn-bg);
+  border-radius: ${radius.md}; padding: 10px 12px; margin: 6px 0 8px; max-height: 260px; overflow: auto; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.group { margin: 24px 0 8px; padding: 12px 14px; border-left: 3px solid var(--pn-accent); }
+.group { margin: 24px 0 8px; padding: 12px 14px; border: 1px solid var(--pn-accent); border-radius: ${radius.lg}; }
 .group h3 { margin: 0; font-size: 18px; }
 .group .meta { margin: 4px 0 8px; }
 .actions input { flex: 1 1 100%; min-width: 0; padding: 11px 12px; border-radius: ${radius.md}; border: 1px solid var(--pn-ink);
   background: var(--pn-surface); color: var(--pn-ink); font: inherit; }
 .btn { flex: 1 1 auto; min-height: 44px; border: 1px solid var(--pn-ink); background: var(--pn-surface); color: var(--pn-ink);
-  font: inherit; font-weight: 600; letter-spacing: 0.04em; padding: 10px 14px; border-radius: ${radius.none}; cursor: pointer; }
+  font: inherit; font-weight: 600; padding: 10px 14px; border-radius: ${radius.md}; cursor: pointer; }
 .btn.primary { background: var(--pn-accent); border-color: var(--pn-accent); color: var(--pn-on-accent); }
 .btn.danger { color: var(--pn-expired); border-color: var(--pn-expired); }
 .btn:disabled { opacity: .55; cursor: progress; }

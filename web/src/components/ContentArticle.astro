@@ -1,48 +1,72 @@
 ---
 // An itinerary or a tip (D33): title, lead, the article (MDX, rendered by the page into the slot),
-// then when its facts were last checked and the official sources they were checked against. A draft
-// (only ever rendered by the dev server) says so at the top.
+// then when its facts were last checked and the official sources they were checked against. Beside
+// it from md up (D79): the itinerary's destination photo and the article's sections, which stay
+// in view while reading; on phones the photo is a strip above the title. A draft (only ever
+// rendered by the dev server) says so at the top.
 import { dayMonthYear } from "../lib/format";
+import type { PhotoView } from "../lib/photos";
+import DestinationPhoto from "./DestinationPhoto.astro";
 
 interface Props {
-  kicker: string;
   title: string;
   description: string;
   reviewed: boolean;
   lastChecked?: string;
   sources: { title: string; url: string }[];
+  /** The article's headings, as Astro's `render` gives them. */
+  headings: { depth: number; slug: string; text: string }[];
+  /** An itinerary's destination photo, and what it shows. */
+  photo?: PhotoView | null;
+  photoAlt?: string;
 }
 
-const { kicker, title, description, reviewed, lastChecked, sources } = Astro.props;
+const { title, description, reviewed, lastChecked, sources, headings, photo = null, photoAlt = "" } = Astro.props;
+const sections = headings.filter((h) => h.depth === 2);
 ---
-<article class="max-w-measure">
-  {!reviewed && (
-    <p class="notice notice-warning mb-lg">Rascunho: ainda não foi revisto e não aparece no site publicado.</p>
-  )}
-  <header>
-    <p class="label text-accent">{kicker}</p>
-    <h1 class="mt-xs font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">{title}</h1>
-    <p class="mt-md text-lead text-muted">{description}</p>
-    <slot name="meta" />
-  </header>
-
-  <div class="prose mt-xl">
-    <slot />
+<article class="mt-sm grid gap-lg md:mt-lg md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:gap-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+  <div class="min-w-0 md:order-last">
+    <div class="md:sticky md:top-[6.5rem]">
+      {photo && <DestinationPhoto photo={photo} alt={photoAlt} eager credit class="aspect-[2/1] rounded-lg sm:aspect-[5/2] md:aspect-[4/5] lg:aspect-square" />}
+      {sections.length > 1 && (
+        <nav class:list={["hidden md:block", photo && "mt-lg"]} aria-labelledby="titulo-seccoes" data-sections>
+          <p id="titulo-seccoes" class="label text-muted">Nesta página</p>
+          <ul class="mt-2xs text-small">
+            {sections.map((s) => <li><a class="plain-link inline-flex min-h-7 items-center" href={`#${s.slug}`}>{s.text}</a></li>)}
+          </ul>
+        </nav>
+      )}
+    </div>
   </div>
 
-  <footer class="mt-2xl border-t-2 border-rule pt-md text-small">
-    <p class="text-ink">
-      {lastChecked
-        ? <>Factos verificados a <span class="num">{dayMonthYear(lastChecked)}</span>. Horários, regras e preços mudam: confirma nas fontes oficiais antes de ir.</>
-        : <>Factos ainda por verificar.</>}
-    </p>
-    {sources.length > 0 && (
-      <div class="mt-sm" data-sources>
-        <h2 class="label text-muted">Fontes</h2>
-        <ul class="mt-2xs">
-          {sources.map((s) => <li><a href={s.url} rel="noopener">{s.title}</a></li>)}
-        </ul>
-      </div>
+  <div class="min-w-0 max-w-measure">
+    {!reviewed && (
+      <p class="notice notice-warning mb-lg">Rascunho: ainda não foi revisto e não aparece no site publicado.</p>
     )}
-  </footer>
+    <header>
+      <h1 class="page-title">{title}</h1>
+      <p class="mt-md text-lead text-muted">{description}</p>
+      <slot name="meta" />
+    </header>
+
+    <div class="prose long-read mt-xl">
+      <slot />
+    </div>
+
+    <footer class="mt-2xl border-t border-rule pt-md text-small">
+      <p class="text-ink">
+        {lastChecked
+          ? <>Factos verificados a <span class="num">{dayMonthYear(lastChecked)}</span>. Horários, regras e preços mudam: confirma nas fontes oficiais antes de ir.</>
+          : <>Factos ainda por verificar.</>}
+      </p>
+      {sources.length > 0 && (
+        <div class="mt-sm" data-sources>
+          <h2 class="label text-muted">Fontes</h2>
+          <ul class="mt-2xs grid gap-2xs">
+            {sources.map((s) => <li><a href={s.url} rel="noopener">{s.title}</a></li>)}
+          </ul>
+        </div>
+      )}
+    </footer>
+  </div>
 </article>

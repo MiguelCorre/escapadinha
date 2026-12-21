@@ -13,6 +13,7 @@ import {
   baggageText, count, discountParts, eur, eurParts, foundAt, foundBy, lisbonTimestamp, monthName, nights,
   shortDate, stopsText, type EurParts,
 } from "./format";
+import { tripDatesHtml } from "./trip-dates";
 
 /** What a row needs besides itself: names of its destination, arrival airport and airline. */
 export interface Places {
@@ -25,6 +26,8 @@ export interface Places {
   /** labels.json `disclosure.direct`: printed on an airline's own row (D70). Without it such a
    * row has no button: an airline link never shows without its disclosure. */
   direct?: string | null;
+  /** Destination code -> its small photo (D79, photos.smallPhotos); none: the placeholder. */
+  photos?: Record<string, string>;
 }
 
 /** A row and how many other matching dates its destination has (the explorer's "+N datas"). */
@@ -38,6 +41,7 @@ export interface LowPriceView {
   route: string;              // "LIS-PAR" (data-route of the typical low)
   headline: string;           // "Paris (Beauvais)": a remote arrival airport in the headline
   path: string | null;        // the route page
+  photo: string | null;       // the destination's small photo
   price: EurParts;
   discount: string | null;    // "−32%" below the typical low
   typicalLow: string;         // the departure month's typical low
@@ -73,6 +77,7 @@ export function lowPriceView({ row, more }: LowPriceItem, places: Places): LowPr
     obs, route: `${places.origin}-${dest}`,
     headline: remote ? `${city} (${known!.name})` : city,
     path: places.paths?.[dest] ?? null,
+    photo: places.photos?.[dest] ?? null,
     price: eurParts(price),
     discount: typical > price ? discountParts(1 - price / typical).text : null,
     typicalLow: eur(typical), month: monthName(dep),
@@ -98,39 +103,50 @@ export function esc(value: string | number): string {
   return String(value).replace(/[&<>"']/g, (c) => ESC[c]);
 }
 
-/** One <li>. `headline`: the destination as an <h3> (lists of many destinations); a route page
- * already names it. The list's [data-cta] block carries the site disclosure and CTA_NOTE once. */
+/** One <li>. `headline`: the destination as an <h3> with its photo (lists of many
+ * destinations); a route page already names it, so there the dates lead. The list's [data-cta]
+ * block carries the site disclosure and CTA_NOTE once. */
 export function lowPriceHtml(v: LowPriceView, { headline }: { headline: boolean }): string {
-  const muted = (html: string) => `<p class="text-small text-muted">${html}</p>`;
+  const muted = (html: string) => `<p>${html}</p>`;
   const title = v.path
-    ? `<a class="text-ink no-underline hover:underline" href="${esc(v.path)}">${esc(v.headline)}</a>`
+    ? `<a class="plain-link" href="${esc(v.path)}">${esc(v.headline)}</a>`
     : esc(v.headline);
-  const carrier = [v.airline, v.stops].filter(Boolean).join(" · ");
+  const carrier = [v.airline, v.stops, v.baggage].filter(Boolean).join(" · ");
   const foundAttr = v.foundAtUtc ? ` data-found-at="${esc(v.foundAtUtc)}"` : "";
   // An airline's own offer was not found by a traveller: the time is the airline's own update.
   const by = esc(foundBy(v.own, v.airline));
   const found = v.foundOn
-    ? `${by} <span class="num font-semibold text-ink"${foundAttr}>${esc(v.foundOn)}</span> · `
+    ? `${by} <span class="num text-ink"${foundAttr}>${esc(v.foundOn)}</span> · `
     : "";
+  const thumb = `<span class="thumb block" data-photo>${v.photo
+    ? `<img src="${esc(v.photo)}" alt="" width="192" height="192" loading="lazy" decoding="async">` : ""}</span>`;
+  const dates = `<p class="num ${headline ? "text-small" : "font-semibold"}">${tripDatesHtml(v.dates, v.nights)}</p>`;
   return [
-    `<li data-obs="${esc(v.obs)}" data-route="${esc(v.route)}" class="flex flex-col gap-xs border-t-[3px] border-double border-ink bg-surface p-md">`,
+    `<li data-obs="${esc(v.obs)}" data-route="${esc(v.route)}" class="card card-hover flex flex-col gap-sm p-md">`,
+    `<div class="flex items-start gap-sm">`,
+    headline ? thumb : "",
+    `<div class="min-w-0 flex-1">`,
     headline ? `<h3 class="font-display text-title">${title}</h3>` : "",
-    `<div class="flex flex-wrap items-end gap-x-md gap-y-xs">`,
-    `<p data-obs="${esc(v.obs)}" class="font-display num text-price text-ink">${esc(v.price.amount)}<span class="price-sign"> ${v.price.currency}</span></p>`,
-    v.discount ? `<p class="pb-2xs"><span class="tag tag-success num">${esc(v.discount)}</span></p>` : "",
+    dates,
     `</div>`,
-    muted("ida e volta, por pessoa"),
-    `<p class="font-semibold num">${esc(v.dates)} <span class="font-normal text-muted">· ${esc(v.nights)}</span></p>`,
+    `<div class="shrink-0 text-right">`,
+    `<p data-obs="${esc(v.obs)}" class="num text-price text-ink">${esc(v.price.amount)}<span class="price-sign">\u00a0${v.price.currency}</span></p>`,
+    v.discount ? `<p class="mt-2xs"><span class="tag tag-success num">${esc(v.discount)}</span></p>` : "",
+    `</div>`,
+    `</div>`,
+    `<div class="text-small text-muted">`,
     carrier ? muted(esc(carrier)) : "",
-    v.baggage ? muted(esc(v.baggage)) : "",
     v.airport ? muted(`Chegada: ${esc(v.airport)}${v.remote ? ' <span class="tag tag-warning">longe do centro</span>' : ""}`) : "",
-    muted(`Mínimo habitual em ${esc(v.month)}: <span data-route="${esc(v.route)}" class="num">${esc(v.typicalLow)}</span>`),
+    muted(`Ida e volta, por pessoa. Mínimo habitual em ${esc(v.month)}: <span data-route="${esc(v.route)}" class="num">${esc(v.typicalLow)}</span>`),
     muted(`${found}visto por nós a <span class="num">${esc(v.fetchedAt)}</span>`),
     v.more ? muted(`Mais ${esc(count(v.more, "data", "datas"))} com preço baixo`) : "",
+    `</div>`,
+    `<div class="mt-auto">`,
     v.link
-      ? `<a class="btn mt-xs self-start" href="${esc(v.link.href)}" rel="${v.link.rel}" target="_blank">${v.link.text} →</a>`
+      ? `<a class="btn w-full" href="${esc(v.link.href)}" rel="${v.link.rel}" target="_blank">${v.link.text} →</a>`
       : `<p data-no-link class="text-small text-muted">${NO_LINK_NOTE}</p>`,
-    v.direct ? `<p data-direct class="text-small text-muted">${esc(v.direct)}</p>` : "",
+    v.direct ? `<p data-direct class="mt-xs text-caption text-muted">${esc(v.direct)}</p>` : "",
+    `</div>`,
     `</li>`,
   ].join("");
 }

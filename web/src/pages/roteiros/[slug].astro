@@ -13,6 +13,7 @@ import { itineraries } from "../../collections";
 import { BRAND } from "../../lib/brand";
 import { articleKey, contentPath } from "../../lib/content";
 import { count, monthList } from "../../lib/format";
+import { photoOf } from "../../lib/photos";
 import { articleLd } from "../../lib/structured-data";
 
 export const getStaticPaths = (async () => {
@@ -21,7 +22,7 @@ export const getStaticPaths = (async () => {
 
 const { entry } = Astro.props;
 const it = entry.data;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 // The affiliate blocks in the body find their links by the article (D37).
 Astro.locals.article = { key: articleKey("itineraries", entry.id), affiliates: it.affiliates };
 const hub = data.destinations.destinations.find((d) => d.code === it.destination);
@@ -37,11 +38,13 @@ const article = it.reviewed
   path={path}
   noindex={!it.reviewed}
   ogType="article"
+  longRead
   jsonLd={article ? [{ data: article }] : []}
 >
-  <div class="mb-lg"><Breadcrumbs crumbs={[{ name: "Roteiros", path: "/roteiros/" }, { name: it.title, path }]} /></div>
-  <ContentArticle kicker="Roteiro" title={it.title} description={it.description} reviewed={it.reviewed}
-    lastChecked={it.last_checked} sources={it.sources}>
+  <div><Breadcrumbs crumbs={[{ name: "Roteiros", path: "/roteiros/" }, { name: it.title, path }]} /></div>
+  <ContentArticle title={it.title} description={it.description} reviewed={it.reviewed} headings={headings}
+    lastChecked={it.last_checked} sources={it.sources}
+    photo={photoOf(data, it.destination)} photoAlt={hub ? `Fotografia de ${hub.city}` : ""}>
     <dl slot="meta" class="mt-lg flex flex-wrap gap-x-xl gap-y-xs text-small">
       <div><dt class="label text-muted">Duração</dt><dd class="num">{count(it.days, "dia", "dias")}</dd></div>
       {it.best_months.length > 0 && (

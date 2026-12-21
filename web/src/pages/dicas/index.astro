@@ -5,14 +5,9 @@ import Base from "../../layouts/Base.astro";
 import ContentList from "../../components/ContentList.astro";
 import { tips } from "../../collections";
 import { BRAND } from "../../lib/brand";
-import { contentPath } from "../../lib/content";
+import { tipItem } from "../../lib/content-list";
 
-const items = (await tips()).map((e) => ({
-  path: contentPath("tips", e.id),
-  title: e.data.title,
-  description: e.data.description,
-  lastChecked: e.data.last_checked,
-}));
+const items = (await tips()).map(tipItem);
 ---
 <Base
   title={`Dicas de viagem · ${BRAND}`}
@@ -21,7 +16,7 @@ const items = (await tips()).map((e) => ({
   noindex={items.length === 0}
 >
   <header class="max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Dicas</h1>
+    <h1 class="page-title">Dicas</h1>
     <p class="mt-md text-lead text-muted">Hábitos e regras que fazem diferença no preço e na viagem. Cada dica diz quando os factos foram verificados e liga às fontes oficiais.</p>
   </header>
   <section class="mt-xl" aria-label="Dicas">

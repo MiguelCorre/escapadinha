@@ -154,6 +154,8 @@ export interface Photo {
   file: string;
   photographer: string;
   photographer_url: string;
+  /** The photo's files on the site (D79); absent in an older export. */
+  images?: { large: string; small: string };
   source: string;
   source_url: string;
   license: string;

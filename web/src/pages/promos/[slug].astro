@@ -1,6 +1,7 @@
 ---
 // One page per promotion at the path the contract gives (/promos/<id>-<origem>-<destino>/, the
-// current site's URLs). Live: price block, ficha, booking button with the disclosure. Expired:
+// current site's URLs), next to the destination's photo (D79). Live: the price panel with its
+// booking button and the disclosure, then the ficha. Expired:
 // noindex, no button, says why (D15); the page stays so shared links never break. Under the
 // promotion (D67): while it is live, the route's other low prices (the automatic tier, with
 // their own links and disclosure); "Planeia a viagem" (the itinerary, the route's pages, the tips
@@ -10,17 +11,20 @@ import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import BookingCta from "../../components/BookingCta.astro";
 import LowPriceList from "../../components/LowPriceList.astro";
-import PromotionCard from "../../components/PromotionCard.astro";
+import DestinationPhoto from "../../components/DestinationPhoto.astro";
+import PromotionGrid from "../../components/PromotionGrid.astro";
 import StayLink from "../../components/StayLink.astro";
 import TripPlanning from "../../components/TripPlanning.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import PriceBlock from "../../components/PriceBlock.astro";
 import PriceVerdict from "../../components/PriceVerdict.astro";
+import TripDates from "../../components/TripDates.astro";
 import type { Promotion } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
 import { bookingCta } from "../../lib/cta";
 import { atPlace, eur, publishedText } from "../../lib/format";
 import { otherPromotions } from "../../lib/highlights";
+import { photoOf } from "../../lib/photos";
 import { airportLabel, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { bestMonths, routeLowPrices } from "../../lib/routes";
 import { promotionLd } from "../../lib/structured-data";
@@ -54,7 +58,7 @@ const alsoSeen = promotion.live ? promotion.also_seen ?? [] : [];
 const outcomes = promotion.live ? data.promotions.outcomes ?? null : null;
 const opens = linkKind === "airline" ? `o site da ${promotion.seller ?? "companhia aérea"}` : "a pesquisa do parceiro";
 const arrival = airportLabel(view);
-const slides = promotion.images?.slides ?? [];
+const photo = photoOf(data, promotion.route.split("-")[1]);
 // The route behind it (D46): its cheapest months and its page, where every day's price is traced.
 const route = data.routes.routes.find((r) => r.key === promotion.offer.route) ?? null;
 const months = route ? bestMonths(route).map((m) => m.label) : [];
@@ -94,24 +98,15 @@ const trip = promotionLd(data, promotion, view, description);
   <Breadcrumbs crumbs={[{ name: "Promoções", path: "/" }, { name: view.headline, path: promotion.path }]}
     hrefs={{ "/": "/#promocoes" }} />
 
-  <article data-deal={view.id} class="mt-lg grid grid-cols-1 gap-2xl md:grid-cols-2">
-    {slides.length > 0 && (
-      <div class="order-2 md:order-1">
-        <div class="grid auto-cols-[86%] grid-flow-col gap-xs overflow-x-auto snap-x snap-mandatory md:auto-cols-[100%]" role="group" aria-label="Imagens da promoção" tabindex="0">
-          {slides.map((src, i) => (
-            <img src={src} alt={`Imagem ${i + 1} de ${slides.length} da promoção ${view.headline}`}
-              width="1080" height="1350" loading={i === 0 ? "eager" : "lazy"} decoding="async"
-              class="aspect-[4/5] w-full snap-start photo-placeholder object-cover" />
-          ))}
-        </div>
-      </div>
-    )}
+  <article data-deal={view.id} class="mt-sm grid gap-lg md:mt-lg md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-2xl">
+    <DestinationPhoto photo={photo} alt={`Fotografia de ${view.city}`} eager credit
+      class={`aspect-[2/1] rounded-lg sm:aspect-[5/2] md:sticky md:top-[6.5rem] md:aspect-[4/5] md:self-start${view.live ? "" : " photo-past"}`} />
 
-    <div class="order-1 md:order-2">
-      {view.live && <p class="mb-sm"><span class="stamp">Promoção</span></p>}
-      <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">{view.headline}</h1>
+    <div class="min-w-0">
+      {view.live && <p class="mb-xs flex items-center gap-xs text-small font-semibold"><span class="live-dot" aria-hidden="true"></span>Promoção ativa</p>}
+      <h1 class="page-title">{view.headline}</h1>
       {view.live && (
-        <p class="mt-sm text-lead" data-summary>{view.summary.before} <span data-obs={view.obs} class="num font-semibold">{view.price.text}</span> {view.summary.after}</p>
+        <p class="mt-sm text-lead text-muted" data-summary>{view.summary.before} <span data-obs={view.obs} class="num font-semibold text-ink">{view.price.text}</span> {view.summary.after}</p>
       )}
 
       {!view.live && (
@@ -120,79 +115,82 @@ const trip = promotionLd(data, promotion, view, description);
         </div>
       )}
 
-      <div class="mt-lg"><PriceBlock view={view} size="page" /></div>
-      {view.live && route && (
-        <PriceVerdict price={view.priceEur} route={route}
-          departure={promotion.offer.departure} det={data.meta.detector} />
-      )}
-
-      {/* D66: on phones the button (and its disclosure, BookingCta) sits right under the price;
-          the one under the details stays for every screen. Expired: no cta, no button. */}
-      {cta && <div class="md:hidden" data-cta-early><BookingCta cta={cta} /></div>}
+      {/* D79: the price, its verdict and the button in one panel, on every screen (D66 had the
+          button this high on phones only); the button under the details repeats it on phones,
+          where the panel has scrolled away. Expired: no cta, no button. */}
+      <div class="card mt-lg p-md sm:p-lg">
+        <PriceBlock view={view} size="page" />
+        {view.live && route && (
+          <PriceVerdict price={view.priceEur} route={route}
+            departure={promotion.offer.departure} det={data.meta.detector} />
+        )}
+        {cta && <div data-cta-early><BookingCta cta={cta} /></div>}
+      </div>
 
       {view.remote && view.arrivalName && (
-        <p class="notice notice-warning mt-lg text-ink">Chegada a {arrival}, longe do centro de {view.city}. Conta com o transfer no tempo e no orçamento.</p>
+        <p class="notice notice-warning mt-md text-ink">Chegada a {arrival}, longe do centro de {view.city}. Conta com o transfer no tempo e no orçamento.</p>
       )}
 
-      <dl class="mt-xl border-t-2 border-ink">
-        <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-          <dt class="label text-muted">Rotas</dt><dd class="text-right font-semibold">{view.routesLine}</dd>
+      <h2 class="mt-xl font-display text-title">Detalhes</h2>
+      <dl class="rows mt-xs text-small">
+        <div class="fact">
+          <dt>Rotas</dt><dd>{view.routesLine}</dd>
         </div>
-        <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-          <dt class="label text-muted">Datas</dt><dd class="text-right font-semibold">{view.datesProse}</dd>
+        <div class="fact">
+          <dt>Datas</dt><dd>{view.datesProse}</dd>
         </div>
         {view.airline && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Companhia</dt><dd class="text-right font-semibold">{view.airline}</dd>
+          <div class="fact">
+            <dt>Companhia</dt><dd>{view.airline}</dd>
           </div>
         )}
         {view.stops && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Voos</dt><dd class="text-right font-semibold">{view.stops}</dd>
+          <div class="fact">
+            <dt>Voos</dt><dd>{view.stops}</dd>
           </div>
         )}
         {view.baggage && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Bagagem</dt><dd class="text-right font-semibold">{view.baggage}</dd>
+          <div class="fact">
+            <dt>Bagagem</dt><dd>{view.baggage}</dd>
           </div>
         )}
         {arrival && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Chegada</dt><dd class="text-right font-semibold">{arrival}</dd>
+          <div class="fact">
+            <dt>Chegada</dt><dd>{arrival}</dd>
           </div>
         )}
         {view.typicalLow && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Preço habitual em {view.month}</dt><dd class="num text-right font-semibold">{view.typicalLow}</dd>
+          <div class="fact">
+            <dt>Preço habitual em {view.month}</dt><dd class="num">{view.typicalLow}</dd>
           </div>
         )}
         {monthsText && route && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Melhores meses</dt><dd class="text-right font-semibold">{monthsText} · <a href={route.path} class="underline">todos os preços da rota</a></dd>
+          <div class="fact">
+            <dt>Melhores meses</dt><dd>{monthsText} · <a href={route.path} class="underline">todos os preços da rota</a></dd>
           </div>
         )}
         {alsoSeen.map((a) => (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm" data-also-seen={a.source}>
-            <dt class="label text-muted">Também visto</dt><dd class="text-right font-semibold">{a.label} · <span class="num" data-obs={a.obs}>{eur(a.eur)}</span></dd>
+          <div class="fact" data-also-seen={a.source}>
+            <dt>Também visto</dt><dd>{a.label} · <span class="num" data-obs={a.obs}>{eur(a.eur)}</span></dd>
           </div>
         ))}
-        <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-          <dt class="label text-muted">Verificado por nós</dt><dd class="num text-right font-semibold">{view.checkedAt}</dd>
+        <div class="fact">
+          <dt>Verificado por nós</dt><dd class="num">{view.checkedAt}</dd>
         </div>
         {view.publishedOn && (
-          <div class="flex items-baseline justify-between gap-md border-b-2 border-rule py-sm">
-            <dt class="label text-muted">Publicada</dt><dd class="num text-right font-semibold">{view.publishedOn}</dd>
+          <div class="fact">
+            <dt>Publicada</dt><dd class="num">{view.publishedOn}</dd>
           </div>
         )}
       </dl>
       <p class="mt-xs text-small text-muted">O preço habitual é o mínimo típico da rota para o mês de partida. As horas são de Lisboa.</p>
 
-      {cta && <BookingCta cta={cta} />}
+      {cta && <div class="md:hidden"><BookingCta cta={cta} /></div>}
 
       {view.live && (
         <section class="mt-xl" aria-labelledby="como-reservar">
-          <h2 id="como-reservar" class="label text-muted">Como reservar</h2>
-          <ol class="mt-sm list-decimal space-y-xs pl-lg">
+          <h2 id="como-reservar" class="font-display text-title">Como reservar</h2>
+          <ol class="steps mt-sm">
             <li>Carrega em <strong>{cta?.text ?? "Reservar"}</strong>: abre {opens} já com estas datas.</li>
             <li>Confirma o preço final antes de pagar. Mala de porão, lugar marcado e seguro são extras.</li>
             <li>Os lugares a este preço são poucos: o preço foi encontrado a <span class="num" data-found-at={view.foundAtUtc ?? undefined}>{view.foundOn ?? "—"}</span> e verificado por nós a <span class="num">{view.checkedAt}</span>; pode mudar a qualquer momento, e esta página expira quando mudar.{outcomes && <> <span data-outcomes>{publishedText(outcomes.approved_n, outcomes.still_valid_pct, outcomes.hours)}</span></>}</li>
@@ -201,17 +199,17 @@ const trip = promotionLd(data, promotion, view, description);
       )}
 
       {dates.length > 1 && (
-        <section class="mt-lg" aria-labelledby="titulo-datas" data-dates>
+        <section class="mt-xl" aria-labelledby="titulo-datas" data-dates>
           <h2 id="titulo-datas" class="font-display text-title">Datas em promoção</h2>
           <p class="mt-xs text-small text-muted">Todas as datas desta rota ainda a preço de promoção, cada uma verificada por nós. A mais barata está no topo.</p>
-          <ul class="mt-sm">
+          <ul class="rows mt-xs">
             {dates.map(({ item, view: dv, cta: dc }) => (
-              <li class="flex flex-wrap items-baseline justify-between gap-x-md gap-y-2xs border-b-2 border-rule py-sm" data-deal={item.id}>
-                <span class="num font-semibold">{dv.dates} <span class="font-normal text-muted">· {dv.nights}</span></span>
+              <li class="flex flex-wrap items-baseline justify-between gap-x-md gap-y-2xs py-sm" data-deal={item.id}>
+                <span class="num font-semibold"><TripDates dates={dv.dates} nights={dv.nights} /></span>
                 <span class="flex flex-wrap items-baseline gap-x-md gap-y-2xs">
                   {dv.baggage && <span class="text-small text-muted">{dv.baggage}</span>}
-                  <span class="num font-semibold" data-obs={dv.obs}>{dv.price.text}</span>
-                  {dc && <a href={dc.href} rel={dc.rel} target="_blank" class="font-semibold underline">{dc.text}</a>}
+                  <span class="num text-figure" data-obs={dv.obs}>{dv.price.text}</span>
+                  {dc && <a href={dc.href} rel={dc.rel} target="_blank" class="inline-flex min-h-[44px] items-center font-semibold md:min-h-7">{dc.text}</a>}
                 </span>
               </li>
             ))}
@@ -229,9 +227,9 @@ const trip = promotionLd(data, promotion, view, description);
   </article>
 
   {route && moreDates.length > 0 && (
-    <section class="mt-2xl" aria-labelledby="titulo-mais-datas" data-more-dates>
-      <h2 id="titulo-mais-datas" class="font-display text-headline">Mais datas baratas {routeName}</h2>
-      <p class="mt-xs max-w-measure text-small text-muted">Outros preços de ida e volta desta rota, encontrados por viajantes ou publicados pela companhia aérea nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: confirma o preço antes de pagar. <a href={route.path}>Calendário e todos os preços da rota</a>.</p>
+    <section class="mt-3xl" aria-labelledby="titulo-mais-datas" data-more-dates>
+      <h2 id="titulo-mais-datas" class="section-title">Mais datas baratas {routeName}</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">Outros preços de ida e volta desta rota nos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: confirma o preço antes de pagar. <a href={route.path}>Calendário e todos os preços da rota</a>.</p>
       <LowPriceList lows={moreDates} routeKey={route.key} labels={data.labels} />
     </section>
   )}
@@ -241,11 +239,9 @@ const trip = promotionLd(data, promotion, view, description);
   {view.live && destination && <StayLink destination={destination} />}
 
   {others.length > 0 && (
-    <section class="mt-2xl" aria-labelledby="titulo-outras" data-other-promotions>
-      <h2 id="titulo-outras" class="font-display text-headline">Outras promoções ativas</h2>
-      <div class="mt-lg grid gap-xl sm:grid-cols-2 lg:grid-cols-3">
-        {others.map((o) => <PromotionCard promotion={o.promotion} view={o.view} dates={o.dates} />)}
-      </div>
+    <section class="mt-3xl" aria-labelledby="titulo-outras" data-other-promotions>
+      <h2 id="titulo-outras" class="section-title">Outras promoções ativas</h2>
+      <PromotionGrid items={others} />
       <p class="mt-md"><a href="/promos/">Todas as promoções recentes</a></p>
     </section>
   )}

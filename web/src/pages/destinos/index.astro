@@ -9,12 +9,14 @@
 // whole list stays). Then the origin pages.
 import data from "virtual:site-data";
 import { itineraries } from "../../collections";
+import DestinationPhoto from "../../components/DestinationPhoto.astro";
 import Base from "../../layouts/Base.astro";
 import type { Kind } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
 import { capitalized, count, eur, fromPlace } from "../../lib/format";
 import { cheapestTo } from "../../lib/highlights";
 import { itineraryFor } from "../../lib/itinerary";
+import { photoView } from "../../lib/photos";
 import { pagePromotions } from "../../lib/promotion";
 import { KIND_ORDER } from "../../lib/routes";
 
@@ -39,14 +41,14 @@ const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
   path="/destinos/"
 >
   <header class="max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Destinos</h1>
-    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preço agora: o de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto. Os outros vêm a seguir, só pelo nome. Abre um destino para veres de onde partir e os melhores meses para ir.</p>
+    <h1 class="page-title">Destinos</h1>
+    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preço agora: o de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto.</p>
   </header>
 
   <nav class="mt-lg" aria-label="Grupos de destinos">
-    <ul class="flex flex-wrap gap-x-lg gap-y-xs">
-      {groups.map((g) => <li><a class="inline-flex min-h-6 items-center" href={`#grupo-${g.kind}`}>{g.label} ({g.items.length})</a></li>)}
-      <li><a class="inline-flex min-h-6 items-center" href="#titulo-partidas">Por aeroporto de partida</a></li>
+    <ul class="flex flex-wrap gap-xs">
+      {groups.map((g) => <li><a class="chip" href={`#grupo-${g.kind}`}>{g.label} <span class="num font-normal text-muted">({g.items.length})</span></a></li>)}
+      <li><a class="chip" href="#titulo-partidas">Por aeroporto de partida</a></li>
     </ul>
   </nav>
 
@@ -58,32 +60,33 @@ const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
   </div>
 
   {groups.map((g) => (
-    <section class="mt-2xl" aria-labelledby={`grupo-${g.kind}`} data-destination-group={g.kind}>
-      <h2 id={`grupo-${g.kind}`} class="font-display text-headline">{g.label}</h2>
+    <section class="mt-3xl" aria-labelledby={`grupo-${g.kind}`} data-destination-group={g.kind}>
+      <h2 id={`grupo-${g.kind}`} class="section-title">{g.label}</h2>
       <p class="mt-2xs text-small text-muted">{count(g.items.length, "destino", "destinos")}, {g.priced.length} com preço agora, de A a Z</p>
       {g.priced.length > 0 && (
-        <ul class="mt-md grid gap-x-xl sm:grid-cols-2 lg:grid-cols-3" data-destinations-priced>
+        <ul class="place-rows" data-destinations-priced>
           {g.priced.map((d) => (
-            <li class="flex items-baseline justify-between gap-sm border-b-2 border-rule py-xs" data-destination={d.city}>
-              <span class="min-w-0">
-                <a href={d.path}>{d.city}</a>
+            <li class="place-row" data-destination={d.city}>
+              <DestinationPhoto photo={photoView(d.photo)} size="small" />
+              <span class="min-w-0 flex-1">
+                <a href={d.path} class="plain-link font-semibold after:absolute after:inset-0">{d.city}</a>
                 {d.promotion && <> <span class="tag tag-success" data-has-promotion>promoção</span></>}
-                {d.itinerary && <> <span class="tag bg-surface text-muted" data-has-itinerary>roteiro</span></>}
+                {d.itinerary && <> <span class="tag tag-plain" data-has-itinerary>roteiro</span></>}
               </span>
-              <span class="shrink-0 text-right" data-obs={d.cheapest!.offer.obs} data-route={d.cheapest!.route.key}><span class="text-small text-muted">desde </span><span class="num font-semibold">{eur(d.cheapest!.offer.price)}</span></span>
+              <span class="shrink-0 text-right" data-obs={d.cheapest!.offer.obs} data-route={d.cheapest!.route.key}><span class="text-caption text-muted">desde </span><span class="num text-figure">{eur(d.cheapest!.offer.price)}</span></span>
             </li>
           ))}
         </ul>
       )}
       {g.rest.length > 0 && (
         <div class="mt-lg" data-destination-rest={g.kind}>
-          <h3 class="font-semibold">Sem preços recentes ({g.rest.length})</h3>
-          <ul class="mt-xs flex flex-wrap gap-x-lg">
+          <h3 class="label text-muted">Sem preços recentes ({g.rest.length})</h3>
+          <ul class="mt-xs flex flex-wrap gap-x-lg text-small">
             {g.rest.map((d) => (
               <li data-destination={d.city}>
                 <a class="inline-flex min-h-[44px] items-center md:min-h-6" href={d.path}>{d.city}</a>
                 {d.promotion && <> <span class="tag tag-success" data-has-promotion>promoção</span></>}
-                {d.itinerary && <> <span class="tag bg-surface text-muted" data-has-itinerary>roteiro</span></>}
+                {d.itinerary && <> <span class="tag tag-plain" data-has-itinerary>roteiro</span></>}
               </li>
             ))}
           </ul>
@@ -92,10 +95,10 @@ const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
     </section>
   ))}
 
-  <section class="mt-2xl" aria-labelledby="titulo-partidas">
+  <section class="mt-3xl" aria-labelledby="titulo-partidas">
     <h2 id="titulo-partidas" class="font-display text-title">Por aeroporto de partida</h2>
-    <ul class="mt-sm flex flex-wrap gap-x-lg gap-y-xs">
-      {data.origins.origins.map((o) => <li><a class="inline-flex min-h-6 items-center" href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
+    <ul class="mt-sm flex flex-wrap gap-xs">
+      {data.origins.origins.map((o) => <li><a class="chip" href={o.path}>{capitalized(fromPlace(o.name, o.article))}</a></li>)}
     </ul>
   </section>
 </Base>

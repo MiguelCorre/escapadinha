@@ -12,14 +12,14 @@ import { destinationsFrom } from "../../lib/routes";
   path="/partidas/"
 >
   <header class="max-w-measure">
-    <h1 class="font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-[1.05] font-medium">Partidas</h1>
+    <h1 class="page-title">Partidas</h1>
     <p class="mt-md text-lead text-muted">Escolhe o aeroporto de onde queres partir para veres todos os destinos que acompanhamos e o preço mais baixo encontrado agora. Também podes procurar pelos <a href="/destinos/">destinos</a>.</p>
   </header>
-  <ul class="mt-xl grid max-w-measure">
+  <ul class="mt-xl grid gap-md sm:grid-cols-2 md:gap-lg lg:grid-cols-3">
     {data.origins.origins.map((o) => (
-      <li class="flex flex-wrap items-baseline justify-between gap-x-md border-b-2 border-rule py-sm">
-        <a href={o.path} class="font-display text-title">{o.name}</a>
-        <span class="text-small text-muted">{count(destinationsFrom(o), "destino", "destinos")}{o.months_path && <> · <a href={o.months_path} class="inline-flex min-h-6 items-center" data-months-link>mês a mês</a></>}</span>
+      <li class="card card-hover relative p-md sm:p-lg">
+        <a href={o.path} class="plain-link font-display text-headline after:absolute after:inset-0">{o.name}</a>
+        <p class="mt-2xs text-small text-muted">{count(destinationsFrom(o), "destino", "destinos")}{o.months_path && <> · <a href={o.months_path} class="relative z-10 inline-flex min-h-[44px] items-center md:min-h-7" data-months-link>mês a mês</a></>}</p>
       </li>
     ))}
   </ul>

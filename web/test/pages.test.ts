@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fixtureImages, placeholderSvg } from "../src/lib/fixture-images";
+import { fixtureImages, fixturePhotos, placeholderSvg } from "../src/lib/fixture-images";
 import { expiredByRoute, expiredOnRoute, pagePromotions } from "../src/lib/promotion";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { brokenLinks, builtPages, distDir, page, text } from "./html";
@@ -54,6 +54,15 @@ describe("built pages", () => {
     const slide = fixtureImages(data).find((i) => i.name === "slide_01")!;
     expect([slide.width, slide.height]).toEqual([1080, 1350]);
     expect(placeholderSvg(slide)).toContain('width="1080" height="1350"');
+  });
+
+  it("have stand-in destination photos in both sizes (D79, fixture build only)", () => {
+    const data = loadSiteData(FIXTURES_DIR);
+    const paths = data.destinations.destinations.flatMap((d) => Object.values(d.photo?.images ?? {}));
+    expect(paths.length).toBeGreaterThan(0);
+    for (const src of paths) expect(existsSync(join(distDir(), src)), src).toBe(true);
+    expect(fixturePhotos(data)).toHaveLength(paths.length);
+    expect(fixturePhotos({ ...data, meta: { ...data.meta, fixture: false } })).toEqual([]);
   });
 
   it("only link to pages and files that exist (internal links resolve)", () => {
@@ -204,20 +213,24 @@ describe("live promotion page", () => {
     expect(page(EXPIRED).querySelector("[data-outcomes]")).toBeNull();
   });
 
-  it("has its tracked booking button with the disclosure next to it, on phones right under the price (D66)", () => {
+  it("has its tracked booking button with the disclosure next to it, right under the price (D66, D79)", () => {
     // The promotion's own article (the route's other low prices under it have their own, D67).
     const links = doc().querySelectorAll('article[data-deal="412"] a[rel~="sponsored"]');
-    // The phone's early button under the price block, then the one under the details (D66).
+    // The button in the price panel, then the one that repeats it under the details on phones.
     expect(links.map((a) => a.getAttribute("href"))).toEqual(Array(2).fill("https://example.com/parceiro/site-deal-412"));
     for (const link of links) {
       expect(link.getAttribute("rel")).toContain("nofollow");
       expect(text(link.closest("[data-cta]")!)).toContain(SITE_DISCLOSURE);
     }
     const early = doc().querySelector("[data-cta-early]")!;
-    expect(early.classList.contains("md:hidden")).toBe(true);           // phones only
+    expect(early.classList.contains("md:hidden")).toBe(false);          // every screen (D79)
+    expect(links[0].closest("[data-cta-early]")).not.toBeNull();
+    let repeat = links[1].parentNode;                                   // the second one: phones only
+    while (repeat && !repeat.classList?.contains("md:hidden")) repeat = repeat.parentNode;
+    expect(repeat).not.toBeNull();
     expect(early.querySelector('a[rel~="sponsored"]')!.getAttribute("href")).toBe("https://example.com/parceiro/site-deal-412");
     expect(text(early)).toContain(SITE_DISCLOSURE);
-    // Order in the page: price block, early button, the details table, the lower button.
+    // Order in the page: price block, the button, the details, the lower button.
     const html = doc().querySelector("article")!.innerHTML;
     const at = (needle: string) => html.indexOf(needle);
     expect(at("price-block")).toBeGreaterThan(-1);

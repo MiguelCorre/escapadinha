@@ -1,0 +1,34 @@
+---
+// A destination's photograph (D79). `large` fills the box its parent gives it, with the
+// photographer credited on it when `credit` is set (D5: wherever it is shown large); `small` is
+// the square next to a name in a list, decorative. Without a photo the box keeps the cobalt
+// placeholder, so a row or a card never changes shape.
+import { PHOTO_SIZE, type PhotoView } from "../lib/photos";
+
+interface Props {
+  photo: PhotoView | null;
+  size?: "large" | "small";
+  /** The first image of the page: loaded at once, before the lazy ones. */
+  eager?: boolean;
+  credit?: boolean;
+  /** What a large photo shows; empty where the name is next to it. */
+  alt?: string;
+  class?: string;
+}
+
+const { photo, size = "large", eager = false, credit = false, alt = "", class: extra } = Astro.props;
+const { width, height } = PHOTO_SIZE[size];
+---
+{size === "small" ? (
+  <span class:list={["thumb block", extra]} data-photo>
+    {photo && <img src={photo.small} alt="" width={width} height={height} loading="lazy" decoding="async" />}
+  </span>
+) : (
+  <figure class:list={["relative overflow-hidden photo-placeholder", extra]} data-photo>
+    {photo && <img src={photo.large} alt={alt} width={width} height={height} loading={eager ? "eager" : "lazy"}
+      fetchpriority={eager ? "high" : undefined} decoding="async" class="absolute inset-0 h-full w-full object-cover" />}
+    {photo && credit && (
+      <figcaption class="photo-credit" data-photo-credit>Foto: <a href={photo.sourceUrl} rel="noopener">{photo.photographer} · {photo.source}</a></figcaption>
+    )}
+  </figure>
+)}

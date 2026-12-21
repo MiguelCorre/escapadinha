@@ -16,11 +16,11 @@ const { destination, city, article = null } = Astro.props;
 const related = tipsFor(destination, await tips());
 ---
 {related.length > 0 && (
-  <section data-related-tips class="mt-2xl max-w-measure" aria-labelledby="titulo-dicas">
-    <h2 id="titulo-dicas" class="font-display text-headline">Dicas {atPlace("para", { name: city, article })}</h2>
-    <ul class="mt-md grid gap-md">
+  <section data-related-tips class="mt-3xl max-w-measure" aria-labelledby="titulo-dicas">
+    <h2 id="titulo-dicas" class="section-title">Dicas {atPlace("para", { name: city, article })}</h2>
+    <ul class="rows mt-xs">
       {related.map((t) => (
-        <li class="border-t border-rule pt-sm">
+        <li class="py-sm">
           <a class="font-semibold" href={t.path}>{t.title}</a>
           <p class="mt-2xs text-small text-muted">{t.description}</p>
         </li>

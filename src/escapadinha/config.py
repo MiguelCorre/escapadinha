@@ -826,6 +826,11 @@ class Context:
         return self.root / "assets" / "photos"
 
     @property
+    def web_photos_dir(self) -> Path:
+        """The site's versions of the destination photos (`pipeline.web_photo`, D79)."""
+        return self.root / "data" / "photos-web"
+
+    @property
     def assets_dir(self) -> Path:
         return self.root / "assets"
 
