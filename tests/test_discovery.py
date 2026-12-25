@@ -227,7 +227,7 @@ def test_new_destinations_get_a_photo_with_english_query_and_overrides(dctx):
     assert "London skyline" in queries and "Londres" not in queries     # photos.queries override
     photo = db.get_photo(conn, "FMM")
     assert photo.photographer == "ana" and photo.source == "pixabay"
-    assert (dctx.photos_dir / "FMM.jpg").read_bytes() == b"jpeg"
+    assert (dctx.photos_dir / "FMM-1.jpg").read_bytes() == b"jpeg"
     assert result.photos_missing == 0
     # Nothing left to fetch: the next run makes no Pixabay call.
     calls = search.call_count

@@ -405,6 +405,15 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   line in `BuildSummary.missing`, never a stopped build. A fixture build has stand-ins
   (`src/lib/fixture-images.ts` `fixturePhotos`). Changing a size: `images.PHOTO_*`,
   `photos.PHOTO_SIZE` and the schema's description together.
+- **A photo chosen by hand is a pin (D80):** config `photos.pins`, destination code → Pixabay
+  number, or `null` (no true photo of the place exists: it shows none, never another place's).
+  A pin wins over the search and `photos.queries`; `pipeline.missing_photos` lists the
+  destinations whose stored photo is not their pin (`photo_current`, dormant routes too), so the
+  next run's upkeep swaps them, at most `max_per_run`, and the changed credit publishes the site.
+  A pin that can't be fetched keeps the old photo and is retried, never replaced by a search.
+  The file is `<destination>-<number>.jpg`: another photo is another file, so a file never sits
+  under another photo's credit. Swap a photo only in config, never with `photos fetch --force`
+  on a PC (that database is not the published one). Tests: `tests/test_photo_pins.py`.
 - **No step around a technical barrier, ever** (D13 as amended by D47): no stealth plugins,
   proxies, captcha solving or user-agent spoofing, no retries on a 403/429, no booking-site or
   metasearch scraping. An airline's own fare-finder JSON is a source (`collector/ryanair.py`)

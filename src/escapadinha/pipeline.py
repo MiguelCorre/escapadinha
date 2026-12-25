@@ -35,7 +35,7 @@ from escapadinha.collector.travelpayouts import (
 from escapadinha.config import DESTINATION_PROGRAMMES, Context, DetectorConfig
 from escapadinha.guides import load_guide
 from escapadinha.models import Deal, Observation, Photo, Post, Promotion, Route, RouteRules
-from escapadinha.photos import PhotoSourceError, PixabayClient, fetch_photo
+from escapadinha.photos import PhotoSourceError, PixabayClient, fetch_photo, photo_number
 from escapadinha import probe
 from escapadinha.probe import results as probe_results
 from escapadinha.probe import wanted as probe_wanted
@@ -1918,6 +1918,17 @@ def photo_must(ctx: Context, route: Route) -> str | None:
     return route.city_en or route.city_pt
 
 
+def photo_current(ctx: Context, conn: sqlite3.Connection, destination: str) -> bool:
+    """True when nothing is left to fetch for this destination: its pinned photo is the stored one
+    (`photos.pins`, D80), it is pinned to no photo, or it has no pin and has a photo."""
+    pins = ctx.config.photos.pins
+    photo = db.get_photo(conn, destination)
+    if destination not in pins:
+        return photo is not None
+    pin = pins[destination]
+    return pin is None or (photo is not None and photo_number(photo) == pin)
+
+
 def photo_targets(ctx: Context, conn: sqlite3.Connection) -> dict[str, str]:
     """Destination key -> Pixabay search query, for every route destination plus extra config keys."""
     cfg = ctx.config
@@ -1928,37 +1939,58 @@ def photo_targets(ctx: Context, conn: sqlite3.Connection) -> dict[str, str]:
 
 
 def missing_photos(ctx: Context, conn: sqlite3.Connection) -> dict[str, tuple[str, str | None]]:
-    """Destinations of active routes without a cached photo -> (search query, must-tag)."""
-    return {r.destination: (photo_query(ctx, r), photo_must(ctx, r))
-            for r in routes.active_routes(conn, ctx.config.routes)
-            if db.get_photo(conn, r.destination) is None}
+    """Destinations to fetch a photo for -> (search query, must-tag): the active routes' ones
+    without a photo, then the ones whose photo is not their pin. A pin counts for a dormant route
+    too: its pages stay online with the photo they have (D23)."""
+    cfg = ctx.config
+    wanted = [r for r in routes.active_routes(conn, cfg.routes) if db.get_photo(conn, r.destination) is None]
+    wanted += [r for r in routes.all_routes(conn, cfg.routes) if r.destination in cfg.photos.pins]
+    return {r.destination: (photo_query(ctx, r), photo_must(ctx, r)) for r in wanted
+            if not photo_current(ctx, conn, r.destination)}
+
+
+def _store_photo(ctx: Context, conn: sqlite3.Connection, client: PixabayClient, key: str, query: str,
+                 must: str | None, pick: int = 0) -> str:
+    """Fetch one destination's photo (its pin, else the search's), store file and credit."""
+    photo = fetch_photo(client, key, query, ctx.photos_dir, pick=pick, must=must,
+                        pin=ctx.config.photos.pins.get(key))
+    photo_files(ctx).put(ctx.photos_dir / photo.file_path)
+    db.upsert_photo(conn, photo)
+    return f"{photo.photographer} ({photo.source_url})"
+
+
+def _drop_photos_pinned_to_none(ctx: Context, conn: sqlite3.Connection) -> list[tuple[str, str]]:
+    """Forget the photo of every destination pinned to none (`null` in `photos.pins`)."""
+    dropped = [key for key, pin in ctx.config.photos.pins.items()
+               if pin is None and db.get_photo(conn, key) is not None]
+    for key in dropped:
+        db.delete_photo(conn, key)
+    return [(key, "removed: no true photo of it (photos.pins)") for key in dropped]
 
 
 def run_missing_photos(ctx: Context, conn: sqlite3.Connection,
                        limit: int | None = None) -> tuple[list[tuple[str, str]], int]:
-    """Fetch a photo (with its credit) for up to `limit` destinations that have none.
+    """Fetch a photo (with its credit) for up to `limit` destinations of `missing_photos`, and
+    forget the photos of the ones pinned to none (D80).
 
-    Returns (destination, result) per attempt and how many are still missing. A failure
-    (no results, no key, HTTP error) is reported per destination and retried next time.
+    Returns (destination, result) per change and how many are still missing. A failure
+    (no results, no key, HTTP error) is reported per destination and retried next time;
+    the photo a destination had stays until its pin is stored.
     """
     limit = ctx.config.photos.max_per_run if limit is None else limit
+    done = _drop_photos_pinned_to_none(ctx, conn)
     targets = list(missing_photos(ctx, conn).items())
     if not targets or limit == 0:
-        return [], len(targets)
+        return done, len(targets)
     try:
         client = PixabayClient(ctx.secrets.pixabay_api_key)
     except PhotoSourceError as exc:                      # no key: one line, not one per destination
-        return [(f"{len(targets)} destinos", f"skipped: {exc}")], len(targets)
-    done = []
+        return [*done, (f"{len(targets)} destinos", f"skipped: {exc}")], len(targets)
     for key, (query, must) in targets[:limit]:
         try:
-            photo = fetch_photo(client, key, query, ctx.photos_dir, must=must)
+            done.append((key, _store_photo(ctx, conn, client, key, query, must)))
         except (PhotoSourceError, httpx.HTTPError) as exc:
-            done.append((key, f"failed ({query}): {exc}"))
-            continue
-        photo_files(ctx).put(ctx.photos_dir / photo.file_path)
-        db.upsert_photo(conn, photo)
-        done.append((key, f"{photo.photographer} ({photo.source_url})"))
+            done.append((key, f"failed ({ctx.config.photos.pins.get(key) or query}): {exc}"))
     return done, len(missing_photos(ctx, conn))
 
 
@@ -1971,14 +2003,14 @@ def run_fetch_photos(ctx: Context, conn: sqlite3.Connection, dest: str | None, f
     musts = {r.destination: photo_must(ctx, r) for r in routes.all_routes(conn, ctx.config.routes)}
     client = PixabayClient(ctx.secrets.pixabay_api_key)
     done = []
+    pins = ctx.config.photos.pins
     for key, query in targets.items():
-        if not force and db.get_photo(conn, key) is not None:
+        if key in pins and pins[key] is None:
+            done.append((key, "no photo (photos.pins)"))
+        elif not force and photo_current(ctx, conn, key):
             done.append((key, "cached"))
-            continue
-        photo = fetch_photo(client, key, query, ctx.photos_dir, pick=pick, must=musts.get(key))
-        photo_files(ctx).put(ctx.photos_dir / photo.file_path)
-        db.upsert_photo(conn, photo)
-        done.append((key, f"{photo.photographer} ({photo.source_url})"))
+        else:
+            done.append((key, _store_photo(ctx, conn, client, key, query, musts.get(key), pick)))
     return done
 
 

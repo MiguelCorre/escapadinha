@@ -105,8 +105,8 @@ docker compose -f docker/probe/compose.yaml run --rm probe run    # the same pro
 uv run escapadinha detect                  # latest run: low prices + promotion candidates per route; expires queued deals that aren't candidates today (D40)
 uv run escapadinha enrich                  # latest run: baggage, selling agency and exact found time for its low prices and candidates (GraphQL, D43)
 uv run escapadinha stats LIS-LON           # history size, min/max, current median
-uv run escapadinha photos fetch            # one Pixabay photo per destination (cached)
-uv run escapadinha photos fetch --dest LON --force --pick 2   # swap a photo you don't like
+uv run escapadinha photos fetch            # one Pixabay photo per destination (cached); the pinned one when config has a pin
+                                           # to swap a photo you don't like: its number in config.yaml `photos.pins` (D80)
 uv run escapadinha render deals            # renders deals with status 'new' → 'rendered'
 uv run escapadinha render deals --deal-id 12
 uv run escapadinha render guide voos-baratos-dicas
@@ -167,8 +167,15 @@ preços aparecem raramente" when a route has no recent price and fewer than
 passenger count is never a price: it has no "€" and no `data-obs`.
 
 **Photos:** every destination of an active route gets a Pixabay photo automatically (query:
-`photos.queries` override, else the English city name), at most `photos.max_per_run` (40) per
-discovery or run, so ~160 destinations take four runs. Failures are retried next time.
+`photos.queries` override, else the English city name), at most `photos.max_per_run` (20) per
+discovery or run, so ~160 destinations take eight runs. Failures are retried next time.
+**To choose a photo by hand (D80)**, put its Pixabay number (the end of the photo's page URL,
+`https://pixabay.com/photos/…-<number>/`) in `photos.pins`, for example `BCN: 4940349`; `null`
+means that Pixabay has no true photo of the place, so it shows none. The next run after the merge
+fetches the pinned photo, stores its credit and publishes it, for destinations with dormant routes
+too; while a pinned photo can't be fetched, the photo there was stays and the run says so.
+`photos fetch --force` on a PC is not a way to swap one: it writes that PC's database, not the
+one the pipeline publishes from.
 The slides use it, and so does the site (D79): `site build` writes a 720 × 900 and a 192 × 192
 WebP per destination (`website/images.py`), converted once and kept under `photos-web/`. A photo
 nobody has, or that is not a readable picture, becomes a cobalt placeholder and is named in the
@@ -358,7 +365,8 @@ own `enrich` run (`escapadinha enrich` prints "N GraphQL requests, M of K offers
 - `demand` (D45): `since_months` (36: how much of Eurostat's monthly series to ask for; it lags
   about two years) and `thin_pax_month` (5000: below it a route without a recent price says
   "rota com pouca procura"; exported as `meta.demand.thin_pax_month`).
-- `photos`: `queries` (Pixabay search per destination code) and `max_per_run` (40).
+- `photos`: `queries` (Pixabay search per destination code), `pins` (the photo chosen by hand per
+  destination code: its Pixabay number, or `null` for none, D80) and `max_per_run` (20).
 - `posting` (D32): `instagram_slots` (Lisbon time, default `09:00`, `13:00`, `19:00`),
   `max_per_day` (3 Instagram posts per Lisbon day), `max_check_age_hours` (6: a due post waits
   until a recheck or the approval verified the price this recently), `max_attempts` (5 publisher
@@ -1377,7 +1385,7 @@ nothing changes: the database is `data/escapadinha.db` and objects live under `d
 | `locks/run` | The run lock: `{owner, expires_at}` |
 | `review/events/pending/`, `review/events/archive/<YYYY-MM>/` | Review decisions waiting / applied or refused (D26) |
 | `review/snapshot.json`, `review/slides/<id>/` | The review queue for any UI, written by every run (D26) |
-| `photos/<destination>.jpg` | The Pixabay photo cache (`assets/photos/`), uploaded when fetched (D25) |
+| `photos/<destination>-<number>.jpg` | The Pixabay photo cache (`assets/photos/`), uploaded when fetched (D25); the number is the photo's on Pixabay (D80; `<destination>.jpg` before it) |
 | `photos-web/<destination>-<hash>.webp` | The site's version of each photo (720 × 900), made once (D79) |
 | `output/<date>/<deal or guide folder>/…` | Rendered slides, caption, meta (`output/`), uploaded when rendered (D25) |
 
@@ -1577,7 +1585,7 @@ the YAML guides below only feed the Instagram carousel (`render guide`); the old
 `/guias/<slug>/` URLs 301 to the tip naming them in `legacy_path`. Add `content/guides/<slug>.yaml` with a title, 3–8 tips, CTA, caption and hashtags (see the
 sample). Guides are hand-written. Set `reviewed: true` after checking the facts; the CLI
 warns until then. `photo_destination` picks a cached photo (for example `LIS`; add its
-query under `photos.queries` and run `photos fetch --dest LIS`).
+number under `photos.pins`, or a query under `photos.queries`, and run `photos fetch --dest LIS`).
 
 ## Fonts and branding
 

@@ -582,3 +582,81 @@ photos:
     CUN: Cancun beach Mexico
     ALC: Alicante coast harbor
     ANK: Anitkabir Ankara
+  # The photo chosen by hand for a destination (D80): its Pixabay number, the end of the
+  # photo's page URL (https://pixabay.com/photos/<number>/). It wins over the search and
+  # `queries`. To swap a photo, change its number here: the next run fetches it, also for a
+  # destination with dormant routes only. `null` = Pixabay has no true photo of the place, so
+  # it shows none (the site draws its placeholder). Reviewed on 2026-12-21, all 160 of them.
+  pins:
+    # Wrong place, or no recognisable place
+    FNC: 3104494    # Funchal
+    NAP: 5218565    # Naples
+    BUH: 917369     # Bucharest
+    ORK: 2199757    # Cork
+    GDN: 2939799    # Gdansk
+    RMO: 242451     # Chisinau
+    DLE: 230383     # Dole
+    BRS: 2647464    # Bristol
+    DUS: 1021013    # Dusseldorf
+    LPA: 7725783    # Las Palmas
+    LYS: 3598618    # Lyon
+    OVD: 6467851    # Asturias
+    XCR: 5155234    # Chalons-en-Champagne
+    BOD: 2732597    # Bordeaux
+    PDL: 3595382    # Ponta Delgada
+    TER: 3984917    # Terceira
+    HOR: 4365642    # Horta
+    PIX: 6709531    # Pico Island
+    SID: 2850434    # Sal
+    PXO: 3615664    # Porto Santo
+    FKB: 3257296    # Karlsruhe
+    RIO: 809756     # Rio de Janeiro
+    # Too dark, or night only
+    BCN: 4940349    # Barcelona
+    ALC: 4748224    # Alicante
+    ATH: 7836973    # Athens
+    SAO: 2278497    # Sao Paulo
+    TNG: 5887617    # Tangier
+    STR: 2109990    # Stuttgart
+    CUN: 2058564    # Cancun
+    CMN: 108673     # Casablanca
+    MLA: 4034472    # Malta
+    WAW: 934547     # Warsaw
+    YTO: 7432218    # Toronto
+    # Colourless, or badly cropped at 4:5 or 1:1
+    BER: 204772     # Berlin
+    FLR: 2112279    # Florence
+    NTE: 4910942    # Nantes
+    EIN: 1816246    # Eindhoven
+    BRU: 1539513    # Brussels
+    BEG: 4583965    # Belgrade
+    LIS: 8275994    # Lisbon
+    TRN: 6808827    # Turin
+    MIA: 4783309    # Miami
+    # Same faults on destinations with dormant routes only (their pages stay online)
+    AGA: 4440131    # Agadir
+    TUF: 1143657    # Tours
+    LCG: 1240351    # La Coruna
+    LRH: 77193      # La Rochelle
+    SMA: 3296979    # Santa Maria
+    ALG: 5822638    # Algiers
+    BLL: 943494     # Billund
+    NOC: 176256     # Knock
+    CVU: 9725453    # Corvo Island
+    FLW: 10389113   # Flores Island (Azores)
+    DSA: 341532     # Doncaster
+    HAJ: 328994     # Hannover
+    LBA: 4439151    # Leeds
+    SOU: 4526920    # Southampton
+    MAH: 4910753    # Menorca
+    BOH: 3990633    # Bournemouth
+    CCF: 526189     # Carcassonne
+    CWL: 3854143    # Cardiff
+    TUN: 1240602    # Tunis
+    PMO: 686207     # Palermo
+    LDY: 734963     # Derry
+    # No photo of the place on Pixabay: today's shows another city, or another island
+    EBU: null       # St Etienne
+    BVE: null       # Brive-La-Gaillarde
+    RDZ: null       # Rodez
+    GRW: null       # Graciosa Island

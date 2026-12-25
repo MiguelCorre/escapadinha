@@ -49,6 +49,7 @@ def ctx(tmp_path, monkeypatch):
     config["collector"]["daily_months_ahead"] = config["collector"]["months_ahead"]
     config["affiliate"]["projects"]["website"] = None
     config["site"]["search_widget"] = None   # the real widget carries the real Project
+    config["photos"]["pins"] = {}            # the photos chosen by hand (D80): test_photo_pins.py
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
     shutil.copytree(REPO / "assets", tmp_path / "assets",
                     ignore=shutil.ignore_patterns("photos"))   # logos + self-hosted fonts

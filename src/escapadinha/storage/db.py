@@ -981,6 +981,11 @@ def upsert_photo(conn: sqlite3.Connection, photo: Photo) -> None:
     conn.commit()
 
 
+def delete_photo(conn: sqlite3.Connection, destination: str) -> None:
+    conn.execute("DELETE FROM photos WHERE destination = ?", (destination,))
+    conn.commit()
+
+
 # --- routes -------------------------------------------------------------------
 
 ROUTE_OVERRIDES = ("direct_only", "min_nights", "max_nights", "max_transfers", "price_cap_eur")
