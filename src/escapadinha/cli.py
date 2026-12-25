@@ -270,7 +270,8 @@ def probe_run(limit: Annotated[int | None, typer.Option(help="Trips this run (de
         lambda: _ProbeSession(profile, headless=cfg.headless, engine_names=list(cfg.engines)),
         now=db.utcnow(), limit=cfg.max_trips if limit is None else limit,
         pause=(cfg.pause_seconds_min, cfg.pause_seconds_max), paused_hours=cfg.paused_hours,
-        enabled=cfg.enabled, engine_names=tuple(cfg.engines), clock=db.utcnow)
+        enabled=cfg.enabled, engine_names=tuple(cfg.engines),
+        promotions_only=tuple(cfg.promotions_only), clock=db.utcnow)
     console.print(summary.describe())
     if summary.status == "wall":
         raise typer.Exit(2)

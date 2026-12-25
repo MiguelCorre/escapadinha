@@ -4649,3 +4649,47 @@ survival (`escapadinha outcomes`) after two weeks. The other airlines still come
 
 **Tests:** `tests/test_hotlist.py`, `tests/test_ryanair.py`, `tests/test_airlines.py` (thinning),
 `tests/test_enrich.py` (v22, the cheapest offer), `web/test/format.test.ts`.
+
+## D82: Google's own error is a wall, and Google Flights is asked only about promotions (2026-12-25)
+
+**Context.** The first run that kept the page (D81) shows why the probe's Google Flights prices
+stopped: all 3 searches of 2026-12-25 21:10 read "No results returned. Oops, something went wrong.
+Reload" in place of the outbound or the return list. The page was read right; Google did not serve
+it. Kayak, in the same browser, answered all 3. The likely cause is volume (up to 480 searches a
+day, three pages each, and a share of answers that fell slowly from 68 % in October to 4 % that
+day), but Google's text does not say so.
+
+**Decision.**
+
+- **That error is a wall** (`google_flights.not_served` -> `Wall("not_served")`), read only where
+  the list or the options are missing. The engine stops at the first one and pauses for
+  `paused_hours`, like any wall (D48): no reload, no retry, no other way in.
+- **`probe.promotions_only: [google_flights]`**: Google Flights searches only open promotions'
+  trips. Its price shows nowhere else ("Também visto", the D65 rule), so the rotation's trips cost
+  most of the volume and gave the site nothing until one became a promotion. Kayak keeps the whole
+  list.
+
+**Consequence.** The D65 rule needed both engines, so it could not fire while Google Flights is
+paused: D83.
+
+**Tests:** `tests/test_probe.py`.
+
+## D83: The probe's rule asks Kayak alone, with a 10 EUR margin (2026-12-25)
+
+**Context.** D65 takes a cache promotion down only when both engines saw the trip clearly dearer.
+With Google Flights not answering (D82) it had stopped working, while Kayak answered every search.
+
+**Measured** (`docs/research/2026-12-25-probe-kayak-alone.md`, run 10097). Kayak alone at today's
+margins (10 % and 5 EUR) would have taken down 4 of 183 Ryanair controls whose price still held,
+Kayak being 6 to 9 EUR above in all four. At 10 % and 10 EUR: none of 183, 8 fires (as the two
+engines had), 5 of the 15 deals known stale, a median 13.7 h early. Against Ryanair's own price
+within 6 h, Kayak's median difference is -0.12 EUR; 0.6 % of 1228 pairs pass the new margins.
+
+**Decision.** `detector.probe_expiry`: `engines: [kayak]`, `min_rise_eur: 10`; the rest as in D65.
+`backtest.ProbeRule` replays a rule of one engine too, with the production function.
+
+**Limits.** 0 of 183 still allows a true rate of about 1.6 %. The controls are all Ryanair; Kayak's
+error on other airlines is not measured, and 4 of the 8 fires have no proof either way. While Kayak
+is paused by its own wall the rule does nothing.
+
+**Tests:** `tests/test_probe_expiry.py`, `tests/test_backtest_probe.py`.

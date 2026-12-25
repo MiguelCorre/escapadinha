@@ -267,7 +267,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   detector rule change: measure it with the backtest's `stays` preset first and update the note.
 - **Expiry time and kind (D56):** every expiry writes `deals.expired_at` and `expired_kind`
   (schema v19), one of `outcomes.EXPIRY_KINDS` (`gone` / `superseded` / `rules` /
-  `contradicted`, D65: both probe engines saw the trip clearly dearer; the SQL CHECK in
+  `contradicted`, D65: the rule's probe engines saw the trip clearly dearer; the SQL CHECK in
   `schema.sql` and `db.DEALS_V20`, the v20 rebuild of `deals`, is tested against it; a new kind
   is a new rebuild), set by the code path that expires the deal (`recheck.Recheck.kind`
   through `db.record_recheck`; the re-evaluation's `db.expire_deal`, always `superseded`, at its
@@ -427,7 +427,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   route page or a link; only `also_seen` (one entry per source and seller; Kayak names no seller:
   "Kayak · 44 €"). The probe never picks trips, logs in, spoofs anything or works around a wall:
   a `Wall` ends the run **for that engine** and pauses it (`probe/state.json` `engines.<name>`;
-  the others go on). Its only browser code is `probe/browser.ChromeSession` and the adapters
+  the others go on); Google's "something went wrong" in place of the flights is one
+  (`google_flights.not_served`, D82), and the engines in `probe.promotions_only` (Google Flights)
+  search only open promotions' trips. Its only browser code is `probe/browser.ChromeSession` and the adapters
   `google_flights.ChromeFlights` / `kayak.ChromeKayak` over it; the shared shapes live in
   `probe/engine.py`; parsers are pure over the page's texts and never guess. A new engine is a
   module with `ENGINE`/`SOURCE`/`LABEL`, pure parsers, `search(browser, …)` and an adapter,
@@ -436,7 +438,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - **The probe may take a cache promotion down, never put one up (D65):** one pure rule,
   `recheck.probe_contradiction(deal_obs, readings, cfg, now) -> Contradiction | None` (config
   `detector.probe_expiry`: `enabled`, `min_rise_pct`, `min_rise_eur`, `max_age_hours`,
-  `engines`), wired only by `pipeline.run_probe_expiry` (every open deal, approved too; readings
+  `engines`: Kayak alone at 10 % and 10 €, D83, `docs/research/2026-12-25-probe-kayak-alone.md`), wired only by `pipeline.run_probe_expiry` (every open deal, approved too; readings
   = every probe row of the trip, `db.trip_observations`, never `also_seen`'s newest per seller;
   `db.expire_deal(kind="contradicted", statuses=db.OPEN_STATUSES)`, `close_empty_promotions`;
   no run row) inside the CLI `detect` right after `run_reevaluate`, so before `run_auto_approve`,

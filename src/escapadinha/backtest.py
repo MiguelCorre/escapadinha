@@ -745,14 +745,14 @@ def _expiry_truth(deal: CacheDeal, t: datetime, limit: float) -> Truth | None:
 
 # --- the rules -------------------------------------------------------------------------------
 
-ENGINE_MODES = ("any", "both", gf_engine.SOURCE)
+ENGINE_MODES = ("any", "both", gf_engine.SOURCE, kayak_engine.SOURCE)
 
 
 @dataclass(frozen=True)
 class ProbeRule:
     """Expire the deal at the first recheck where the probe's latest search (per engine, no
     older than `max_age_hours`) is `pct` and `eur` above the deal's price: on `engines` "any"
-    engine, "both" engines, or Google Flights alone. `same_airport`: only searches that landed
+    engine, "both" engines, or one engine alone (its name). `same_airport`: only searches that landed
     at the deal's own airport (stricter than `also_seen`, which matches the city).
     `newer_than_price`: only searches made after the deal's price was found (a search from
     before a price drop cannot contradict the drop)."""
@@ -766,16 +766,20 @@ class ProbeRule:
 
     @property
     def shipped(self) -> bool:
-        """The shape of the production rule (D65): every engine, the deal's airport, searches
-        after the price was found."""
-        return self.engines == "both" and self.same_airport and self.newer_than_price
+        """The shape the production rule can have (D65, D83): every engine named must agree, at
+        the deal's airport, on searches after the price was found."""
+        return self.engines != "any" and self.same_airport and self.newer_than_price
+
+    @property
+    def engine_names(self) -> tuple[str, ...]:
+        """The engines asked: every one for "any" and "both", else the one named."""
+        return PROBE_ENGINES if self.engines in ("any", "both") else (self.engines,)
 
     @classmethod
     def from_config(cls, cfg: ProbeExpiryConfig) -> ProbeRule:
-        """The configured rule (D65), when it asks every probe engine (the backtest's "both")."""
-        if set(cfg.engines) != set(PROBE_ENGINES):
-            raise ValueError("the backtest replays the probe rule with every engine only")
-        return cls(cfg.min_rise_pct, cfg.min_rise_eur, cfg.max_age_hours, "both",
+        """The configured rule (D65, D83): every probe engine is the backtest's "both"."""
+        engines = "both" if set(cfg.engines) == set(PROBE_ENGINES) else cfg.engines[0]
+        return cls(cfg.min_rise_pct, cfg.min_rise_eur, cfg.max_age_hours, engines,
                    same_airport=True, newer_than_price=True)
 
     @property
@@ -813,7 +817,7 @@ def _shipped_fires(deal: CacheDeal, rule: ProbeRule, t: datetime,
     """The production rule's verdict (`recheck.contradicting`) on the searches usable at `t`."""
     usable = [x for x in deal.sightings() if x.usable_at <= t]
     return contradicting(deal.price, deal.airport, deal.found, deal.nonstop, usable,
-                         engines=PROBE_ENGINES, pct=rule.pct, eur=rule.eur, max_age=age,
+                         engines=rule.engine_names, pct=rule.pct, eur=rule.eur, max_age=age,
                          now=t) or ()
 
 

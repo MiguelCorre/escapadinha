@@ -27,7 +27,7 @@ from escapadinha.models import Deal, Observation
 # vanished, price stale); superseded: still there, but no longer a promotion by our rules
 # because of other data (a cheaper date is now the new low, the typical low moved or lost its
 # maturity); rules: the deal breaks a route rule (nights range, D52; nonstop or stop limit);
-# contradicted (D65): both probe engines recently saw the same trip clearly dearer than the
+# contradicted (D65): the probe engines the rule names (D83: Kayak) recently saw the same trip clearly dearer than the
 # cache's price (pipeline-owned, a cache-source deal only).
 EXPIRY_KINDS = ("gone", "superseded", "rules", "contradicted")
 

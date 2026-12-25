@@ -80,12 +80,14 @@ def paused_until(state: dict, now: datetime, engine: str | None = None) -> datet
 def run(store: ObjectStore, open_session: Callable[[], Session], *, now: datetime,
         limit: int, pause: tuple[float, float], paused_hours: int, enabled: bool = True,
         engine_names: tuple[str, ...] | None = None,
+        promotions_only: tuple[str, ...] = (),
         rng: random.Random | None = None,
         clock: Callable[[], datetime] | None = None) -> ProbeSummary:
     """`open_session` opens the browser (and the engines over it) only when there is something
     to search and at least one engine is not paused; its `engines` run in order on each trip.
     `engine_names` (config `probe.engines`) says which engines this run may use: when given, an
-    engine the session offers but the config does not name is skipped."""
+    engine the session offers but the config does not name is skipped. `promotions_only` (D82):
+    the engines asked only about open promotions' trips, not the rotation's."""
     rng = rng or random.Random()
     clock = clock or (lambda: now)
     if not enabled:
@@ -125,6 +127,9 @@ def run(store: ObjectStore, open_session: Callable[[], Session], *, now: datetim
             active = [e for e in engines if e.name not in walls]
             if not active:
                 break
+            active = [e for e in active if trip.reason == "promotion" or e.name not in promotions_only]
+            if not active:
+                continue
             if i:
                 active[0].pause(rng.uniform(*pause))
             for j, engine in enumerate(active):

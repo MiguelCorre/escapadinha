@@ -61,7 +61,7 @@ class Option:
 class Wall(RuntimeError):
     """The site asked for proof of humanity or stopped serving us: the run ends here for this
     engine, which pauses. `reason`: consent | unusual_traffic | captcha | press_and_hold |
-    blocked."""
+    blocked | not_served (the site's own error in place of the results, D82)."""
 
     def __init__(self, reason: str, detail: str = ""):
         super().__init__(f"{reason}: {detail}" if detail else reason)
