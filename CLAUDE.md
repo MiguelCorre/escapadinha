@@ -427,7 +427,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   route page or a link; only `also_seen` (one entry per source and seller; Kayak names no seller:
   "Kayak · 44 €"). The probe never picks trips, logs in, spoofs anything or works around a wall:
   a `Wall` ends the run **for that engine** and pauses it (`probe/state.json` `engines.<name>`;
-  the others go on). Its only browser code is `probe/browser.ChromeSession` and the adapters
+  the others go on); Google's "something went wrong" in place of the flights is one
+  (`google_flights.not_served`, D82), and the engines in `probe.promotions_only` (Google Flights)
+  search only open promotions' trips. Its only browser code is `probe/browser.ChromeSession` and the adapters
   `google_flights.ChromeFlights` / `kayak.ChromeKayak` over it; the shared shapes live in
   `probe/engine.py`; parsers are pure over the page's texts and never guess. A new engine is a
   module with `ENGINE`/`SOURCE`/`LABEL`, pure parsers, `search(browser, …)` and an adapter,

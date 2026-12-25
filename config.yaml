@@ -62,6 +62,9 @@ airlines:
 probe:
   enabled: true
   engines: [google_flights, kayak]
+  # Asked only about open promotions (D82): the only place their price shows, and Google stopped
+  # serving most searches at up to 480 a day. Kayak keeps the whole list.
+  promotions_only: [google_flights]
   max_trips: 10               # per run; 3 page loads a trip on Google Flights + 1 on Kayak ≈ 12–15 min
   pause_seconds_min: 20
   pause_seconds_max: 45

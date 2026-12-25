@@ -131,6 +131,7 @@ class ProbeConfig(BaseModel):
 
     enabled: bool = True
     engines: list[ProbeEngine] = ["google_flights", "kayak"]
+    promotions_only: list[ProbeEngine] = ["google_flights"]     # engines asked only about open promotions (D82)
     max_trips: int = Field(10, ge=0, le=60)              # trips per run (3 page loads each)
     pause_seconds_min: float = Field(20, ge=0)           # between trips, like a reader
     pause_seconds_max: float = Field(45, ge=0)

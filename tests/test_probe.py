@@ -5,6 +5,7 @@ import json
 import random
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
 import respx
 
 from escapadinha import pipeline, review_snapshot, site_data
@@ -105,11 +106,12 @@ class FakeFlights:
         self.step = "start"
         self.log: list[str] = []
         self.closed = False
+        self.body = "ok"
 
     def _view(self, name):
         if self.wall_at == name:
             return gf.View("https://www.google.com/sorry/index", "Sorry", "unusual traffic")
-        return gf.View("https://www.google.com/travel/flights?q=x", "Lisbon to London", "ok")
+        return gf.View("https://www.google.com/travel/flights?q=x", "Lisbon to London", self.body)
 
     def open(self, url):
         self.log.append(f"open {url[:40]}")
@@ -196,6 +198,35 @@ def test_a_search_that_finds_nothing_keeps_the_page_it_stopped_at():
     assert results.to_observations(doc).observations == []      # evidence, never a price
     found = gf.search(FakeFlights([ROW_CHEAP], [ROW_RETURN], [BOOK_AIRLINE]), "LIS", "STN", *days)
     assert "missed" not in results.record(trip_, found, NOW)
+
+
+OOPS = "Search results\nNo results returned.\nOops, something went wrong.\nReload"
+
+
+@pytest.mark.parametrize("outbound, inbound", [([], []), ([ROW_CHEAP], []), ([ROW_CHEAP], [ROW_RETURN])])
+def test_googles_own_error_in_place_of_the_flights_is_a_wall(outbound, inbound):
+    fake = FakeFlights(outbound, inbound, [])
+    fake.body = OOPS
+    with pytest.raises(gf.Wall) as wall:
+        gf.search(fake, "FAO", "NUE", date(2026, 11, 19), date(2026, 11, 22))
+    assert wall.value.reason == "not_served"
+    assert sum(line.startswith("open") for line in fake.log) == 1       # never reloaded
+    # the same words beside flights that did load stop nothing
+    fine = FakeFlights([ROW_CHEAP], [ROW_RETURN], [BOOK_AIRLINE])
+    fine.body = OOPS
+    assert gf.search(fine, "FAO", "NUE", date(2026, 11, 19), date(2026, 11, 22)).outcome == "ok"
+
+
+def test_an_engine_for_promotions_only_skips_the_rotations_trips(tmp_path):
+    store = LocalObjectStore(tmp_path / "objects")
+    plan = wanted.plan([(7, obs(oid=1))], [obs(destination="PAR", airport="BVA", oid=2)], cursor=0, limit=5)
+    store.put(wanted.KEY, json.dumps(wanted.to_json(plan, generated_at=NOW, run_id=9)).encode())
+    flights, kayak_ = FakeFlights([ROW_CHEAP], [ROW_RETURN], [BOOK_AIRLINE]), FakeKayak([KAYAK_CARD])
+    summary = runner.run(store, lambda: FakeSession(flights, kayak_, modules=(gf, kayak)), now=NOW,
+                         limit=10, pause=(0, 0), paused_hours=24, engine_names=("google_flights", "kayak"),
+                         promotions_only=("google_flights",), rng=random.Random(4))
+    assert summary.status == "ok"
+    assert [(e.name, e.searched) for e in summary.engines] == [("google_flights", 1), ("kayak", 2)]
 
 
 def trip():

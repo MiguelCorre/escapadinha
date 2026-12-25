@@ -4649,3 +4649,28 @@ survival (`escapadinha outcomes`) after two weeks. The other airlines still come
 
 **Tests:** `tests/test_hotlist.py`, `tests/test_ryanair.py`, `tests/test_airlines.py` (thinning),
 `tests/test_enrich.py` (v22, the cheapest offer), `web/test/format.test.ts`.
+
+## D82: Google's own error is a wall, and Google Flights is asked only about promotions (2026-12-25)
+
+**Context.** The first run that kept the page (D81) shows why the probe's Google Flights prices
+stopped: all 3 searches of 2026-12-25 21:10 read "No results returned. Oops, something went wrong.
+Reload" in place of the outbound or the return list. The page was read right; Google did not serve
+it. Kayak, in the same browser, answered all 3. The likely cause is volume (up to 480 searches a
+day, three pages each, and a share of answers that fell slowly from 68 % in October to 4 % that
+day), but Google's text does not say so.
+
+**Decision.**
+
+- **That error is a wall** (`google_flights.not_served` -> `Wall("not_served")`), read only where
+  the list or the options are missing. The engine stops at the first one and pauses for
+  `paused_hours`, like any wall (D48): no reload, no retry, no other way in.
+- **`probe.promotions_only: [google_flights]`**: Google Flights searches only open promotions'
+  trips. Its price shows nowhere else ("Também visto", the D65 rule), so the rotation's trips cost
+  most of the volume and gave the site nothing until one became a promotion. Kayak keeps the whole
+  list.
+
+**Consequence.** The D65 rule needs both engines, so it cannot fire while Google Flights is paused.
+Whether Kayak alone is right often enough is a detector rule change: measured with the backtest's
+`probe` preset before anything changes.
+
+**Tests:** `tests/test_probe.py`.

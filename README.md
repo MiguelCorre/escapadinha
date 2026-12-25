@@ -295,9 +295,11 @@ names no seller), in the same browser, one search at a time. The next pipeline r
 file as sources `google_flights` and `kayak`: **comparison sources**, never a candidate, a low
 price, a route page or a button; they show as "Também visto · Google Flights via eDreams · 55 €"
 and "Kayak · 44 €" next to a promotion, one entry per source and seller. A wall (consent page,
-"unusual traffic", captcha, Kayak's "press and hold") ends the run for that engine and pauses it
+"unusual traffic", captcha, Kayak's "press and hold", Google's own "something went wrong" in place
+of the flights, D82) ends the run for that engine and pauses it
 for a day (`probe/state.json`, per engine); the other engine goes on; nothing hides the probe and
-nothing retries around it. Since D50 the probe runs in a container on the same PC
+nothing retries around it. Since D82 Google Flights searches only the open promotions' trips
+(`probe.promotions_only`); Kayak searches the whole list. Since D50 the probe runs in a container on the same PC
 (`docker/probe/`): Google Chrome for Linux on a virtual display (headed, not headless), the
 profile in the volume `pontonomada-probe`, the code baked into the image (rebuild after a
 change), the R2 keys from `.env` at run time; the Windows task calls `docker compose run`.

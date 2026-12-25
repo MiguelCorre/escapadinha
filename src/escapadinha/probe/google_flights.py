@@ -102,6 +102,13 @@ def wall_reason(url: str, title: str, body: str) -> str | None:
     return None
 
 
+def not_served(view: View) -> bool:
+    """Google's own error in place of the flights ("No results returned. Oops, something went
+    wrong. Reload", every failed search read on 2026-12-25, D82). Read only where a list or the
+    options are missing: the same words beside flights that did load stop nothing."""
+    return "something went wrong" in view.body.lower()
+
+
 class Flights(Protocol):
     """What the search needs from a browser; `ChromeFlights` does it with Playwright, tests
     fake it."""
@@ -122,6 +129,13 @@ def _check(view: View) -> View:
     return view
 
 
+def _missed(view: View, rows: list[str]) -> Missed:
+    """The page a search stopped at; Google not serving it is a wall, never a reason to reload."""
+    if not_served(view):
+        raise Wall("not_served", view.url[:120])
+    return Missed.at(view, rows)
+
+
 def search(flights: Flights, origin: str, airport: str, departure: date, ret: date, *,
            step_pause: tuple[float, float] = (2.0, 5.0),
            rng: random.Random | None = None) -> Search:
@@ -132,16 +146,16 @@ def search(flights: Flights, origin: str, airport: str, departure: date, ret: da
     view = _check(flights.open(url))
     rows = flights.rows()
     if not any(parse_result(r) for r in rows):     # the page's other lists (passengers) are not results
-        return Search(url, None, None, (), "no_results", Missed.at(view, rows))
+        return Search(url, None, None, (), "no_results", _missed(view, rows))
     best = cheapest_nonstop(rows)
     if best is None:
-        return Search(url, None, None, (), "no_nonstop", Missed.at(view, rows))
+        return Search(url, None, None, (), "no_nonstop", _missed(view, rows))
     flights.pause(rng.uniform(*step_pause))
     view = _check(flights.click_row(best[0]))
     rows = flights.rows()
     back = cheapest_nonstop(rows)
     if back is None:
-        return Search(url, best[1], None, (), "no_return", Missed.at(view, rows))
+        return Search(url, best[1], None, (), "no_return", _missed(view, rows))
     flights.pause(rng.uniform(*step_pause))
     _check(flights.click_row(back[0]))
     flights.pause(rng.uniform(*step_pause))
@@ -149,7 +163,7 @@ def search(flights: Flights, origin: str, airport: str, departure: date, ret: da
     options = tuple(o for o in (parse_booking(lbl) for lbl in flights.booking_labels()) if o)
     if not options:
         return Search(url, best[1], back[1], (), "no_options",
-                      Missed.at(_check(flights.view()), flights.rows()))
+                      _missed(_check(flights.view()), flights.rows()))
     return Search(url, best[1], back[1], options, "ok")
 
 

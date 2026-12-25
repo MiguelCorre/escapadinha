@@ -12,7 +12,7 @@ Nunca fazem uma promoção sozinhos nem levam um botão de reserva.
 **Porquê no teu PC e não no GitHub:** com o teu IP de casa e um perfil real do Chrome, uma pesquisa
 de cada vez a ritmo humano é o que o Google espera de uma pessoa a comparar preços. A sonda não
 se esconde: sem plugins de disfarce, sem proxies, sem resolver captchas. Se o Google mostrar um
-muro (pedido de consentimento, "unusual traffic", captcha), a sonda pára ali e fica em pausa 24 h.
+muro (pedido de consentimento, "unusual traffic", captcha, ou o erro do próprio Google "something went wrong": `not_served`), a sonda pára ali e fica em pausa 24 h.
 
 ## O que precisas
 
