@@ -137,7 +137,9 @@ describe("pt-PT formats", () => {
 
   it("prints the baggage line only when known, never a guess (D43)", () => {
     expect(baggageText(true)).toBe("com mala de porão incluída");
-    expect(baggageText(false)).toBe("só bagagem de mão");
+    expect(baggageText(false)).toBe("sem mala de porão");
+    expect(baggageText(false, true)).toBe("sem mala de porão, só uma mala pequena debaixo do banco");
+    expect(baggageText(null, true)).toBeNull();
     expect(baggageText(null)).toBeNull();
     expect(baggageText(undefined)).toBeNull();
   });

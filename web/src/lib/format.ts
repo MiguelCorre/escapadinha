@@ -284,12 +284,14 @@ export function nights(n: number): string {
   return count(n, "noite", "noites");
 }
 
-/** The baggage line (D43): true -> "com mala de porão incluída", false -> "só bagagem de mão";
+/** The baggage line (D43): true -> "com mala de porão incluída", false -> "sem mala de porão"
+ * (`ownFare`, an airline's own basic fare, D81: also the one small bag it does include);
  * unknown (null or absent) -> null, so the page prints no line rather than guessing. Same words
  * as the pipeline's i18n_pt.BAGGAGE (captions and slides). */
-export function baggageText(baggage: boolean | null | undefined): string | null {
+export function baggageText(baggage: boolean | null | undefined, ownFare = false): string | null {
   if (baggage == null) return null;
-  return baggage ? "com mala de porão incluída" : "só bagagem de mão";
+  if (baggage) return "com mala de porão incluída";
+  return ownFare ? "sem mala de porão, só uma mala pequena debaixo do banco" : "sem mala de porão";
 }
 
 /** A trip's stops (the most in either direction): 0 -> "voos diretos", 1 -> "1 escala"; unknown

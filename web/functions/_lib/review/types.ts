@@ -93,7 +93,7 @@ export interface SnapshotDeal {
   /** Stops each way (null: unknown); absent from snapshots made before they were added. */
   transfers?: number | null;
   return_transfers?: number | null;
-  /** GraphQL enrichment (D43): the selling agency and the baggage line ("só bagagem de mão"),
+  /** GraphQL enrichment (D43): the selling agency and the baggage line ("sem mala de porão"),
    * null when the offer had no match; absent from older snapshots. */
   gate?: string | null;
   /** D47: the price source of the deal (travelpayouts, ryanair) and its name on pages; absent in

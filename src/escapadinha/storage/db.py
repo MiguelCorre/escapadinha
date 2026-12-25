@@ -15,7 +15,7 @@ from escapadinha.models import Deal, Observation, Photo, Post, Promotion
 if TYPE_CHECKING:
     from escapadinha.demand import Demand
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 # Tracked links per (observation, Travelpayouts Project) for low prices on the website (D24):
 # created once through the partner links API, kept in the database because it is synced to
@@ -345,15 +345,17 @@ def insert_observations(conn: sqlite3.Connection, run_id: int,
                    run_id, last_run_id, source, origin, destination, origin_airport,
                    destination_airport, departure_date, return_date, nights, price, currency,
                    airline, flight_number, transfers, return_transfers, deep_link, fetched_at,
-                   last_seen_at, found_date, departure_at, return_at, dedup_key, gate, found_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   last_seen_at, found_date, departure_at, return_at, dedup_key, gate, found_at,
+                   with_baggage)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT (dedup_key) DO NOTHING""",
             (run_id, run_id, o.source, o.origin, o.destination, o.origin_airport,
              o.destination_airport, o.departure_date.isoformat(), o.return_date.isoformat(),
              o.nights, o.price, o.currency, o.airline, o.flight_number, o.transfers,
              o.return_transfers, o.deep_link, seen, seen,
              o.found_date.isoformat() if o.found_date else None, o.departure_at, o.return_at,
-             o.dedup_key, o.gate, _ts(o.found_at) if o.found_at else None),
+             o.dedup_key, o.gate, _ts(o.found_at) if o.found_at else None,
+             None if o.with_baggage is None else int(o.with_baggage)),
         ).rowcount
         if inserted:
             new += 1
@@ -460,6 +462,33 @@ def route_history(conn: sqlite3.Connection, origin: str, destination: str, *,
         (origin, destination, _ts(since), exclude_run_id),
     )
     return [_row_to_observation(r) for r in rows]
+
+
+def thin_airline_history(conn: sqlite3.Connection, source: str, *, before: datetime) -> int:
+    """Keep one row per trip and found day, the cheapest, among `source`'s offers last seen before
+    `before` (D81): the detector's typical low reads each day's cheapest price, so the dearer
+    prices the same trip had that day add only size to a database every run downloads. Rows a
+    deal or a partner link points to stay. The payloads stay in the run archive. Returns how
+    many rows left."""
+    gone = conn.execute(
+        """DELETE FROM price_observations WHERE id IN (
+               SELECT id FROM (
+                   SELECT id, ROW_NUMBER() OVER (
+                       PARTITION BY origin, destination, destination_airport, departure_date,
+                                    return_date, found_date ORDER BY price, id) AS place
+                   FROM price_observations WHERE source = ? AND last_seen_at < ?)
+               WHERE place > 1)
+           AND id NOT IN (SELECT observation_id FROM deals)
+           AND id NOT IN (SELECT baseline_lowest_obs_id FROM deals
+                          WHERE baseline_lowest_obs_id IS NOT NULL)
+           AND id NOT IN (SELECT baseline_highest_obs_id FROM deals
+                          WHERE baseline_highest_obs_id IS NOT NULL)
+           AND id NOT IN (SELECT rendered_observation_id FROM deals
+                          WHERE rendered_observation_id IS NOT NULL)
+           AND id NOT IN (SELECT observation_id FROM partner_links)""",
+        (source, _ts(before))).rowcount
+    conn.commit()
+    return gone
 
 
 def airline_airport_counts(conn: sqlite3.Connection, airline: str, *,
@@ -1356,6 +1385,10 @@ MIGRATIONS[20] = [_rebuild_deals]
 # recheck's, D53) renders the slides again.
 MIGRATIONS[21] = ["ALTER TABLE deals ADD COLUMN rendered_observation_id INTEGER "
                   "REFERENCES price_observations(id)"]
+# D81: an airline source's own fare is the basic one, without a checked bag (ryanair.BAG_POLICY):
+# the rows stored before the collector said so get the same value.
+MIGRATIONS[22] = ["UPDATE price_observations SET with_baggage = 0 "
+                  "WHERE source = 'ryanair' AND with_baggage IS NULL"]
 
 
 def expiries_backfilled_before(conn: sqlite3.Connection) -> datetime | None:

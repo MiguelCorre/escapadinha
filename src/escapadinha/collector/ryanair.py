@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import calendar
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 import httpx
 
 from escapadinha.collector.base import Fetched
+from escapadinha.collector.hotlist import Group
 from escapadinha.collector.travelpayouts import RateLimiter
 from escapadinha.models import Observation, RouteRules
 from escapadinha.storage.db import utcnow
@@ -34,10 +35,14 @@ SOURCE = "ryanair"
 AIRLINE_SOURCES = frozenset({SOURCE})
 AIRLINE = "FR"
 SELLER = "Ryanair"
+# The fare finder prices the basic fare: "All our fares include one small personal bag" (40 × 30 ×
+# 20 cm, under the seat); cabin trolleys and checked bags are paid options. Read 2026-12-25 (D81).
+BAG_POLICY = "https://help.ryanair.com/hc/en-gb/articles/12888036565521-Ryanair-s-Bag-Policy"
 API_URL = "https://www.ryanair.com/api/farfnd/v4/roundTripFares"
 BOOKING_URL = "https://www.ryanair.com/pt/pt/trip/flights/select"
 MARKET = "pt-pt"
 CURRENCY = "EUR"
+MAX_PAGES = 4         # pages of one group's answer (D81); up to 24 airports came in one
 
 
 class RyanairError(RuntimeError):
@@ -54,12 +59,15 @@ def month_end(month: date) -> date:
     return month.replace(day=calendar.monthrange(month.year, month.month)[1])
 
 
-def request_params(origin: str, airport: str, month: date, rules: RouteRules) -> dict:
-    """One request: every outbound day of `month`, returns `min_nights`–`max_nights` later."""
+def request_params(origin: str, airport: str | Sequence[str], month: date, rules: RouteRules) -> dict:
+    """One request: every outbound day of `month`, returns `min_nights`–`max_nights` later, to
+    one airport or to a list of them (D81: the same fares as one request per airport)."""
+    arrival = ({"arrivalAirportIataCode": airport} if isinstance(airport, str)
+               else {"arrivalAirportIataCodes": ",".join(airport)})
     start, end = month.replace(day=1), month_end(month)
     return {
         "departureAirportIataCode": origin,
-        "arrivalAirportIataCode": airport,
+        **arrival,
         "outboundDepartureDateFrom": start.isoformat(),
         "outboundDepartureDateTo": end.isoformat(),
         "inboundDepartureDateFrom": (start + timedelta(days=rules.min_nights)).isoformat(),
@@ -159,15 +167,32 @@ def parse_fares(payload: dict, *, origin: str, destination: str, airport: str,
             departure_at=departure_at,
             return_at=return_at,
             gate=SELLER,
+            with_baggage=False,      # the fare finder's fare is the basic one (BAG_POLICY)
             found_at=found_at,
         ))
     return out
 
 
+def parse_group(payload: dict, group: Group, *, fetched_at: datetime) -> list[Observation]:
+    """The Observations of an answer for a group of pairs: each fare goes to the pair whose
+    airport it lands at, under that route's rules; a fare to any other airport is dropped."""
+    fares = payload.get("fares")
+    if not isinstance(fares, list):
+        raise RyanairError("unexpected payload: no `fares` list", kind="api")
+    landing: dict[str, list[dict]] = {}
+    for fare in fares:
+        airport = ((fare.get("outbound") or {}).get("arrivalAirport") or {}).get("iataCode")
+        landing.setdefault(airport, []).append(fare)
+    return [o for p in group.pairs
+            for o in parse_fares({"fares": landing.get(p.airport, [])}, origin=group.origin,
+                                 destination=p.route.destination, airport=p.airport,
+                                 fetched_at=fetched_at, rules=p.route.rules)]
+
+
 class RyanairSource:
-    """`fetch_fares` is the collector's entry: one request per (origin, airport, month). It is
-    not a `PriceSource` (those take a city code): the hot list runner and the live check pass
-    the airport the fares are for."""
+    """`fetch_group` is the collector's entry: one request per group of airport pairs and month
+    (D81); `fetch_fares` asks one pair (the live check of a promotion). It is not a
+    `PriceSource` (those take a city code): both take the airports the fares are for."""
 
     name = SOURCE
 
@@ -191,6 +216,25 @@ class RyanairSource:
             "source": SOURCE, "origin": origin, "destination": destination, "airport": airport,
             "month": month.strftime("%Y-%m"), "fetched_at": fetched_at.isoformat(),
             "params": params, "payload": payload})
+
+    def fetch_group(self, group: Group, month: date) -> Fetched:
+        """Every pair of the group for one month (D81): one request, plus one per further page when
+        the answer is cut (`nextPage`). An answer still cut after `MAX_PAGES` is an error, never
+        a short answer: fares left out would read as fares that are gone."""
+        params = request_params(group.origin, group.airports, month, group.rules)
+        payload = self._get(params)
+        fetched_at = self._now()
+        pages, page = [payload], payload.get("nextPage")
+        while page is not None:
+            if len(pages) == MAX_PAGES:
+                raise RyanairError(f"more than {MAX_PAGES} pages", kind="api")
+            pages.append(self._get(params | {"pageNumber": page}))
+            page = pages[-1].get("nextPage")
+        observations = [o for p in pages for o in parse_group(p, group, fetched_at=fetched_at)]
+        return Fetched(observations, {
+            "source": SOURCE, "origin": group.origin, "airports": list(group.airports),
+            "month": month.strftime("%Y-%m"), "fetched_at": fetched_at.isoformat(),
+            "params": params, "payload": payload, "more_pages": pages[1:]})
 
     def _get(self, params: dict) -> dict:
         if self._limiter:
@@ -218,5 +262,5 @@ def pause_until(blocked_at: datetime, hours: int) -> datetime:
 
 
 __all__ = ["AIRLINE", "API_URL", "RyanairError", "RyanairSource", "SELLER", "SOURCE",
-           "booking_url", "parse_fares", "pause_until", "request_params", "user_agent"]
+           "booking_url", "parse_fares", "parse_group", "pause_until", "request_params", "user_agent"]
 

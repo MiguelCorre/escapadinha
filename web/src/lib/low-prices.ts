@@ -46,7 +46,7 @@ export interface LowPriceView {
   nights: string;             // "3 noites"
   airline: string | null;     // "Ryanair"
   stops: string | null;       // "voos diretos", "1 escala"; null when unknown
-  baggage: string | null;     // "só bagagem de mão"; null when unknown (no line, D43)
+  baggage: string | null;     // "sem mala de porão"; null when unknown (no line, D43)
   airport: string | null;     // "Beauvais (BVA)"
   remote: boolean;
   foundOn: string | null;     // the traveller's found time (found_at, D59) or day (found_date)
@@ -79,7 +79,7 @@ export function lowPriceView({ row, more }: LowPriceItem, places: Places): LowPr
     dates: `${shortDate(dep)} → ${shortDate(ret)}`, nights: nights(daysBetween(dep, ret)),
     airline: seller,
     stops: stopsText(stops),
-    baggage: baggageText(baggage),
+    baggage: baggageText(baggage, linkKind === "airline"),
     airport: airport ? (known ? `${known.name} (${airport})` : airport) : null,
     remote,
     foundOn: foundAt(foundAtUtc, found),
