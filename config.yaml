@@ -35,19 +35,22 @@ collector:
 # The airlines' own fare finders next to the Aviasales cache (DECISIONS D47): live prices,
 # minutes old, for the carriers whose fares reach the cache slowest (Ryanair: 34 % of our
 # offers). Never a bulk collector: each run asks the months of the open promotions on that
-# airline, then the next max_requests_per_run (airport pair, month) tasks of a rotation over every
-# pair the cache has shown for the airline, busiest route first (D45). One plain request at a time
+# airline, then the next tasks of a rotation over every airport pair the cache has shown for the
+# airline, at most max_requests_per_run in all; a request asks pairs_per_request airports from one
+# origin, with one nights range, for one month (D81). One plain request at a time
 # with a user-agent that names the site, no retries, and never a step around a bot wall: the first
 # 403, 429 or challenge page pauses the source for blocked_hours (meta airlines.<source>.blocked;
 # `escapadinha airlines` shows it). Wizz Air sits behind an AWS WAF challenge (2026-10-24): not here.
 airlines:
   ryanair:
     enabled: true
-    max_requests_per_run: 20    # ~960 requests a day at 48 runs: every pair-month about twice a day
+    max_requests_per_run: 20    # ~960 requests a day at 48 runs, as before D81: every pair-month every hour or two
+    pairs_per_request: 24       # D81: airports in one request; the answer is cut in pages past some number
     requests_per_minute: 20
     blocked_hours: 24
     lookback_days: 90           # offers this old name the pairs (origin, destination airport)
-    answer_hours: 24            # D69: a pair-month's newest answer stays a price of now this long (a rotation takes ~13 h)
+    answer_hours: 6             # D69: a pair-month's newest answer stays a price of now this long (a rotation takes 1-2 h, D81)
+    every_price_days: 14        # D81: days before this keep each trip's cheapest price of the day only
 
 # The browser probe on Miguel's PC (DECISIONS D48, D49, docs/runbooks/sonda.md): Google Flights
 # and Kayak read like a person for the trips the pipeline lists (probe/wanted.json: open

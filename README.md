@@ -95,7 +95,7 @@ uv run escapadinha routes discover         # find direct routes from the 6 airpo
 uv run escapadinha routes discover --dry-run --no-photos   # show what would change, store nothing
 uv run escapadinha routes list             # every route + active/dormant counts per origin (pt-PT)
 uv run escapadinha collect                 # routes with prices × 3 departure months; the day's first run from 06:00 Lisbon: every active route × 6 (D42)
-uv run escapadinha airlines                # Ryanair's fare finder for the hot list: open promotions' months on Ryanair first, then the next 20 pair-months of the rotation (D47)
+uv run escapadinha airlines                # Ryanair's fare finder for the hot list: open promotions' months on Ryanair first, then the rotation, up to 24 airports a request (D47, D81)
 uv run escapadinha recheck                 # re-verifies open deals against the latest run, each at its own source
 uv run escapadinha probe setup             # PC only (D48): the probe's own Chrome profile, consent declined once on Google Flights and Kayak
 uv run escapadinha probe run               # PC only: Google Flights, then Kayak (D49), for the trips in probe/wanted.json → probe/results/ (docs/runbooks/sonda.md)
@@ -237,15 +237,16 @@ The cache reaches us a median 12.5 h after a traveller found a fare (research 20
 Ryanair's own fare finder (`farfnd/v4/roundTripFares`, the JSON behind ryanair.com's Fare
 Finder) answers in under half a second with the cheapest round trip per departure day, live, so
 right after every collection `run_airlines` asks it for a **hot list**: the months of the open
-promotions on Ryanair flights first, then the next `airlines.ryanair.max_requests_per_run` (airport
-pair, month) tasks of a rotation over every pair the cache has shown a Ryanair fare for
-(busiest route first). Its offers are stored like any other (`source` `ryanair`, `gate`
+promotions on Ryanair flights first, then a rotation over every airport pair the cache has shown a
+Ryanair fare for, at most `airlines.ryanair.max_requests_per_run` requests in all. One request asks
+up to `pairs_per_request` (24) airports from one origin, with one nights range, for one month
+(D81): the fares are the ones a request per airport gives. Its offers are stored like any other (`source` `ryanair`, `gate`
 `Ryanair`, `found_at` = Ryanair's own `priceUpdated`, the link to ryanair.com for the dates) under
 their own run row (scope `airlines`), and detection reads them with the collection's.
 
 The site reads every pair-month's **newest answer**, not only the latest run's (D69): the
-rotation takes about 13 hours, so a route's cheapest price and calendar use the answer each
-pair-month last gave, for `airlines.ryanair.answer_hours` (24) at most
+rotation takes several runs (about 2 hours expected since D81, 15.5 measured before), so a
+route's cheapest price and calendar use the answer each pair-month last gave, for `airlines.ryanair.answer_hours` (6) at most
 (`pipeline.latest_offers`, `db.newest_answers`). `uv run python scripts/airline_answers.py
 <copy.db>` measures both readings on a database copy, read-only
 (`docs/research/2026-12-04-airline-answers.md`).
@@ -257,6 +258,11 @@ The home page has a route finder under its heading (D71): a departure airport an
 destination open that route's page (`web/src/lib/route-finder.ts`, `RouteFinder.astro`). It is
 ours, with no price and no third party; the partner's search widget stays on route and
 destination pages (D34).
+
+Ryanair's fare finder prices its basic fare, so its offers are stored without a checked bag and
+the site says "sem mala de porão, só uma mala pequena debaixo do banco" (D81, `ryanair.BAG_POLICY`).
+Days older than `every_price_days` (14) keep each trip's cheapest price of the day only
+(`db.thin_airline_history`): what the typical low reads, without the size.
 
 Ryanair's own offers are low-price rows too (D70), under the same rule as the cache's (one
 offer per trip, the cheapest). Such a row's button opens ryanair.com ("Ver voo na Ryanair")
@@ -309,9 +315,11 @@ fallback is the airline, the local dates and a value that rounds to the price). 
 `with_baggage`, `baggage_code` (`0PC` = no checked bag), `gate` (the selling agency) and
 `found_at` (exact UTC time a traveller found it) on `price_observations` (schema v14). Rows
 that disagree leave a field unknown; no row leaves all four null and nothing is printed: the
-baggage line ("só bagagem de mão" / "com mala de porão incluída") appears in captions, the
+baggage line ("sem mala de porão" / "com mala de porão incluída") appears in captions, the
 WhatsApp text, the slides, promotion pages and low-price rows only when known, the agency only
-on the review pages. Prices never change. Answers are archived like the REST ones, under their
+on the review pages. Since D81 it also asks about each route's cheapest price of now when it is
+the cache's (after the candidates and the low prices, at most once a day per offer), and the
+route page prints its baggage. Prices never change. Answers are archived like the REST ones, under their
 own `enrich` run (`escapadinha enrich` prints "N GraphQL requests, M of K offers matched").
 `paging.limit` is capped at 400 by the API; the cheapest rows come first.
 

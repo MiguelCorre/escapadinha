@@ -223,8 +223,7 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
         offers = by_route.get(route.key, [])
         fresh = [o for o in detector.eligible(offers, route.rules)
                  if detector.is_fresh(o, cfg.detector, now)]
-        cheapest[route.key] = min(fresh, key=lambda o: (o.price, o.departure_date, o.id),
-                                  default=None)
+        cheapest[route.key] = detector.cheapest_fresh(offers, cfg.detector, now, route.rules)
         calendars[route.key] = _calendar(fresh, today)
         # An airline's own offer (D47) is a row like the cache's (D70): the rule keeps one
         # offer per trip, the cheapest, and the row says its link kind (`_low_row`).
@@ -417,7 +416,7 @@ def _offer(o: Observation) -> dict:
             "return_transfers": o.return_transfers,
             "arrival_airport": _code(o.destination_airport),
             "found_date": _day(o.found_date), "fetched_at": db.utc_iso(o.fetched_at),
-            "baggage": o.with_baggage,          # from the GraphQL match only, null = unknown (D43)
+            "baggage": o.with_baggage,          # the GraphQL match (D43) or the airline's own fare (D81)
             # D59: the exact time a traveller found it (GraphQL, D43; the airline's own, D47),
             # null when only the day is known. The page prints the hour and the browser "há x h".
             "found_at": db.utc_iso(o.found_at)}

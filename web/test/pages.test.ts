@@ -75,7 +75,7 @@ describe("home page", () => {
     expect(text(card)).toContain("−43%");
     expect(text(card)).toContain("sex, 12 fev → seg, 15 fev · 3 noites");
     expect(text(card)).toContain("01/11/2026");
-    expect(text(card.querySelector("[data-flight]")!)).toBe("Wizz Air · só bagagem de mão");   // known (D43)
+    expect(text(card.querySelector("[data-flight]")!)).toBe("Wizz Air · sem mala de porão");   // known (D43)
   });
 
   it("lists the expired promotions one per route, the most recent, with the route's count (D60)", () => {
@@ -187,7 +187,7 @@ describe("live promotion page", () => {
   it("leads with the one-line summary and lists routes, best months, publication and how to book (D46)", () => {
     const d = doc();
     const summary = d.querySelector("main [data-summary]")!;
-    expect(text(summary)).toBe("Voos diretos por 58 € ida e volta, com a Wizz Air, só bagagem de mão.");
+    expect(text(summary)).toBe("Voos diretos por 58 € ida e volta, com a Wizz Air, sem mala de porão.");
     expect(text(summary.querySelector('[data-obs="71428"]')!)).toBe("58\u00a0€");
     const body = text(d.querySelector("main")!);
     expect(body).toContain("Porto – Milão (MXP) – Porto");

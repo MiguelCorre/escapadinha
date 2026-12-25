@@ -155,7 +155,7 @@ describe("resultsHtml", () => {
     noBag[12] = false;
     const doc = parse(resultsHtml(explore([withBag, noBag, ...ROWS], NO_FILTERS, PONTES), places));
     expect(doc.querySelector('li[data-obs="8"]')!.textContent).toContain("com mala de porão incluída");
-    expect(doc.querySelector('li[data-obs="9"]')!.textContent).toContain("só bagagem de mão");
+    expect(doc.querySelector('li[data-obs="9"]')!.textContent).toContain("sem mala de porão");
     const unknown = doc.querySelector('li[data-obs="4"]')!.textContent!;        // FNC: no 13th value
     expect(unknown).not.toContain("bagagem");
     expect(unknown).not.toContain("mala");

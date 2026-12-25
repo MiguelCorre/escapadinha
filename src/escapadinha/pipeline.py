@@ -305,8 +305,8 @@ def ryanair_source(ctx: Context) -> RyanairSource:
 def run_airlines(ctx: Context, conn: sqlite3.Connection,
                  now: datetime | None = None) -> AirlinesSummary | StepFailed:
     """Ryanair's fare finder for the hot list (D47): the open promotions' months on Ryanair
-    flights, then the next `max_requests_per_run` (airport pair, month) tasks of the rotation,
-    one request at a time. Its own run row (source `ryanair`, scope `airlines`): detection and
+    flights, then the next tasks of the rotation, at most `max_requests_per_run` in all, one
+    request at a time, each for a group of airport pairs (D81). Its own run row (source `ryanair`, scope `airlines`): detection and
     the recheck read its offers like the collection's (`observations_seen_since` the collection
     run, which is older). The first 403/429/challenge stops the pass and pauses the source for
     `blocked_hours`. Any other failed request is listed and the pass goes on. Never raises."""
@@ -325,7 +325,7 @@ def _hot_plan(ctx: Context, conn: sqlite3.Connection, now: datetime) -> hotlist.
              for _, o in db.open_deals(conn) if o.airline == ryanair.AIRLINE]
     cursor = int(db.get_meta_json(conn, AIRLINE_CURSOR.format(ryanair.SOURCE)).get("cursor", 0))
     return hotlist.plan(hotlist.pairs(active, seen), months=months, deal_trips=trips,
-                        cursor=cursor, limit=c.max_requests_per_run)
+                        cursor=cursor, limit=c.max_requests_per_run, size=c.pairs_per_request)
 
 
 class _Airlines(RunStep):
@@ -349,21 +349,21 @@ class _Airlines(RunStep):
         return None
 
     def run(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, now: datetime) -> None:
-        for pair, month in self.hot.tasks:
+        for group, month in self.hot.tasks:
             run.n_requests += 1
-            label = f"{pair.route.key}/{pair.airport} {month:%Y-%m}"
+            label = f"{group.origin}-{'/'.join(group.airports)} {month:%Y-%m}"
             try:
-                fetched = self.source.fetch_fares(pair.route.origin, pair.route.destination,
-                                                  pair.airport, month, rules=pair.route.rules)
+                fetched = self.source.fetch_group(group, month)
             except RyanairError as exc:
                 run.fail(label, exc)
                 if exc.kind == "blocked":
                     self.blocked, run.stopped = exc.status, True
                     break
                 continue
-            except Exception as exc:  # one pair-month must not lose the rest
+            except Exception as exc:  # one group must not lose the rest
                 run.fail(label, exc)
                 continue
+            run.n_requests += len(fetched.response["more_pages"])
             run.store(conn, fetched.response, fetched.observations)
 
     def finish(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, status: str,
@@ -376,6 +376,8 @@ class _Airlines(RunStep):
             status = "blocked"
         db.set_meta(conn, AIRLINE_CURSOR.format(self.name), json.dumps({"cursor": self.hot.cursor}))
         db.touch_routes_observed(conn, run.run_id)
+        db.thin_airline_history(conn, self.name, before=now - timedelta(
+            days=ctx.config.airlines.ryanair.every_price_days))
         return AirlinesSummary(self.name, run.run_id, status, run.n_requests, run.n_observations,
                                run.n_new, run.errors, self.hot, paused_until)
 
@@ -972,7 +974,7 @@ def graphql_client(ctx: Context) -> graphql.GraphQLClient:
 def enrich_targets(ctx: Context, conn: sqlite3.Connection, run_id: int,
                    now: datetime) -> list[Observation]:
     """The run's promotion candidates (open deals seen in it) first, then its low prices by
-    discount, without the offers already matched (`found_at` set): what `enrich_offers` asks
+    discount, then the offer each route page shows as its cheapest (D81), without the offers already matched (`found_at` set): what `enrich_offers` asks
     the GraphQL API about, in budget order."""
     run_obs = db.observations_seen_since(conn, run_id)
     by_id = {o.id: o for o in run_obs}
@@ -987,6 +989,7 @@ def enrich_targets(ctx: Context, conn: sqlite3.Connection, run_id: int,
         history = route_history(ctx, conn, route, now)
         ordered += [lp.observation for lp in
                     detector.low_prices(offers, history, ctx.config.detector, now, route.rules)]
+    ordered += _cheapest_to_enrich(ctx, conn, now)
     seen: set[int] = set()
     targets = []
     for o in ordered:
@@ -995,6 +998,37 @@ def enrich_targets(ctx: Context, conn: sqlite3.Connection, run_id: int,
         seen.add(o.id)
         targets.append(o)
     return targets
+
+
+ENRICH_ASKED = "enrich.asked"           # meta: {observation id: when its cheapest-offer query went out}
+ENRICH_ASK_AGAIN = timedelta(hours=24)
+
+
+def _cheapest_to_enrich(ctx: Context, conn: sqlite3.Connection, now: datetime) -> list[Observation]:
+    """Each active route's cheapest price of now ("Mais barato agora"), when it is the cache's and
+    its baggage is unknown (D81). An offer no GraphQL row matched is asked again only after
+    `ENRICH_ASK_AGAIN`: it is one per route on every run, unlike a candidate or a low price."""
+    asked = db.get_meta_json(conn, ENRICH_ASKED)
+    by_route: dict[str, list[Observation]] = {}
+    for o in comparable(latest_offers(ctx, conn, now)[1]):
+        by_route.setdefault(o.route_key, []).append(o)
+    out = []
+    for route in routes.active_routes(conn, ctx.config.routes):
+        best = detector.cheapest_fresh(by_route.get(route.key, []), ctx.config.detector, now,
+                                       route.rules)
+        if best is None or best.source != TravelpayoutsSource.name:
+            continue
+        last = asked.get(str(best.id))
+        if last is None or now - datetime.fromisoformat(last) >= ENRICH_ASK_AGAIN:
+            out.append(best)
+    return out
+
+
+def _remember_asked(conn: sqlite3.Connection, offers: list[Observation], now: datetime) -> None:
+    """Record the queries that went out, forgetting the ones past `ENRICH_ASK_AGAIN`."""
+    kept = {k: at for k, at in db.get_meta_json(conn, ENRICH_ASKED).items()
+            if now - datetime.fromisoformat(at) < ENRICH_ASK_AGAIN}
+    db.set_meta(conn, ENRICH_ASKED, json.dumps(kept | {str(o.id): now.isoformat() for o in offers}))
 
 
 def run_enrich(ctx: Context, conn: sqlite3.Connection, run_id: int | None = None,
@@ -1068,6 +1102,7 @@ class _Enrich(RunStep):
 
     def run(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, now: datetime) -> None:
         run.n_requests = len(self.tasks)
+        answered: list[Observation] = []
         with ThreadPoolExecutor(max_workers=ctx.config.collector.workers) as pool:
             for (key, group), (answer, exc) in zip(self.tasks, pool.map(self._fetch, self.tasks)):
                 if exc is not None:
@@ -1075,6 +1110,8 @@ class _Enrich(RunStep):
                     continue
                 run.answer(answer.response, observations=len(answer.offers),
                            new=_store_matches(conn, group, answer.offers))
+                answered += group
+        _remember_asked(conn, answered, now)
 
     def finish(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, status: str,
                now: datetime) -> EnrichSummary:

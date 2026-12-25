@@ -173,11 +173,17 @@ def nights(n: int) -> str:
 
 
 # The baggage line (D43): printed only when the GraphQL match said so; unknown prints nothing.
-BAGGAGE = {True: "com mala de porão incluída", False: "só bagagem de mão"}
+# "Sem mala de porão" is all the partner's data says: whether a cabin trolley is included depends
+# on the airline. An airline source's own fare says more (D81: Ryanair's bag policy).
+BAGGAGE = {True: "com mala de porão incluída", False: "sem mala de porão"}
+OWN_FARE_BAGGAGE = "sem mala de porão, só uma mala pequena debaixo do banco"
 
 
-def baggage_line(with_baggage: bool | None) -> str | None:
-    """True -> 'com mala de porão incluída', False -> 'só bagagem de mão', None -> None."""
+def baggage_line(with_baggage: bool | None, *, own_fare: bool = False) -> str | None:
+    """True -> 'com mala de porão incluída', False -> 'sem mala de porão' (with `own_fare`, the
+    airline's own basic fare, also what it does include), None -> None."""
+    if with_baggage is False and own_fare:
+        return OWN_FARE_BAGGAGE
     return None if with_baggage is None else BAGGAGE[with_baggage]
 
 

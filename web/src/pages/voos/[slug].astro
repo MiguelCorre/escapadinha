@@ -21,7 +21,7 @@ import PromotionCard from "../../components/PromotionCard.astro";
 import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
 import type { Route } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
-import { atPlace, eur, foundAt, fromPlace, nights, numericDate, shortDate } from "../../lib/format";
+import { atPlace, baggageText, eur, foundAt, fromPlace, nights, numericDate, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
 import { expiredOnRoute, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { demandView, routeLowPrices, rulesText, typicalLowRule } from "../../lib/routes";
@@ -106,6 +106,7 @@ const thin = demand?.thin === true && !cheapest;
       <span class="label block text-muted">Mais barato agora</span>
       <span class="num mt-2xs block font-display text-price">{eur(cheapest.price)}</span>
       <span class="num mt-xs block font-semibold">{shortDate(cheapest.departure)} → {shortDate(cheapest.return)} <span class="font-normal text-muted">· {nights(cheapest.nights)}</span></span>
+      {baggageText(cheapest.baggage) && <span data-baggage class="block text-small text-muted">{baggageText(cheapest.baggage)}</span>}
       {foundAt(cheapest.found_at, cheapest.found_date) && <span class="block text-small text-muted">Encontrado a <span class="num font-semibold text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
     </p>
   )}

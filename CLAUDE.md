@@ -296,8 +296,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `pipeline.latest_offers` for the newest prices of every route-month (the site export: months
   4–6 come from the latest daily pass, D42; an airline source's from the newest answer of each
   (origin, arrival airport, month) within `airlines.<source>.answer_hours`, `db.newest_answers`,
-  D69: the airline step asks 20 pair-months a run, so the latest run alone holds a sixteenth
-  of its prices; `scripts/airline_answers.py <copy.db>` measures it, read-only). Raw payloads live only in the run archive
+  D69: the airline step asks part of its pairs a run, in rotation, so the latest run alone holds
+  part of its prices; `scripts/airline_answers.py <copy.db>` measures it, read-only). Raw payloads live only in the run archive
   (`archive.py` via `ObjectStore`), never in the hot table.
 - What a collection run asks for (D42) is decided only by `collector/plan.py` (pure:
   `daily_pass_due` with `now` passed in and Lisbon days, `plan` → `Plan`, `first_far_month`: where
@@ -377,12 +377,14 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - **Baggage only from the GraphQL answer, never guessed** (D43): `with_baggage`, `baggage_code`,
   `gate` and `found_at` on an observation come only from `collector/graphql.py`'s `match` or,
   for an airline source, from the airline's own payload at insertion (D47: `gate` = the
-  airline, `found_at` = its `priceUpdated`; the enrichment matches Aviasales offers only) (the
+  airline, `found_at` = its `priceUpdated`, `with_baggage` = false, because the fare finder prices
+  the basic fare: D81, `ryanair.BAG_POLICY`; the enrichment matches Aviasales offers only) (the
   Aviasales GraphQL row with the same link `t=` token, else the same airline, local dates and
-  price), stored by `pipeline.enrich_offers` for the run's low prices and candidates (candidates
-  first, at most `collector.enrich_per_run` queries, one per trip, 60/min API limit), and never
-  change a price. Unknown stays null and nothing prints: the baggage line ("só bagagem de mão" /
-  "com mala de porão incluída", only `i18n_pt.baggage_line` and `format.baggageText`) appears in
+  price), stored by `pipeline.enrich_offers` for the run's candidates, low prices and each route's
+  cheapest offer (D81: `detector.cheapest_fresh`, asked once a day; in that order, at most `collector.enrich_per_run` queries, one per trip, 60/min API limit), and never
+  change a price. Unknown stays null and nothing prints: the baggage line ("sem mala de porão" /
+  "com mala de porão incluída", only `i18n_pt.baggage_line` and `format.baggageText`, which for an airline's own fare add the small
+  bag it includes; never "só bagagem de mão": a cabin trolley is not known) appears in
   captions, slides, promotion pages and low-price rows only when known; the agency (`gate`) only
   on the review snapshot and queue pages, never in a post or on the site. GraphQL answers are
   archived under their own `enrich` run (scope `enrich`, source `travelpayouts-graphql`). HTTP in
@@ -392,7 +394,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   proxies, captcha solving or user-agent spoofing, no retries on a 403/429, no booking-site or
   metasearch scraping. An airline's own fare-finder JSON is a source (`collector/ryanair.py`)
   only under D47's rules: one plain request at a time, `ryanair.user_agent` naming the site, a
-  bounded rotating hot list (`collector/hotlist.py`, `pipeline.run_airlines`, after the
+  bounded rotating hot list, one request per `hotlist.Group` of airport pairs (D81: same origin and
+  nights range, at most `pairs_per_request`; every page of a cut answer is read or the task
+  fails) (`collector/hotlist.py`, `pipeline.run_airlines`, after the
   collection, never failing the run), and the first 403/429/challenge pauses the source for
   `airlines.<source>.blocked_hours` (meta `airlines.<source>.blocked`). Wizz Air sits behind a
   WAF challenge: not a source. Deals from an airline source link to the airline
@@ -595,11 +599,12 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 
 ## Layout
 - `src/escapadinha/collector/ryanair.py` (D47): `parse_fares` (pure), `request_params`, `booking_url`,
-  `user_agent`, `RyanairSource.fetch_fares` (airport pair + month), `RyanairError` (`blocked` pauses
-  the source), `AIRLINE_SOURCES`; `hotlist.py` (pure): `pairs` (busiest first), `plan` → `HotPlan`
+  `user_agent`, `RyanairSource.fetch_group` (a `hotlist.Group` + month, D81; `parse_group`) and
+  `fetch_fares` (one airport pair + month: the live check), `RyanairError` (`blocked` pauses
+  the source), `AIRLINE_SOURCES`; `hotlist.py` (pure): `pairs`, `groups`, `plan` → `HotPlan`
   (open promotions' months first, then the rotation from the stored cursor); wired by
   `pipeline.run_airlines` (+ `airline_pause`, `also_seen`, `live_check_query`), CLI `airlines`
-- `src/escapadinha/probe/` (D48, D49): `engine.py` (shared: `Result`, `Option`, `Search`, `View`,
+- `src/escapadinha/probe/` (D48, D49): `engine.py` (shared: `Result`, `Option`, `Search`, `Missed` = the page a search stopped at, evidence only, D81, `View`,
   `Wall`, `airline_code`, the `Engine`/`Session` protocols, `Bound`), `browser.py`
   (`ChromeSession`: the one Chrome window), `kayak.py` (`search_url`, `Card`, `parse_card`,
   `cheapest_nonstop`, `wall_reason`, pure `search` over a `Kayak`, `ChromeKayak`),

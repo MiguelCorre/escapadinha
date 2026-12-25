@@ -10,7 +10,8 @@ import respx
 from escapadinha.collector.ryanair import (
     API_URL, RyanairError, RyanairSource, booking_url, parse_fares, request_params, user_agent,
 )
-from escapadinha.models import RouteRules
+from escapadinha.collector.hotlist import Group, Pair
+from escapadinha.models import Route, RouteRules
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "ryanair_roundTripFares_LIS_STN.json")
                      .read_text("utf-8"))
@@ -39,6 +40,7 @@ def test_parse_maps_the_fare_to_an_observation_of_the_route():
     assert (first.origin_airport, first.destination_airport) == ("LIS", "STN")
     assert first.currency == "EUR" and first.flight_number == "1081"
     assert (first.transfers, first.return_transfers) == (0, 0)          # the fare finder is nonstop
+    assert first.with_baggage is False and first.baggage_code is None   # the basic fare (D81)
     assert first.nights == 3 and first.fetched_at == FETCHED
     assert first.departure_at == "2026-11-19T10:25:00" and first.return_at == "2026-11-22T06:20:00"
     assert json.loads(first.raw_json)["summary"]["price"]["value"] == 59.39
@@ -130,3 +132,52 @@ def test_other_errors_are_http_or_api_and_never_retried():
     with pytest.raises(RyanairError) as exc:
         source().fetch_fares("LIS", "LON", "STN", date(2026, 11, 1), rules=RULES)
     assert exc.value.kind == "api"
+
+
+def pair(destination, airport, rules=RULES):
+    return Pair(Route("LIS", destination, destination, "europe", rules), airport)
+
+
+def landing_at(airport):
+    """The fixture's first fare, landing at another airport."""
+    fare = json.loads(json.dumps(FIXTURE["fares"][0]))
+    fare["outbound"]["arrivalAirport"]["iataCode"] = airport
+    return fare
+
+
+GROUP = Group((pair("LON", "STN"), pair("MIL", "BGY")))
+
+
+def answers(*payloads):
+    return respx.get(API_URL).mock(side_effect=[httpx.Response(
+        200, json=p, headers={"content-type": "application/json"}) for p in payloads])
+
+
+@respx.mock
+def test_a_group_is_one_request_and_each_fare_goes_to_its_airports_route():
+    payload = {**FIXTURE, "fares": [*FIXTURE["fares"], landing_at("BGY"), landing_at("ZZZ")],
+               "nextPage": None}
+    route = answers(payload)
+    fetched = source().fetch_group(GROUP, date(2026, 11, 1))
+    params = route.calls.last.request.url.params
+    assert params["arrivalAirportIataCodes"] == "STN,BGY" and "arrivalAirportIataCode" not in params
+    assert route.call_count == 1
+    assert [(o.destination, o.destination_airport) for o in fetched.observations] == [
+        ("LON", "STN")] * 3 + [("MIL", "BGY")]          # the airport nobody asked for is dropped
+    assert "originIata=LIS&destinationIata=BGY" in fetched.observations[-1].deep_link
+    assert fetched.response["airports"] == ["STN", "BGY"] and fetched.response["more_pages"] == []
+
+
+@respx.mock
+def test_a_group_answer_cut_in_pages_is_read_to_the_end_or_refused():
+    cut = {**FIXTURE, "nextPage": 1}
+    route = answers(cut, {"fares": [landing_at("BGY")], "nextPage": None})
+    fetched = source().fetch_group(GROUP, date(2026, 11, 1))
+    assert route.calls.last.request.url.params["pageNumber"] == "1"
+    assert [o.destination for o in fetched.observations] == ["LON"] * 3 + ["MIL"]
+    assert len(fetched.response["more_pages"]) == 1
+    respx.reset()
+    route = answers(*[cut] * 9)
+    with pytest.raises(RyanairError) as exc:
+        source().fetch_group(GROUP, date(2026, 11, 1))
+    assert exc.value.kind == "api" and route.call_count == 4

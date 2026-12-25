@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from urllib.parse import urlsplit, urlunsplit
 
 from escapadinha import i18n_pt as pt
+from escapadinha.collector.ryanair import AIRLINE_SOURCES
 from escapadinha.models import Deal, Observation, Photo
 
 DISCLOSURE = ("Publicidade · Este post contém links de afiliado: se reservares através deles, "
@@ -117,7 +118,7 @@ class DealView:
     disclosure: str = DISCLOSURE
     # From the GraphQL match only (D43); None = unknown, and then no line is printed.
     baggage: bool | None = None           # a checked bag is included
-    baggage_line: str | None = None       # 'com mala de porão incluída' / 'só bagagem de mão'
+    baggage_line: str | None = None       # 'com mala de porão incluída' / 'sem mala de porão'
     gate: str | None = None               # the selling agency (reviewers see it; posts don't)
     # Stored at detection (D44); None for deals detected before.
     confidence: str | None = None         # low | medium | high: trust in the typical low
@@ -227,7 +228,7 @@ def build_deal_view(deal: Deal, o: Observation, *, origin_city: str, destination
         source_label=SOURCE_LABELS.get(o.source, o.source),
         affiliate_url=deal.affiliate_url,
         photo=photo,
-        baggage=o.with_baggage, baggage_line=pt.baggage_line(o.with_baggage), gate=o.gate,
+        baggage=o.with_baggage, baggage_line=pt.baggage_line(o.with_baggage, own_fare=o.source in AIRLINE_SOURCES), gate=o.gate,
         confidence=deal.confidence, new_low=deal.new_low,
         other_dates=other_dates,
     )

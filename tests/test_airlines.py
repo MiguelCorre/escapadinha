@@ -71,17 +71,18 @@ def test_the_airline_step_asks_the_known_pairs_and_stores_their_offers(ctx):
     state = mock_ryanair()
     summary = pipeline.run_airlines(ctx, conn)
     assert (summary.source, summary.status) == ("ryanair", "ok")
-    assert summary.n_requests == 3 and summary.plan.describe() == "3 of 3 pair-months in rotation"
+    assert summary.n_requests == 3 and summary.plan.describe() == "3 of 3 tasks in rotation (3 pair-months)"
     assert (summary.n_observations, summary.n_new) == (1, 1)
-    assert "Ryanair: ok, 3 of 3 pair-months in rotation, 3 requests, 1 offers (1 new)" == summary.describe()
+    assert "Ryanair: ok, 3 of 3 tasks in rotation (3 pair-months), 3 requests, 1 offers (1 new)" == summary.describe()
     request = state["calls"][0]
     assert request.headers["user-agent"].startswith("pontonomada.pt price check (+https://")
-    assert request.url.params["arrivalAirportIataCode"] == "STN"
+    assert request.url.params["arrivalAirportIataCodes"] == "STN"
     assert (request.url.params["durationFrom"], request.url.params["durationTo"]) == ("2", "10")
     stored = [o for o in db.observations_seen_since(conn, summary.run_id) if o.source == "ryanair"]
     assert len(stored) == 1
     o = stored[0]
     assert (o.price, o.airline, o.gate, o.destination_airport) == (49.99, "FR", "Ryanair", "STN")
+    assert o.with_baggage is False and o.baggage_code is None     # D81: the basic fare
     assert o.found_at is not None and o.deep_link.startswith("https://www.ryanair.com/pt/pt/trip/")
     row = conn.execute("SELECT source, scope, status, archive_key FROM fetch_runs WHERE id = ?",
                        (summary.run_id,)).fetchone()
@@ -235,7 +236,7 @@ def test_the_newest_prices_keep_each_airline_pair_months_newest_answer(ctx):
     dropped = (date(2026, 11, 26), date(2026, 11, 29))
     december = (date(2026, 12, 3), date(2026, 12, 6))
     cache_offer(conn, 120, trip=(date(2026, 11, 10), date(2026, 11, 13)))           # an older run's
-    airline_answer(conn, now - timedelta(hours=9), (*november, 50), (*dropped, 40), (*december, 70))
+    airline_answer(conn, now - timedelta(hours=3), (*november, 50), (*dropped, 40), (*december, 70))
     latest = cache_offer(conn, 110, trip=(date(2026, 11, 12), date(2026, 11, 15)))  # the latest run
     airline_answer(conn, now, (*november, 50))     # November asked again: one fare left
 
@@ -248,8 +249,31 @@ def test_the_newest_prices_keep_each_airline_pair_months_newest_answer(ctx):
     assert shown(now) == [("ryanair", november[0], 50), ("ryanair", december[0], 70),
                           ("test", date(2026, 11, 12), 110)]
     # Past `answer_hours` the pair-month's old answer leaves; the latest run's offers stay.
-    assert shown(now + timedelta(hours=hours - 8)) == [("ryanair", november[0], 50),
+    assert shown(now + timedelta(hours=hours - 2)) == [("ryanair", november[0], 50),
                                                        ("test", date(2026, 11, 12), 110)]
     assert [(o.departure_date, o.price) for o in db.newest_answers(
         conn, ryanair.SOURCE, since=now - timedelta(hours=1))] == [(november[0], 50)]
     assert db.newest_answers(conn, "kayak", since=now - timedelta(days=9)) == []
+
+
+def test_old_days_keep_each_trips_cheapest_price_and_what_a_deal_points_to(ctx):
+    """D81: among an airline's offers of old days, one row per trip and found day stays, the
+    cheapest; the rows of the last days, of a deal and of any other source are left alone."""
+    conn = pipeline.open_db(ctx)
+    now = db.utcnow()
+    old = now - timedelta(days=20)
+    trip, other = TRIP, (date(2026, 11, 26), date(2026, 11, 29))
+    airline_answer(conn, old, (*trip, 50), (*other, 90))
+    airline_answer(conn, old, (*trip, 40))
+    airline_answer(conn, old, (*trip, 60))
+    airline_answer(conn, old - timedelta(days=1), (*trip, 70))
+    airline_answer(conn, now, (*trip, 55))
+    airline_answer(conn, now, (*trip, 45))
+    cache_offer(conn, 80)
+    dear = conn.execute("SELECT id FROM price_observations WHERE price = 60").fetchone()[0]
+    conn.execute("INSERT INTO deals (observation_id, rule, sample_size, threshold, detected_at) "
+                 "VALUES (?, 'median', 10, 0.3, 'x')", (dear,))
+    assert db.thin_airline_history(conn, ryanair.SOURCE, before=now - timedelta(days=14)) == 1
+    left = [r[0] for r in conn.execute("SELECT price FROM price_observations ORDER BY price")]
+    assert left == [40, 45, 55, 60, 70, 80, 90]              # 50 left; 60 is a deal's
+    assert db.thin_airline_history(conn, ryanair.SOURCE, before=now - timedelta(days=14)) == 0

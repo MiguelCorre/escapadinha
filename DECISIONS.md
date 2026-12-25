@@ -4589,3 +4589,63 @@ long-haul ones among them.
 - **Tests:** the web suite builds the fixture site with the real reviewed entries
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
   `tests/test_affiliate_blocks.py` reads the same front matter.
+
+## D81: Ryanair by groups of airports, and the baggage of every Ryanair price (2026-12-25)
+
+**Context.** Miguel, 2026-12-25: the prices must be right and say whether baggage is included,
+and drops must be caught fast, so that visitors can still buy. Measured read-only that day on the
+bucket's database (generation 3084) and the run archives:
+
+- Each Ryanair (airport pair, month) was asked every 15.5 h at the median (p90 17 h). Of the last
+  45 days' promotions, a Ryanair one lived 18.5 h at the median. In the 34 762 drops of 14 days,
+  the trip had last been seen at its old price 16 h before (median).
+- 42 % of the 13 440 requests brought no fare.
+- Baggage was unknown on all 6 587 Ryanair offers of the last 24 h and on 1 543 of 1 568 of the
+  cache's; on 153 of the 161 routes' cheapest cache offers.
+
+**Decision.**
+
+- **One request asks up to 24 airports** (`hotlist.Group`, `ryanair.fetch_group`):
+  `roundTripFares` takes `arrivalAirportIataCodes`, a list. Pairs share a request when they leave
+  from the same airport with the same nights range (D52), because the range is part of the
+  question. Checked live on 2026-12-25 with the site's user-agent: the fares of a listed airport
+  equal the ones of a request of its own (STN, CPH, AGP from OPO; STN, AGP from LIS), and an
+  airport missing from the answer has no fare of its own either. Without a list the answer is cut
+  at 18 airports (`nextPage`, read with `pageNumber`), so `fetch_group` reads every page and fails
+  the task past `MAX_PAGES`: a short answer would read as fares that are gone.
+- **D47's volume does not change:** 20 requests a run, one at a time, no retries, the first wall
+  pauses the source. The rotation should take about 2 h instead of 15.5; the run log's "tasks in
+  rotation" gives the real figure.
+- **`answer_hours` 24 → 6** (D69): a fare the airline no longer answers leaves the site within
+  6 hours, and two rotations may fail before a good price does.
+- **Old days are thinned** (`db.thin_airline_history`, after each airline step): more visits store
+  more prices of the same trip, and every run downloads and uploads the database (350 MB). Offers
+  last seen more than `every_price_days` (14) ago keep one row per trip and found day, the
+  cheapest, plus any row a deal or partner link points to. A day's low, which the typical low is
+  made of, does not change. The payloads stay in the run archive. A backtest that replays runs
+  older than 14 days sees each day's cheapest price only.
+- **Baggage of Ryanair's own fares: none checked.** The fare finder prices the basic fare, and
+  Ryanair's bag policy says "All our fares include one small personal bag" (40 x 30 x 20 cm, under
+  the seat), the rest being paid options (`ryanair.BAG_POLICY`, read 2026-12-25). It is the seller's
+  published rule, not a guess (D43). Schema v22 sets it on the rows stored before.
+- **Words:** "só bagagem de mão" becomes "sem mala de porão": the partner's data says only
+  whether a checked bag is included, and a visitor could read "bagagem de mão" as a cabin
+  trolley. An airline's own fare adds "só uma mala pequena debaixo do banco".
+- **The route page's "Mais barato agora" says its baggage.** The enrichment (D43) also asks about
+  each route's cheapest offer when it is the cache's, after the candidates and the low prices, in
+  the same budget; an offer without a match waits 24 h (meta `enrich.asked`).
+
+- **A probe search that finds nothing keeps the page it stopped at** (`engine.Missed`, `missed` on
+  the record: address, title, up to 8000 characters of text, number of rows). Google Flights gave a
+  price in 1 of 200 searches on 2026-12-21 and 22 while Kayak answered all 200; 111 stopped at the
+  return list, and the record did not say why. The text tells a changed page (fix the parser) from
+  one Google did not serve (report a wall and pause, never a way around it). Needs the probe's image
+  rebuilt.
+
+**To watch.** More visits a day find lower daily lows, so typical lows and the new-low bar may move
+down a little while the history mixes both rhythms: compare the promotions a week and their
+survival (`escapadinha outcomes`) after two weeks. The other airlines still come from the cache
+(Wizz Air and easyJet stay closed doors, D47).
+
+**Tests:** `tests/test_hotlist.py`, `tests/test_ryanair.py`, `tests/test_airlines.py` (thinning),
+`tests/test_enrich.py` (v22, the cheapest offer), `web/test/format.test.ts`.
