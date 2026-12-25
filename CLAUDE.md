@@ -604,7 +604,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   the source), `AIRLINE_SOURCES`; `hotlist.py` (pure): `pairs`, `groups`, `plan` → `HotPlan`
   (open promotions' months first, then the rotation from the stored cursor); wired by
   `pipeline.run_airlines` (+ `airline_pause`, `also_seen`, `live_check_query`), CLI `airlines`
-- `src/escapadinha/probe/` (D48, D49): `engine.py` (shared: `Result`, `Option`, `Search`, `View`,
+- `src/escapadinha/probe/` (D48, D49): `engine.py` (shared: `Result`, `Option`, `Search`, `Missed` = the page a search stopped at, evidence only, D81, `View`,
   `Wall`, `airline_code`, the `Engine`/`Session` protocols, `Bound`), `browser.py`
   (`ChromeSession`: the one Chrome window), `kayak.py` (`search_url`, `Card`, `parse_card`,
   `cheapest_nonstop`, `wall_reason`, pure `search` over a `Kayak`, `ChromeKayak`),

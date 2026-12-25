@@ -34,10 +34,14 @@ def record(trip: Trip, found: Search, searched_at: datetime, *, engine: str = gf
     def row(r: Result | None) -> dict | None:
         return None if r is None else {"price": r.price, "airline": r.airline, "nonstop": r.nonstop,
                                        "departs": r.departs, "arrives": r.arrives, "text": r.text}
-    return {"engine": engine, "trip": trip.to_json(), "searched_at": searched_at.isoformat(),
+    out = {"engine": engine, "trip": trip.to_json(), "searched_at": searched_at.isoformat(),
             "url": found.url, "outcome": found.outcome, "outbound": row(found.outbound),
             "inbound": row(found.inbound),
             "options": [{"seller": o.seller, "kind": o.kind, "price": o.price} for o in found.options]}
+    if found.missed:        # only on a search that found nothing (D81); the import ignores it
+        out["missed"] = {"url": found.missed.url, "title": found.missed.title,
+                         "text": found.missed.text, "n_rows": found.missed.n_rows}
+    return out
 
 
 def document(records: list[dict], *, engines: tuple[str, ...] | str, started_at: datetime,

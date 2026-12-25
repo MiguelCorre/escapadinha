@@ -4635,6 +4635,13 @@ bucket's database (generation 3084) and the run archives:
   each route's cheapest offer when it is the cache's, after the candidates and the low prices, in
   the same budget; an offer without a match waits 24 h (meta `enrich.asked`).
 
+- **A probe search that finds nothing keeps the page it stopped at** (`engine.Missed`, `missed` on
+  the record: address, title, up to 8000 characters of text, number of rows). Google Flights gave a
+  price in 1 of 200 searches on 2026-12-21 and 22 while Kayak answered all 200; 111 stopped at the
+  return list, and the record did not say why. The text tells a changed page (fix the parser) from
+  one Google did not serve (report a wall and pause, never a way around it). Needs the probe's image
+  rebuilt.
+
 **To watch.** More visits a day find lower daily lows, so typical lows and the new-low bar may move
 down a little while the history mixes both rhythms: compare the promotions a week and their
 survival (`escapadinha outcomes`) after two weeks. The other airlines still come from the cache

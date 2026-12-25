@@ -57,5 +57,17 @@ candidates and low prices.
 - `backtest_detector.py --preset probe`: 41 cache deals, 25 compared. The production rule (D65)
   fires on 8: 4 confirmed stale, 4 unconfirmed, no known false positive, none on 250 Ryanair
   controls. It catches 5 of the 15 deals known stale, a median 11 h before the recheck. No change.
-- Google Flights gave a price in 1 of 200 searches since 2026-12-21 (30 to 40 % in November and
-  early December). Cause not found yet; the rule needs both engines, so it can't fire meanwhile.
+- Google Flights gave a price in 1 of 200 searches on 2026-12-21 and 22 (the runs with results since
+  2026-12-10); Kayak answered all 200. Share of searches that pass each step:
+
+| Period | Searches | Outbound list | Return list | Booking options | Priced |
+|---|---|---|---|---|---|
+| 26-31 Oct | 1240 | 82 % | 91 % | 91 % | 68 % |
+| 1-19 Nov | 5200 | 79 % | 87 % | 89 % | 61 % |
+| 20-29 Nov | 1420 | 66 % | 72 % | 77 % | 36 % |
+| 3-9 Dec | 1550 | 58 % | 68 % | 77 % | 30 % |
+| 21-22 Dec | 200 | 64 % | 13 % | 6 % (1 of 16) | 0.5 % |
+
+  The probe's code did not change in the period. The records do not say what the page showed, so
+  the cause is open: Google not serving the later lists, or a changed page. D81 keeps the page's
+  text from now on. The rule needs both engines, so it can hardly fire meanwhile.
