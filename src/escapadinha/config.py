@@ -6,7 +6,7 @@ import os
 from datetime import time
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 from urllib.parse import parse_qs, quote_plus, urlsplit
 
 import yaml
@@ -585,7 +585,11 @@ class DemandConfig(BaseModel):
 
 class PhotosConfig(BaseModel):
     queries: dict[str, str] = {}
-    # Photos fetched automatically per discovery/run for destinations still without one.
+    # The photo a person chose for a destination (D80): its Pixabay number, or null when Pixabay
+    # has no true photo of the place (it then shows none). Wins over the search and the query.
+    pins: dict[str, Annotated[int, Field(gt=0)] | None] = {}
+    # Photos fetched automatically per discovery/run: destinations still without one, then
+    # those whose photo is not their pin.
     # Each costs 2 Pixabay requests (search + download); the API allows 100 per minute.
     max_per_run: int = Field(40, ge=0, le=45)
 

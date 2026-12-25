@@ -476,7 +476,7 @@ def _print_discovery(ctx, result: pipeline.Discovery, dry_run: bool = False) -> 
     for key, outcome in result.photos:
         console.print(f"  foto {key}: {outcome}")
     if result.photos_missing:
-        console.print(f"  [dim]{result.photos_missing} destinos ainda sem foto "
+        console.print(f"  [dim]{result.photos_missing} destinos com foto ainda por buscar "
                       f"(cada recolha busca até {ctx.config.photos.max_per_run}).[/]")
 
 
@@ -484,7 +484,8 @@ def _print_discovery(ctx, result: pipeline.Discovery, dry_run: bool = False) -> 
 def photos_fetch(
     dest: Annotated[str | None, typer.Option(help="Only this destination key, e.g. LON")] = None,
     force: Annotated[bool, typer.Option(help="Replace an already cached photo")] = False,
-    pick: Annotated[int, typer.Option(help="Use the N-th search result (0 = first)")] = 0,
+    pick: Annotated[int, typer.Option(help="Use the N-th search result (0 = first); "
+                                             "a photo pinned in config wins")] = 0,
 ) -> None:
     """Download and cache one photo per destination with its photographer credit."""
     ctx, conn = _ctx()
@@ -799,7 +800,8 @@ def design_directions(
 
 
 def routes_upkeep() -> None:
-    """Monthly discovery when due, else photos for destinations still without one.
+    """Monthly discovery when due, else photos for destinations still without one or whose photo
+    is not the one pinned in config (D80).
     A failure here (an API, or the object store a new photo is mirrored to) is reported and
     never stops the collection."""
     ctx, conn = _ctx()
@@ -812,7 +814,7 @@ def routes_upkeep() -> None:
         for key, outcome in done:
             console.print(f"  foto {key}: {outcome}")
         if done and missing:
-            console.print(f"  [dim]{missing} destinos ainda sem foto.[/]")
+            console.print(f"  [dim]{missing} destinos com foto ainda por buscar.[/]")
     except (TravelpayoutsError, PhotoSourceError, httpx.HTTPError, ValueError,
             *STORE_ERRORS) as exc:
         console.print(f"[yellow]Descoberta de rotas falhou, a recolha continua:[/] {exc}")

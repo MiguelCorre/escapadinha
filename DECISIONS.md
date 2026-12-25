@@ -4657,3 +4657,39 @@ long-haul ones among them.
   `routes.test.ts` (the bar), `fonts.test.ts`, `tokens.test.ts`; `tests/test_destination_photos.py`
   (converted once, taken from the store on a runner, missing and broken photos),
   `tests/test_actions.py` (a fresh runner builds the same photos), `tests/test_design_system.py`.
+
+## D80: The photo of a destination can be chosen by hand (2026-12-21)
+
+- **Why.** D79 puts the destination photos on the site, large and on every list. They were chosen by
+  a search (D23), for the slides. All 160 were looked at, as the site cuts them (4:5 and 1:1): 67
+  were weak. 22 showed another place or no recognisable one (Naples was a beach in Florida, Bucharest a
+  bird), 11 were too dark, 9 had no colour or lost their subject in the crop, and 25 had one of
+  these faults on destinations with dormant routes only, whose pages stay online. Six Azores
+  islands showed the same photo of a seventh, São Jorge.
+- **Why not better queries.** A better `photos.queries` entry alone changes nothing: a run fetches a
+  photo only for a destination that has none. And a query does not stay put: Pixabay orders by
+  popularity, so the query for Châlons-en-Champagne already returns another photo than in October.
+  The search also sees vertical photos only, and most of the good ones are horizontal.
+- **`photos.pins` (Miguel, 2026-12-21).** Destination code → the photo's Pixabay number. The run
+  fetches exactly that photo and stores its credit when the stored photo is another one, at most
+  `photos.max_per_run` a run, after the destinations that have no photo. It holds for destinations
+  with dormant routes too. A pinned photo that Pixabay no longer has is reported and retried, and the
+  photo there was stays: a pin never falls back to a search.
+- **`null` = no photo.** Pixabay has no true photo of Saint-Étienne (the site showed Moscow),
+  Brive, Rodez or Graciosa. They show the cobalt placeholder of D79: no picture is better than a
+  picture of another place (the same rule as for prices: nothing invented).
+- **The file carries the number** (`BCN-4940349.jpg`, once `BCN.jpg`), for every photo fetched from now
+  on. Before, a swap overwrote the file while the credit sat in the database: a `photos fetch
+  --force` on a PC replaced the picture in the bucket and left the published credit naming another
+  photographer. Now the old file stays with the old credit until the new row is stored.
+- **Compromises.** Dole (trees by the canal), Sal (houses in a village, not the beach: the prettier
+  photos name no island), Eindhoven (a cyclist passes in front of the Blob), Billund (a Lego dragon
+  in Legoland). A better photo is one number away.
+- **Measured** on a copy of the production database of 2026-12-21: 63 photos fetched, 4 removed, the
+  other 93 untouched, and a second run asked Pixabay nothing.
+- **When it shows.** The first run after the merge fetches 20 photos and rebuilds the site (config
+  is part of the run path); the next ones fetch the rest, 20 at a time, and the site takes them at
+  its next rebuild, at most every `site.refresh_min_gap_minutes` (120) for data alone (D46).
+- **What stays.** Slides already rendered keep their old photo until their promotion is rendered
+  again, as in D79; the site's pages do not use the slides' photo.
+- **Tests:** `tests/test_photo_pins.py`, `tests/test_photos.py`.
