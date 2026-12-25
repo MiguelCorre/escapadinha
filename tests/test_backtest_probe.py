@@ -4,6 +4,8 @@ and the truth are pure over `CacheDeal`s built here; one test loads them from a 
 
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
 from escapadinha import backtest
 from escapadinha.backtest import CacheDeal, ProbeRule, Seen
 from escapadinha.models import Observation
@@ -119,8 +121,8 @@ def test_the_grid_counts_false_positives_on_the_cache_deals_and_on_the_control_s
     assert s["caught_stale_known"] == [2] and s["approved_when_fired"] == 2
     assert loose.summary(set())["unknown"] == [3]
     assert backtest.stale_known([real, stale, unknown], TOL) == {2}
-    assert len(backtest.grid_rules()) == 5 * 4 * 4 * 3 * 2
-    assert len(backtest.default_rules()) == 480 + 5 * 4 * 2 * 3
+    assert len(backtest.grid_rules()) == 5 * 4 * 4 * 4 * 2
+    assert len(backtest.default_rules()) == 640 + 5 * 4 * 2 * 4
 
 
 def test_the_report_pairs_the_engines_and_prints_every_part():
@@ -234,15 +236,19 @@ AGREEMENT_CASES = {
 ONE_STOP = {"a deal with a stop"}         # the probe reads nonstop itineraries only
 
 
-def test_the_backtest_replays_the_shipped_rule_with_the_production_function():
+@pytest.mark.parametrize("engines, mode, expected", [
+    ([GF, KAYAK], "both", {"both above", "seen again", "cheaper elsewhere"}),
+    ([KAYAK], KAYAK, None),             # D83: only the agreement with production is checked
+])
+def test_the_backtest_replays_the_shipped_rule_with_the_production_function(engines, mode, expected):
     """`backtest.fires` for the configured rule and `recheck.probe_contradiction` on the same
     rows (as the pipeline stores them) agree at every moment, fire or not."""
     from escapadinha.config import ProbeExpiryConfig
     from escapadinha.recheck import probe_contradiction
-    cfg = ProbeExpiryConfig()
+    cfg = ProbeExpiryConfig(engines=engines)
     rule = ProbeRule.from_config(cfg)
     assert (rule.pct, rule.eur, rule.max_age_hours, rule.engines, rule.same_airport,
-            rule.newer_than_price) == (0.10, 5, 12, "both", True, True)
+            rule.newer_than_price) == (0.10, 5, 12, mode, True, True)
     fired = set()
     for name, probe in AGREEMENT_CASES.items():
         stops = int(name in ONE_STOP)
@@ -259,4 +265,7 @@ def test_the_backtest_replays_the_shipped_rule_with_the_production_function():
                     [(x.engine, x.observation_id, x.price, x.at) for x in prod.searches])), name
         if mine:
             fired.add(name)
-    assert fired == {"both above", "seen again", "cheaper elsewhere"}
+    if expected is None:
+        assert "both above" in fired and fired != set(AGREEMENT_CASES)
+    else:
+        assert fired == expected

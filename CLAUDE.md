@@ -267,7 +267,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   detector rule change: measure it with the backtest's `stays` preset first and update the note.
 - **Expiry time and kind (D56):** every expiry writes `deals.expired_at` and `expired_kind`
   (schema v19), one of `outcomes.EXPIRY_KINDS` (`gone` / `superseded` / `rules` /
-  `contradicted`, D65: both probe engines saw the trip clearly dearer; the SQL CHECK in
+  `contradicted`, D65: the rule's probe engines saw the trip clearly dearer; the SQL CHECK in
   `schema.sql` and `db.DEALS_V20`, the v20 rebuild of `deals`, is tested against it; a new kind
   is a new rebuild), set by the code path that expires the deal (`recheck.Recheck.kind`
   through `db.record_recheck`; the re-evaluation's `db.expire_deal`, always `superseded`, at its
@@ -438,7 +438,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - **The probe may take a cache promotion down, never put one up (D65):** one pure rule,
   `recheck.probe_contradiction(deal_obs, readings, cfg, now) -> Contradiction | None` (config
   `detector.probe_expiry`: `enabled`, `min_rise_pct`, `min_rise_eur`, `max_age_hours`,
-  `engines`), wired only by `pipeline.run_probe_expiry` (every open deal, approved too; readings
+  `engines`: Kayak alone at 10 % and 10 €, D83, `docs/research/2026-12-25-probe-kayak-alone.md`), wired only by `pipeline.run_probe_expiry` (every open deal, approved too; readings
   = every probe row of the trip, `db.trip_observations`, never `also_seen`'s newest per seller;
   `db.expire_deal(kind="contradicted", statuses=db.OPEN_STATUSES)`, `close_empty_promotions`;
   no run row) inside the CLI `detect` right after `run_reevaluate`, so before `run_auto_approve`,

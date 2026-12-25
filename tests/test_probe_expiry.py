@@ -172,7 +172,7 @@ def test_the_config_block_and_its_validation():
     config = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))
     cfg = AppConfig.model_validate(config).detector.probe_expiry
     assert (cfg.enabled, cfg.min_rise_pct, cfg.min_rise_eur, cfg.max_age_hours, cfg.engines) == (
-        True, 0.10, 5, 12, [GF, KAYAK])
+        True, 0.10, 10, 12, [KAYAK])
     assert set(get_args(ProbeEngine)) == probe.SOURCES       # every engine name is a probe source
     for bad in ({"engines": []}, {"engines": [GF, GF]}, {"engines": ["skyscanner"]},
                 {"min_rise_pct": 0}, {"min_rise_eur": -1}, {"max_age_hours": 0}):
@@ -251,24 +251,26 @@ def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     for deal_id in (approved, waiting):
         d = db.get_deal(conn, deal_id)[0]
         assert (d.status, d.expired_kind, d.expired_at) == ("expired", "contradicted", now)
-        assert d.expired_reason.startswith("o Google Flights e o Kayak mostraram esta viagem")
+        assert d.expired_reason.startswith("o Kayak mostrou esta viagem")
     assert db.get_deal(conn, airline)[0].status == "rendered"   # the seller's own price stands
     closed = db.get_promotion(conn, promotion)
-    assert closed.closed_at == now and closed.closed_reason.startswith("a data expirou: o Google")
+    assert closed.closed_at == now and closed.closed_reason.startswith("a data expirou: o Kayak")
     after = run_path.fingerprint(ctx, conn, now)
     assert before["promotions"] != after["promotions"] and before["site_data"] != after["site_data"]
     assert pipeline.run_probe_expiry(ctx, conn, now) == []      # an expiry is final
 
 
 @respx.mock
-def test_run_probe_expiry_needs_both_engines_and_the_config(ctx):
+def test_run_probe_expiry_needs_kayak_the_margin_and_the_config(ctx):
     conn = pipeline.open_db(ctx)
     deal_id, obs = detected_deal(ctx, conn)
     at = db.utcnow()
     now = at + H
     probe_rows(conn, obs, {GF: 75}, at)                         # Kayak paused: no row of it
     assert pipeline.run_probe_expiry(ctx, conn, now) == []
-    probe_rows(conn, obs, {KAYAK: 72}, at)
+    probe_rows(conn, obs, {KAYAK: 67}, at)                      # 9 € above: within Kayak's own error (D83)
+    assert pipeline.run_probe_expiry(ctx, conn, now) == []
+    probe_rows(conn, obs, {KAYAK: 72}, at + H / 2)
     ctx.config.detector.probe_expiry.enabled = False
     assert pipeline.run_probe_expiry(ctx, conn, now) == []
     ctx.config.detector.probe_expiry.enabled = True

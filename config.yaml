@@ -120,14 +120,15 @@ detector:
   # same trip at the deal's arrival airport after its price was found, no more than
   # max_age_hours ago, and saw its cheapest option at least min_rise_pct AND min_rise_eur above
   # the deal's price. Measured in docs/research/2026-11-11-probe-expiry.md (the backtest's
-  # `probe` preset): 5 of 17 compared deals, no false positive on 2 known-real deals and 214
-  # Ryanair controls. Rerun the preset before widening it.
+  # `probe` preset). Kayak alone since D83, with 10 EUR instead of 5: Google Flights stopped
+  # answering, and at 5 EUR Kayak alone took down 4 of 183 valid Ryanair controls, at 10 none
+  # (docs/research/2026-12-25-probe-kayak-alone.md). Rerun the preset before widening it.
   probe_expiry:
     enabled: true
     min_rise_pct: 0.10
-    min_rise_eur: 5
+    min_rise_eur: 10
     max_age_hours: 12
-    engines: [google_flights, kayak]
+    engines: [kayak]
 
 # Routes live in the database (`escapadinha routes list`). Config only shapes them.
 routes:
