@@ -85,7 +85,7 @@ const advice = (await tips()).slice(0, LATEST).map(tipItem);
   {pontes.length > 0 && (
     <section class="mt-3xl" aria-labelledby="titulo-pontes" data-home-pontes>
       <h2 id="titulo-pontes" class="section-title">Próximas pontes e feriados</h2>
-      <p class="mt-xs max-w-measure text-small text-muted">Escolhe a partida para veres os preços baixos com ida e volta dentro de cada ponte. <a href="/explorar/#pontes">Todas as pontes</a>{hasFerias && <> · <a href="/explorar/#ferias-escolares">Férias escolares</a></>}.</p>
+      <p class="mt-xs max-w-measure text-small text-muted">Escolhe a partida para veres voos de ida e volta dentro de cada ponte. <a href="/explorar/#pontes">Todas as pontes</a>{hasFerias && <> · <a href="/explorar/#ferias-escolares">Férias escolares</a></>}.</p>
       <TravelWindows items={pontes} />
     </section>
   )}

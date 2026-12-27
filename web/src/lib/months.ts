@@ -11,6 +11,11 @@ import { priceInsight, type PriceInsight } from "./price-insight";
  * choice, not data. */
 export const MONTH_ROWS_SHOWN = 15;
 
+/** A route may be known even when its monthly price page has nothing to show. */
+export function hasMonthPrices(data: SiteData, origin: string): boolean {
+  return data.routes.routes.some((r) => r.origin === origin && r.status === "active" && r.calendar.length > 0);
+}
+
 export interface MonthPrice {
   route: Route;
   /** The route's cheapest calendar day that departs in the month. */

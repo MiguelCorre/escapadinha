@@ -6,11 +6,11 @@
 // a stored partner link (per-run link budget, D24) says the link is coming instead. A row that
 // is an airline's own offer (D70, `link_kind` airline) links to the airline's page and carries
 // the direct disclosure itself, since the list's own note speaks of the partner's links.
-import type { LowPriceRow } from "./contract";
+import type { DepartureTimes, LowPriceRow } from "./contract";
 import { airlineLink, bookingLink, NO_LINK_NOTE, type BookingLink } from "./cta";
 import { daysBetween } from "./dates";
 import {
-  baggageText, count, discountParts, eur, eurParts, foundAt, foundBy, lisbonTimestamp, monthName, nights,
+  baggageText, count, discountParts, eur, eurParts, flightTimes, foundAt, foundBy, lisbonTimestamp, monthName, nights,
   shortDate, stopsText, type EurParts,
 } from "./format";
 import { tripDatesHtml } from "./trip-dates";
@@ -28,6 +28,8 @@ export interface Places {
   direct?: string | null;
   /** Destination code -> its small photo (D79, photos.smallPhotos); none: the placeholder. */
   photos?: Record<string, string>;
+  /** Flight times only for exact observation matches with the calendar, never by date alone. */
+  times?: Record<number, DepartureTimes>;
 }
 
 /** A row and how many other matching dates its destination has (the explorer's "+N datas"). */
@@ -48,6 +50,7 @@ export interface LowPriceView {
   month: string;              // "novembro"
   dates: string;              // "sáb, 14 nov → ter, 17 nov"
   nights: string;             // "3 noites"
+  times?: string | null;
   airline: string | null;     // "Ryanair"
   stops: string | null;       // "voos diretos", "1 escala"; null when unknown
   baggage: string | null;     // "sem mala de porão"; null when unknown (no line, D43)
@@ -82,6 +85,7 @@ export function lowPriceView({ row, more }: LowPriceItem, places: Places): LowPr
     discount: typical > price ? discountParts(1 - price / typical).text : null,
     typicalLow: eur(typical), month: monthName(dep),
     dates: `${shortDate(dep)} → ${shortDate(ret)}`, nights: nights(daysBetween(dep, ret)),
+    ...(places.times?.[obs] && { times: flightTimes(places.times[obs]) }),
     airline: seller,
     stops: stopsText(stops),
     baggage: baggageText(baggage, linkKind === "airline"),
@@ -136,6 +140,7 @@ export function lowPriceHtml(v: LowPriceView, { headline }: { headline: boolean 
     `</div>`,
     `<div class="text-small text-muted">`,
     carrier ? muted(esc(carrier)) : "",
+    v.times ? muted(esc(v.times)) : "",
     v.airport ? muted(`Chegada: ${esc(v.airport)}${v.remote ? ' <span class="tag tag-warning">longe do centro</span>' : ""}`) : "",
     muted(`Ida e volta, por pessoa. Mínimo habitual em ${esc(v.month)}: <span data-route="${esc(v.route)}" class="num">${esc(v.typicalLow)}</span>`),
     muted(`${found}visto por nós a <span class="num">${esc(v.fetchedAt)}</span>`),

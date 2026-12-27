@@ -10,7 +10,8 @@ import Base from "../../../layouts/Base.astro";
 import ExplorerResults from "../../../components/ExplorerResults.astro";
 import type { Ponte } from "../../../lib/contract";
 import { BRAND } from "../../../lib/brand";
-import { isPastPonte, placesFor, ponteResults } from "../../../lib/explorer-data";
+import { hasWindowPrices, isPastPonte, placesFor, ponteResults } from "../../../lib/explorer-data";
+import CalendarAlternatives from "../../../components/CalendarAlternatives.astro";
 import { dateRange, dayMonth, longDate, longDateYear, ponteTitle } from "../../../lib/format";
 
 export const getStaticPaths = (() =>
@@ -30,7 +31,7 @@ const past = isPastPonte(ponte, data);
 const results = ponteResults(data, ponte, origin.iata);   // the explorer's links read it too (D66)
 const names = Object.fromEntries(data.origins.origins.map((o) => [o.iata, o.name]));
 const title = ponteTitle(ponte.name, data.origins.origins.find((o) => o.iata === origin.iata) ?? { name: origin.iata });
-const others = ponte.origins.filter((o) => o.iata !== origin.iata);
+const others = ponte.origins.filter((o) => o.iata !== origin.iata && hasWindowPrices(data, ponte, o.iata));
 const { start, end } = ponte.window;
 ---
 <Base
@@ -57,7 +58,7 @@ const { start, end } = ponte.window;
   {past ? null : results.length > 0 ? (
     <ExplorerResults heading="Destinos para esta ponte" results={results} places={placesFor(data, origin.iata)} disclosure={data.labels.disclosure.site} />
   ) : (
-    <p class="notice mt-xl max-w-measure">Ainda não há preços baixos para estas datas. Os preços são verificados várias vezes por dia: volta mais perto da ponte ou procura outras datas no <a href="/explorar/">explorador</a>.</p>
+    <CalendarAlternatives origin={origin.iata} kind="ponte" slug={ponte.slug} />
   )}
 
   <section class="mt-3xl max-w-measure text-small text-muted">

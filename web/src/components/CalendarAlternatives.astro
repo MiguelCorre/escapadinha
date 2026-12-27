@@ -1,0 +1,32 @@
+---
+// Use the very same window as the explorer. Leave a useful list without scripts.
+import data from "virtual:site-data";
+import { calendarHtml, calendarSearch } from "../lib/calendar-search";
+import { NO_FILTERS } from "../lib/explorer";
+import { calendarRoutes, islandConfig } from "../lib/explorer-data";
+import { count } from "../lib/format";
+
+interface Props { origin: string; kind: "ponte" | "ferias"; slug: string }
+const { origin, kind, slug } = Astro.props;
+const results = calendarSearch(calendarRoutes(data, origin), { ...NO_FILTERS, [kind]: slug },
+  islandConfig(data), "preco");
+const query = new URLSearchParams({ origem: origin, mostrar: "todos", [kind]: slug });
+const departure = data.origins.origins.find((o) => o.iata === origin)!;
+---
+<p class="notice mt-xl max-w-measure">Ainda não há preços baixos para estas datas. {results.length
+  ? "Encontrámos estes voos dentro do período, sem desconto confirmado."
+  : "Também não encontrámos outras tarifas para este período."}</p>
+{results.length > 0 ? (
+  <section class="mt-xl" aria-labelledby="alternativas">
+    <h2 class="section-title" id="alternativas">Voos no calendário</h2>
+    <ul class="mt-md grid gap-md sm:grid-cols-2 lg:grid-cols-3" data-calendar-options
+      set:html={calendarHtml(results.slice(0, 3), data.labels.airports)} />
+    <p class="mt-md">
+      <a class="btn" data-filter-window href={`/explorar/?${query}`}>
+        Explorar {count(results.length, "destino", "destinos")} nestas datas →
+      </a>
+    </p>
+  </section>
+) : (
+  <p class="mt-md"><a class="btn" href={departure.path}>Ver outras viagens com partida em {departure.name}</a></p>
+)}

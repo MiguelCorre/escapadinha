@@ -13,7 +13,7 @@ import PromotionGrid from "../../components/PromotionGrid.astro";
 import type { Origin } from "../../lib/contract";
 import { ALERTS_PATH } from "../../lib/alerts";
 import { BRAND } from "../../lib/brand";
-import { upcomingSchoolHolidays } from "../../lib/explorer-data";
+import { hasWindowPrices, upcomingSchoolHolidays } from "../../lib/explorer-data";
 import { atPlace, count, eur, fromPlace, schoolHolidayName, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
 import { photoOf } from "../../lib/photos";
@@ -43,7 +43,8 @@ const live = pagePromotions(data).filter((p) => p.live && p.route.startsWith(`${
 const networks = Object.fromEntries(data.schoolHolidays.networks.map((n) => [n.key, n.name]));
 const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
   const mine = b.origins.find((o) => o.iata === origin.iata);
-  return mine ? [{ path: mine.path, label: schoolHolidayName(b.name, b.start, networks[b.network] ?? b.network) }] : [];
+  return mine && hasWindowPrices(data, b, origin.iata)
+    ? [{ path: mine.path, label: schoolHolidayName(b.name, b.start, networks[b.network] ?? b.network) }] : [];
 });
 ---
 <Base
@@ -64,7 +65,7 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
     </p>
     {ferias.length > 0 && (
       <details data-school-holidays class="mt-sm text-small">
-        <summary class="inline-flex min-h-[44px] items-center font-semibold text-accent md:min-h-7">Preços baixos nas férias escolares ({ferias.length})</summary>
+        <summary class="inline-flex min-h-[44px] items-center font-semibold text-accent md:min-h-7">Voos nas férias escolares ({ferias.length})</summary>
         <ul class="mt-2xs flex flex-wrap gap-x-md gap-y-xs">
           {ferias.map((f) => <li><a class="inline-flex min-h-6 min-w-6 items-center" href={f.path}>{f.label}</a></li>)}
         </ul>

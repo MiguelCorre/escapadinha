@@ -87,7 +87,7 @@ const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.mo
     <h2 id="titulo-ver-tambem" class="font-display text-title">Ver também</h2>
     <ul class="mt-sm grid gap-2xs">
       <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href={origin.path}>Todos os destinos {from}, por tipo de rota</a></li>
-      <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href="/explorar/">Explorador: só os preços abaixo do habitual, por orçamento e noites</a></li>
+      <li><a class="inline-flex min-h-[44px] items-center md:min-h-6" href={`/explorar/?origem=${origin.iata}`}>Explorar voos por datas, orçamento e noites</a></li>
     </ul>
     {others.length > 0 && (
       <p class="mt-sm flex flex-wrap gap-x-md gap-y-xs text-small" data-other-origins><span class="font-semibold">Mês a mês de outras partidas:</span>

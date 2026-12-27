@@ -11,7 +11,8 @@ import Base from "../../../layouts/Base.astro";
 import ExplorerResults from "../../../components/ExplorerResults.astro";
 import type { SchoolHoliday } from "../../../lib/contract";
 import { BRAND } from "../../../lib/brand";
-import { breakResults, isPastBreak, placesFor } from "../../../lib/explorer-data";
+import { breakResults, hasWindowPrices, isPastBreak, placesFor } from "../../../lib/explorer-data";
+import CalendarAlternatives from "../../../components/CalendarAlternatives.astro";
 import { dateRange, dayMonth, schoolHolidayName, schoolHolidayTitle } from "../../../lib/format";
 
 export const getStaticPaths = (() =>
@@ -35,7 +36,7 @@ const names = Object.fromEntries(data.origins.origins.map((o) => [o.iata, o.name
 const originInfo = data.origins.origins.find((o) => o.iata === origin.iata) ?? { name: origin.iata };
 const title = schoolHolidayTitle(holiday.name, holiday.start, networkName, originInfo);
 const label = schoolHolidayName(holiday.name, holiday.start, networkName);
-const others = holiday.origins.filter((o) => o.iata !== origin.iata);
+const others = holiday.origins.filter((o) => o.iata !== origin.iata && hasWindowPrices(data, holiday, o.iata));
 const { start, end } = holiday.window;
 ---
 <Base
@@ -56,7 +57,7 @@ const { start, end } = holiday.window;
   {past ? null : results.length > 0 ? (
     <ExplorerResults heading="Destinos para estas férias" results={results} places={placesFor(data, origin.iata)} disclosure={data.labels.disclosure.site} />
   ) : (
-    <p class="notice mt-xl max-w-measure">Ainda não há preços baixos para estas datas. Os preços são verificados várias vezes por dia: volta mais perto das férias ou procura outras datas no <a href="/explorar/">explorador</a>.</p>
+    <CalendarAlternatives origin={origin.iata} kind="ferias" slug={holiday.slug} />
   )}
 
   <section class="mt-3xl max-w-measure text-small text-muted">

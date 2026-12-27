@@ -114,8 +114,12 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `routes.json` `calendar` day, the cheapest first, only through `src/lib/months.ts`
   (`pricesByMonth`) and `MonthPriceRows.astro`: price on `data-obs`, the verdict only through
   `PriceVerdict.astro` `compact` (typical low on `data-route`), **no booking link**, and the
-  sentence that these are not promotions. It is not a third tier (D24): the explorer, the
-  ponte pages and the school-holiday pages list low prices only. The low-price rules were
+  sentence that these are not promotions. Ponte and school-holiday pages and the default
+  explorer list only low prices. The optional all-prices view uses `CalendarDay` entries
+  and `calendarPath` with the exact date pair, with no discount inferred. Both modes use
+  `explorer.matches` including the Friday filter (`fridayTrip` requires the two recorded
+  flight times). No time of day from a different observation or a cache timestamp.
+  The low-price rules were
   measured and kept (`docs/research/2026-12-04-low-price-tier.md`,
   `scripts/low_price_funnel.py <copy.db>`: read-only, the export's own computation with the
   count at every gate); rerun it before touching `low_threshold` or the maturity gate.

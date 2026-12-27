@@ -1,9 +1,8 @@
 ---
 // A list of low prices, one per destination (explorer.ts renders the items, so the server and
-// the island draw the same HTML). Every item links to the partner: the note and the site
-// disclosure sit with the list, inside the same [data-cta] block (src/lib/cta.ts).
+// the island draw the same HTML). Direct bookings have a per-row disclosure.
 import { CTA_NOTE } from "../lib/cta";
-import { resultsHtml, type ExploreResult, type Places } from "../lib/explorer";
+import { hasPartner, resultsHtml, type ExploreResult, type Places } from "../lib/explorer";
 
 interface Props {
   /** The list's <h2> (the items are <h3>). */
@@ -13,15 +12,28 @@ interface Props {
   disclosure: string;
   /** The live status line above the list (the explorer); none on static lists. */
   status?: string;
+  alternatives?: { path: string; months?: string };
 }
 
-const { heading, results, places, disclosure, status } = Astro.props;
+const { heading, results, places, disclosure, status, alternatives } = Astro.props;
 ---
 <div data-cta class="mt-xl">
   <h2 class="section-title">{heading}</h2>
   {status !== undefined && (
     <p id="explorer-status" class="mt-2xs font-semibold" role="status" aria-live="polite">{status}</p>
   )}
-  <p class="mt-2xs text-small text-muted">{disclosure} {CTA_NOTE}</p>
+  {(status !== undefined || hasPartner(results)) && (
+    <p class="mt-xs text-small text-muted" id="explorer-partner" hidden={!hasPartner(results)}>
+      <strong>Reservas no Aviasales</strong> · {disclosure} {CTA_NOTE}
+    </p>
+  )}
+  {status !== undefined && (
+    <div id="explorer-empty" hidden={results.length > 0} class="notice mt-md">
+      <button class="btn" hidden={!alternatives?.months} type="button" data-broaden>Incluir preços do calendário</button>
+      <a class="inline-flex min-h-[44px] items-center px-md" data-nearby href={alternatives?.months ?? alternatives?.path ?? "/partidas/"}>
+        {alternatives?.months ? "Ver os meses disponíveis" : "Ver destinos e outras formas de pesquisar"}
+      </a>
+    </div>
+  )}
   <ul id="explorer-results" class="mt-md grid gap-md sm:grid-cols-2 md:gap-lg lg:grid-cols-3" set:html={resultsHtml(results, places)} />
 </div>

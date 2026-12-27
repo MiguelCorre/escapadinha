@@ -1245,13 +1245,17 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   destination at its cheapest, by price; with it, a small island (`src/lib/explorer-island.ts`,
   ~5 KB, no framework) adds the filters: origin, maximum budget, departure month, nights range,
   direct only, weekends only (out Friday/Saturday, back Sunday/Monday of the same weekend: 1–3
-  nights), pontes. It fetches an
-  origin's low prices only when picked, from `/explorar/dados/<ORIGIN>.json` (the contract's rows
-  plus the names they need). Server and island share `src/lib/explorer.ts` (rules and result HTML).
+  nights), Friday evening to Sunday (both departure times known), departure and return dates,
+  pontes and school breaks. "Todos os preços" searches the route calendars instead of the low
+  prices (`src/lib/calendar-search.ts`): no discount, no booking link, each result opens its
+  route's calendar on the exact dates. The address keeps the filters, so a search can be shared; a
+  filter that no longer exists stops the search until it is corrected (D86, D92). It fetches an
+  origin's prices only when picked, from `/explorar/dados/<ORIGIN>.json` (the contract's low-price
+  rows and calendar days, plus the names they need). Server and island share `src/lib/explorer.ts` (rules and result HTML).
   Each result's headline links to its route page (the contract's route `path`).
 - **Pontes** `/pontes/<feriado>-<ano>/<origem>/` (paths from `pontes.json`): one page per long
   weekend and origin with the low prices whose departure and return both fall inside the window;
-  `noindex` while there are none. A ponte that has passed keeps its page, `noindex`, saying "Esta
+  `noindex` while there are none (it then shows up to three calendar fares for those dates, D92). A ponte that has passed keeps its page, `noindex`, saying "Esta
   ponte já passou."; titles ("desde o Porto") use the article from config `origins_article`. The calendar is `content/holidays.yaml` (national
   holidays 2026–2027, Código do Trabalho art. 234.º/235.º; add the next year's dates before 2028).
 - **Férias escolares** `/ferias-escolares/<férias>-<rede>/<origem>/` (paths from

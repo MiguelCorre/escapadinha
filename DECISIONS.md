@@ -4766,11 +4766,24 @@ no higher than the mature monthly typical low and a sighting in the past six hou
 rebounds after a cheaper sighting today or yesterday. Both prices and dates remain traceable.
 This editorial signal never creates a deal or dispatches an alert.
 
+## D86. Flight selection and reading on the same site (2026-12-27)
+
+Keep D79's visual identity and the static Astro build. The explorer can search all observed
+date pairs as well as low prices, persist filters in a shareable URL and link to the exact
+date pair. If it disappeared, show that fact.
+
+Friday evening to Sunday requires two nights, departure at or after 17:00 on Friday and
+return departure at or after 16:00 on Sunday. No inference from UTC timestamps, flight
+duration, traveller location or month averages. The same predicate powers both search modes.
+
 ## D92. Keep the traveller's choice visible (2026-12-27)
 
 An obsolete date pair suppresses the default calendar suggestions and the cheapest
 offer until a new explicit selection. Preserve the original query so a refresh keeps
-the warning. The prices by month link to actual dates.
+the warning. An invalid, repeated, contradictory or retired explorer filter requires
+correction or reset. Months, holiday windows and weekends link to actual dates. When
+there is no low price, show a small set of calendar alternatives for that window
+with an explicit link to the same filtered search.
 
 ## D93. Get from the actual airport to the city (2026-12-27)
 
