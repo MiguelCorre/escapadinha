@@ -124,6 +124,9 @@ class FakeFlights:
         self.step = "inbound" if self.step == "outbound" else "booking"
         return self._view(self.step)
 
+    def view(self):
+        return self._view(self.step)
+
     def expand_options(self):
         self.log.append("expand")
 
@@ -179,6 +182,21 @@ def test_search_reports_what_it_could_not_find_and_stops_at_a_wall():
 
 
 # --- results and the runner ----------------------------------------------------------------
+
+def test_a_search_that_finds_nothing_keeps_the_page_it_stopped_at():
+    trip_ = trip()
+    days = date(2026, 11, 19), date(2026, 11, 22)
+    missed = gf.search(FakeFlights([ROW_CHEAP], PASSENGER_ROWS, []), "LIS", "STN", *days)
+    rec = results.record(trip_, missed, NOW)
+    assert rec["outcome"] == "no_return"
+    assert rec["missed"] == {"url": "https://www.google.com/travel/flights?q=x",
+                             "title": "Lisbon to London", "text": "ok", "n_rows": 2}
+    doc = results.document([rec], engines=("google_flights",), started_at=NOW, finished_at=NOW,
+                           stopped=None, wanted_generated_at=None)
+    assert results.to_observations(doc).observations == []      # evidence, never a price
+    found = gf.search(FakeFlights([ROW_CHEAP], [ROW_RETURN], [BOOK_AIRLINE]), "LIS", "STN", *days)
+    assert "missed" not in results.record(trip_, found, NOW)
+
 
 def trip():
     return wanted.Trip("LIS", "LON", "STN", date(2026, 11, 19), date(2026, 11, 22), "promotion", 7, 1)

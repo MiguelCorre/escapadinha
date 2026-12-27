@@ -36,7 +36,7 @@ describe("queue page", () => {
     for (const piece of ["Lisboa → Londres (Gatwick)", "58 €", "20 a 23 de novembro · 3 noites", "TAP Air Portugal",
       "voos diretos", "Gatwick", "−44% vs. mínimo habitual 104 € (21 dias em 24, de 89 € a 131 €)",
       "encontrado a 14/10/2026",
-      "verificado a 14/10/2026 às 09:17", "por rever", "só bagagem de mão", "Kiwi.com"]) {
+      "verificado a 14/10/2026 às 09:17", "por rever", "sem mala de porão", "Kiwi.com"]) {
       expect(t).toContain(piece);
     }
     const unknown = txt(doc.querySelector('[data-deal="6"]'));          // no GraphQL match (D43)

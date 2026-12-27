@@ -56,7 +56,7 @@
     },
     "baggage": {
       "type": ["boolean", "null"],
-      "description": "Whether a checked bag is included, from the Aviasales GraphQL row matched to the stored offer (D43): true = 'com mala de porão incluída', false = 'só bagagem de mão', null = unknown (no match yet): show no baggage line. Added within v1: an older export may lack it."
+      "description": "Whether a checked bag is included, from the Aviasales GraphQL row matched to the stored offer (D43) or, for an airline's own fare, from the airline's published bag policy (D81): true = 'com mala de porão incluída', false = 'sem mala de porão', null = unknown (no match yet): show no baggage line. Added within v1: an older export may lack it."
     },
     "photo": {
       "type": ["object", "null"],

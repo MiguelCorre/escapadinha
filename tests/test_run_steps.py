@@ -13,7 +13,7 @@ from escapadinha.collector import hotlist
 from escapadinha.storage import db
 from test_pipeline import ctx  # noqa: F401
 
-PLAN = hotlist.HotPlan(tasks=(), cursor=0, n_deal_tasks=0, n_pairs=2, n_months=3)
+PLAN = hotlist.HotPlan(tasks=(), cursor=0, n_deal_tasks=0, n_pairs=2, n_months=3, n_groups=2)
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ def test_each_step_gives_the_report_one_line_and_prints_its_errors(steps, capsys
         run_enrich=pipeline.EnrichSummary(9, 5, 3, 2, 1, ["LIS-LON 2026-11-06 2026-11-09: 500"]),
         run_special_offers=pipeline.SpecialOffersSummary(9, 3, 2, 1, ["OPO: 502"]))
     assert lines == [
-        "Airlines: Ryanair: partial, 0 of 6 pair-months in rotation, 3 requests, 2 offers "
+        "Airlines: Ryanair: partial, 0 of 6 tasks in rotation (6 pair-months), 3 requests, 2 offers "
         "(1 new), 1 failed",
         "Probe results: 2 files, 2 of 3 searches with booking options, 4 offers (1 new), 1 failed",
         "Probe list: 3 trips (1 open promotions first) → probe/wanted.json",

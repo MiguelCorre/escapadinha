@@ -80,7 +80,7 @@ export interface PromotionView extends Place {
   nights: string;             // "2 noites"
   airline: string | null;
   stops: string | null;
-  baggage: string | null;     // "só bagagem de mão"; null when unknown (no line, D43)
+  baggage: string | null;     // "sem mala de porão"; null when unknown (no line, D43)
   foundOn: string | null;     // "12/10/2026 às 13:05" (D59) or "12/10/2026": when a traveller found the price
   foundAtUtc: string | null;  // the exact instant behind it (data-found-at for "há x h"), when known
   foundBy: string;            // "Encontrado por um viajante a", or the airline's own update (D70)
@@ -88,7 +88,7 @@ export interface PromotionView extends Place {
   expiredReason: string | null;
   expiredObs: number | null;  // the observation behind the price in the reason
   /** The one-line summary deals sites lead with (D46): "Voos diretos por 69 € ida e volta, com a
-   * Ryanair, só bagagem de mão." The price sits between `before` and `after`, so the page can put
+   * Ryanair, sem mala de porão." The price sits between `before` and `after`, so the page can put
    * it on its data-obs. `after` ends with the full stop. */
   summary: { before: string; after: string };
   routesLine: string;         // "Lisboa – Madeira (FNC) – Lisboa"
@@ -160,7 +160,7 @@ export function promotionView(data: SiteData, p: Promotion): PromotionView {
   const o = p.offer;
   const where = place(data, o);
   const airline = o.airline ? data.labels.airlines[o.airline] ?? o.airline : null;
-  const baggage = baggageText(o.baggage);
+  const baggage = baggageText(o.baggage, p.link_kind === "airline");
   // D53: a live promotion shows the price the last recheck saw, on that observation, and the
   // discount that price makes against the typical low; before any recheck, the offer's.
   const shown = p.live && p.latest ? p.latest : { obs: o.obs, price: o.price };

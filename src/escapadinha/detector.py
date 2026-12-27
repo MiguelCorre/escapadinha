@@ -138,6 +138,14 @@ def is_fresh(o: Observation, cfg: DetectorConfig, now: datetime) -> bool:
     return day_key(o) >= fresh_since(cfg, now)
 
 
+def cheapest_fresh(offers: list[Observation], cfg: DetectorConfig, now: datetime,
+                   rules: RouteRules) -> Observation | None:
+    """A route's "Mais barato agora": the cheapest fresh offer within its rules (ties: the
+    earlier departure, then the lower id)."""
+    return min((o for o in eligible(offers, rules) if is_fresh(o, cfg, now)),
+               key=lambda o: (o.price, o.departure_date, o.id), default=None)
+
+
 def lead_days(o: Observation) -> int:
     """Days between the day a traveller found the price and the departure."""
     return (o.departure_date - day_key(o)).days

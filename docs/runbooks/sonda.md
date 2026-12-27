@@ -154,6 +154,9 @@ agendada continua a precisar da tua sessão iniciada, porque o Docker Desktop vi
    Set-ScheduledTask -TaskName 'Pontonomada sonda' -Action (New-ScheduledTaskAction -Execute $py -Argument $arg)
    ```
 
+- Uma pesquisa do Google Flights sem resposta (`no_results`, `no_nonstop`, `no_return`,
+  `no_options`) guarda em `missed` o endereço, o título e o texto da página onde parou (D81).
+  O pipeline arquiva o ficheiro na execução seguinte (`source` `probe`).
 - O perfil e o `state.json` local do contentor vivem no volume `pontonomada-probe`
   (`docker volume ls`); apagá-lo (`docker volume rm pontonomada-probe`) é começar do zero
   (volta ao passo 2). O estado da sonda que conta continua a ser o do bucket (`probe/state.json`).

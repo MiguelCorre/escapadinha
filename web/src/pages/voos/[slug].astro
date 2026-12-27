@@ -23,7 +23,7 @@ import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
 import TripDates from "../../components/TripDates.astro";
 import type { Route } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
-import { atPlace, eurParts, foundAt, fromPlace, nights, numericDate, shortDate } from "../../lib/format";
+import { atPlace, baggageText, eurParts, foundAt, fromPlace, nights, numericDate, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
 import { photoOf } from "../../lib/photos";
 import { expiredOnRoute, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
@@ -92,6 +92,7 @@ const jumps = [
           <span class="num mt-2xs block text-price-xl">{eurParts(cheapest.price).amount}<span class="price-sign">{"\u00a0"}€</span></span>
           <span class="mt-2xs block text-small text-muted">ida e volta, por pessoa</span>
           <span class="num mt-xs block font-semibold"><TripDates dates={`${shortDate(cheapest.departure)} → ${shortDate(cheapest.return)}`} nights={nights(cheapest.nights)} /></span>
+          {baggageText(cheapest.baggage) && <span data-baggage class="block text-small text-muted">{baggageText(cheapest.baggage)}</span>}
           {foundAt(cheapest.found_at, cheapest.found_date) && <span class="mt-2xs block text-small text-muted">Encontrado a <span class="num text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
         </p>
         <PriceVerdict price={cheapest.price} route={route} departure={cheapest.departure} det={det} />

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Protocol
 from urllib.parse import quote
 
 from escapadinha.probe.engine import (  # noqa: F401  (re-exported: the engines share them)
-    Option, Result, Search, View, Wall, airline_code, price_of,
+    Missed, Option, Result, Search, View, Wall, airline_code, price_of,
 )
 
 if TYPE_CHECKING:
@@ -111,6 +111,7 @@ class Flights(Protocol):
     def click_row(self, index: int) -> View: ...
     def expand_options(self) -> None: ...
     def booking_labels(self) -> list[str]: ...
+    def view(self) -> View: ...
     def pause(self, seconds: float) -> None: ...
 
 
@@ -128,24 +129,28 @@ def search(flights: Flights, origin: str, airport: str, departure: date, ret: da
     Raises `Wall` at the first wall. Pauses a few seconds between steps like a reader would."""
     rng = rng or random.Random()
     url = search_url(origin, airport, departure, ret)
-    _check(flights.open(url))
+    view = _check(flights.open(url))
     rows = flights.rows()
     if not any(parse_result(r) for r in rows):     # the page's other lists (passengers) are not results
-        return Search(url, None, None, (), "no_results")
+        return Search(url, None, None, (), "no_results", Missed.at(view, rows))
     best = cheapest_nonstop(rows)
     if best is None:
-        return Search(url, None, None, (), "no_nonstop")
+        return Search(url, None, None, (), "no_nonstop", Missed.at(view, rows))
     flights.pause(rng.uniform(*step_pause))
-    _check(flights.click_row(best[0]))
-    back = cheapest_nonstop(flights.rows())
+    view = _check(flights.click_row(best[0]))
+    rows = flights.rows()
+    back = cheapest_nonstop(rows)
     if back is None:
-        return Search(url, best[1], None, (), "no_return")
+        return Search(url, best[1], None, (), "no_return", Missed.at(view, rows))
     flights.pause(rng.uniform(*step_pause))
     _check(flights.click_row(back[0]))
     flights.pause(rng.uniform(*step_pause))
     flights.expand_options()
     options = tuple(o for o in (parse_booking(lbl) for lbl in flights.booking_labels()) if o)
-    return Search(url, best[1], back[1], options, "ok" if options else "no_options")
+    if not options:
+        return Search(url, best[1], back[1], (), "no_options",
+                      Missed.at(_check(flights.view()), flights.rows()))
+    return Search(url, best[1], back[1], options, "ok")
 
 
 class ChromeFlights:
@@ -195,6 +200,9 @@ class ChromeFlights:
             pass
         time.sleep(2)
         self._settle(self.STEP_WAIT_S)
+        return self._s.view()
+
+    def view(self) -> View:
         return self._s.view()
 
     def expand_options(self) -> None:

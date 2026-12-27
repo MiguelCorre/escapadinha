@@ -152,14 +152,14 @@ def test_baggage_line_only_when_the_graphql_match_said_so():
     text = caption()
     assert "🧳" not in text and "bagagem" not in text and "mala" not in text   # unknown: no guess
     text = caption(o=observation(with_baggage=False, baggage_code="0PC", gate="Kiwi.com"))
-    assert "🛬 Chegada: aeroporto Schiphol (AMS)\n🧳 Só bagagem de mão\n📉" in text
+    assert "🛬 Chegada: aeroporto Schiphol (AMS)\n🧳 Sem mala de porão\n📉" in text
     assert "Kiwi.com" not in text                     # the agency is for reviewers, not posts
     assert "🧳 Com mala de porão incluída" in caption(o=observation(with_baggage=True))
 
 
 def test_baggage_words():
     assert pt.baggage_line(True) == "com mala de porão incluída"
-    assert pt.baggage_line(False) == "só bagagem de mão"
+    assert pt.baggage_line(False) == "sem mala de porão"
     assert pt.baggage_line(None) is None
 
 

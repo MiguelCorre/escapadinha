@@ -26,34 +26,51 @@ def test_pairs_are_active_routes_only_busiest_first():
     assert all(p.route.status == "active" for p in got)   # the dormant route and the unknown one left
 
 
+def shown(tasks):
+    return [(g.origin, g.airports, m) for g, m in tasks]
+
+
+def test_groups_share_an_origin_and_a_nights_range_up_to_the_size():
+    short = RouteRules(min_nights=2, max_nights=4)
+    extra = [Route("LIS", "ROM", "ROM", "europe", short), Route("LIS", "PSA", "PSA", "europe", short)]
+    known = hotlist.pairs(ROUTES + extra, SEEN + [("LIS", "ROM", "CIA", 5), ("LIS", "PSA", "PSA", 500)])
+    got = hotlist.groups(known, 2)
+    assert [(g.origin, g.airports, g.rules.max_nights) for g in got] == [
+        ("LIS", ("PSA", "CIA"), 4), ("LIS", ("STN", "BGY"), 10), ("LIS", ("MXP",), 10),
+        ("OPO", ("BVA",), 10)]
+    assert hotlist.groups(list(reversed(known)), 2) == got       # stable: the cursor keeps its meaning
+
+
 def test_plan_asks_open_promotions_first_then_rotates_within_the_limit():
     known = hotlist.pairs(ROUTES, SEEN)
     months = (NOV, DEC, JAN)
     first = hotlist.plan(known, months=months, deal_trips=[("LIS", "MIL", "BGY", JAN)],
-                         cursor=0, limit=4)
-    assert first.n_deal_tasks == 1 and first.tasks[0][0].key == ("LIS", "MIL", "BGY")
-    assert first.tasks[0][1] == JAN
-    # three rotation tasks follow: the busiest pair's months
-    assert [(t[0].key, t[1]) for t in first.tasks[1:]] == [
-        (("OPO", "PAR", "BVA"), NOV), (("OPO", "PAR", "BVA"), DEC), (("OPO", "PAR", "BVA"), JAN)]
-    assert first.cursor == 3 and first.n_pairs == 4 and first.n_months == 3
-    assert first.describe() == "3 of 12 pair-months in rotation + 1 for open promotions"
+                         cursor=0, limit=3, size=2)
+    # LIS has three pairs: LON/STN + MIL/BGY, then MIL/MXP
+    assert shown(first.tasks) == [("LIS", ("STN", "BGY"), JAN), ("LIS", ("STN", "BGY"), NOV),
+                                  ("LIS", ("STN", "BGY"), DEC)]
+    assert (first.n_deal_tasks, first.cursor, first.n_pairs, first.n_groups) == (1, 2, 4, 3)
+    assert first.describe() == "2 of 9 tasks in rotation (12 pair-months) + 1 for open promotions"
+    second = hotlist.plan(known, months=months, deal_trips=[], cursor=first.cursor, limit=3, size=2)
+    assert shown(second.tasks) == [("LIS", ("STN", "BGY"), JAN), ("LIS", ("MXP",), NOV),
+                                   ("LIS", ("MXP",), DEC)]
+    assert second.cursor == 5
 
-    second = hotlist.plan(known, months=months, deal_trips=[], cursor=first.cursor, limit=4)
-    assert [(t[0].key, t[1]) for t in second.tasks] == [
-        (("LIS", "LON", "STN"), NOV), (("LIS", "LON", "STN"), DEC), (("LIS", "LON", "STN"), JAN),
-        (("LIS", "MIL", "BGY"), NOV)]
-    assert second.cursor == 7
+
+def test_two_promotions_of_one_group_and_month_cost_one_request():
+    known = hotlist.pairs(ROUTES, SEEN)
+    got = hotlist.plan(known, months=(NOV,), limit=1, cursor=0, size=24,
+                       deal_trips=[("LIS", "MIL", "BGY", NOV), ("LIS", "LON", "STN", NOV)])
+    assert shown(got.tasks) == [("LIS", ("STN", "BGY", "MXP"), NOV)] and got.n_deal_tasks == 1
 
 
 def test_rotation_wraps_around_and_skips_tasks_already_asked_for_promotions():
     known = hotlist.pairs(ROUTES, SEEN)
-    got = hotlist.plan(known, months=(NOV,), deal_trips=[("OPO", "PAR", "BVA", NOV)],
-                       cursor=3, limit=3)
-    # cursor 3 of 4 pairs: the last pair, then wrap to the first (already asked for the
-    # promotion: skipped), then the second
-    assert [(t[0].key, t[1]) for t in got.tasks] == [
-        (("OPO", "PAR", "BVA"), NOV), (("LIS", "MIL", "MXP"), NOV), (("LIS", "LON", "STN"), NOV)]
+    got = hotlist.plan(known, months=(NOV,), deal_trips=[("LIS", "LON", "STN", NOV)],
+                       cursor=3, limit=3, size=1)
+    # cursor 3 of 4 groups: the last, then wrap to the first (already asked for the promotion:
+    # skipped), then the second
+    assert shown(got.tasks) == [("LIS", ("STN",), NOV), ("OPO", ("BVA",), NOV), ("LIS", ("BGY",), NOV)]
     assert got.cursor == 2
 
 
@@ -61,7 +78,8 @@ def test_unknown_trips_and_empty_inputs_are_harmless():
     known = hotlist.pairs(ROUTES, SEEN)
     got = hotlist.plan(known, months=(NOV,), deal_trips=[("LIS", "LON", None, NOV),
                                                           ("LIS", "ZZZ", "ZZZ", NOV)],
-                       cursor=0, limit=1)
+                       cursor=0, limit=1, size=24)
     assert got.n_deal_tasks == 0 and len(got.tasks) == 1
-    empty = hotlist.plan([], months=(NOV,), deal_trips=[], cursor=5, limit=10)
-    assert empty.tasks == () and empty.cursor == 0 and empty.describe() == "0 of 0 pair-months in rotation"
+    empty = hotlist.plan([], months=(NOV,), deal_trips=[], cursor=5, limit=10, size=24)
+    assert empty.tasks == () and empty.cursor == 0
+    assert empty.describe() == "0 of 0 tasks in rotation (0 pair-months)"

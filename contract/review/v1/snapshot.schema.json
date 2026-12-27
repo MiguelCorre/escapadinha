@@ -112,7 +112,7 @@
         "with_baggage": {"type": ["boolean", "null"],
                          "description": "A checked bag is included (D43): from the matched GraphQL row only, null = unknown. Optional (added within v1)."},
         "baggage": {"type": ["string", "null"],
-                    "description": "The pt-PT baggage line ('com mala de porão incluída' / 'só bagagem de mão') the captions and slides print, null when unknown: a UI prints nothing then. Optional (added within v1)."},
+                    "description": "The pt-PT baggage line ('com mala de porão incluída' / 'sem mala de porão') the captions and slides print, null when unknown: a UI prints nothing then. Optional (added within v1)."},
         "rule": {"type": "string"},
         "discount_pct": {"type": ["integer", "null"]},
         "typical_low_eur": {"type": ["number", "null"]},

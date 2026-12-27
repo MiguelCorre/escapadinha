@@ -75,6 +75,24 @@ class View:
     body: str
 
 
+MISSED_TEXT_MAX = 8000             # characters of the page kept for a search that found nothing
+
+
+@dataclass(frozen=True)
+class Missed:
+    """The page a search stopped at without an answer, as shown: evidence to tell a changed page
+    from one that did not load. Never read as a price."""
+
+    url: str
+    title: str
+    text: str
+    n_rows: int                     # the list rows the adapter saw, with or without a price
+
+    @classmethod
+    def at(cls, view: View, rows: list[str]) -> Missed:
+        return cls(view.url, view.title, view.body[:MISSED_TEXT_MAX], len(rows))
+
+
 @dataclass(frozen=True)
 class Search:
     """What one trip's search found, as the record keeps it."""
@@ -84,6 +102,7 @@ class Search:
     inbound: Result | None
     options: tuple[Option, ...]
     outcome: str                    # ok | no_results | no_nonstop | no_return | no_options
+    missed: Missed | None = None    # what the page showed when a step found nothing (D81)
 
     @property
     def price(self) -> float | None:

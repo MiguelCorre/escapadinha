@@ -102,7 +102,7 @@ def test_captions_and_the_site_print_the_baggage_line_only_when_known(ctx):
     pipeline.run_enrich(ctx, conn)
     deal, obs = db.get_deal(conn, deal_id)
     text = pipeline.deal_caption_text(ctx, pipeline.text_view(ctx, conn, deal, obs))
-    assert "🛬 Chegada: aeroporto Gatwick (LGW)\n🧳 Só bagagem de mão\n" in text
+    assert "🛬 Chegada: aeroporto Gatwick (LGW)\n🧳 Sem mala de porão\n" in text
     assert "Kiwi.com" not in text                      # the agency is for the reviewer only
     export = site_data.build_export(ctx, conn, new_links=False)
     rows = {r[0]: dict(zip(site_data.LOW_COLS, r))
@@ -222,7 +222,7 @@ def test_upgrade_from_real_old_schemas_adds_the_enrichment_columns(ctx, fixture,
     old.commit()
     old.close()
     conn = pipeline.open_db(ctx)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 21
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
     fresh = db.connect(ctx.root / "fresh.db")
     db.init(fresh)
     assert _observation_columns(conn) == _observation_columns(fresh)
@@ -259,3 +259,42 @@ def test_upgrade_from_v13_keeps_observations_with_unknown_baggage(ctx):
     obs = db.get_observation(conn, 9)
     assert (obs.with_baggage, obs.baggage_code, obs.gate, obs.found_at) == (True, "1PC20", "Trip.com", FOUND_AT)
     assert obs.price == 58
+
+
+def test_upgrade_to_v22_says_the_airlines_own_fares_have_no_checked_bag(ctx):
+    """D81: the rows an airline source stored before the collector said so; no other source's."""
+    ctx.db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = db.connect(ctx.db_path)
+    db.init(conn)
+    conn.execute("INSERT INTO fetch_runs (id, source, started_at, status) VALUES (3, 'x', 'x', 'ok')")
+    for n, source in ((1, "ryanair"), (2, "travelpayouts")):
+        conn.execute("""INSERT INTO price_observations (id, run_id, last_run_id, source, origin, destination,
+                        departure_date, return_date, nights, price, currency, fetched_at, last_seen_at,
+                        dedup_key) VALUES (?, 3, 3, ?, 'LIS', 'LON', '2026-11-06', '2026-11-09', 3, 58,
+                        'EUR', '2026-10-12T09:00:00+00:00', '2026-10-12T09:00:00+00:00', ?)""",
+                     (n, source, str(n)))
+    conn.execute("PRAGMA user_version = 21")
+    conn.commit()
+    db.init(conn)
+    assert [db.get_observation(conn, n).with_baggage for n in (1, 2)] == [False, None]
+
+
+@respx.mock
+def test_a_routes_cheapest_price_is_asked_too_and_not_again_the_same_day(ctx):
+    """D81: "Mais barato agora" on a route page says its baggage, even when the price is neither a
+    candidate nor a low price; without a match it waits a day before it is asked again."""
+    conn = pipeline.open_db(ctx)                     # no history: no low price, no candidate
+    mock_api()
+    pipeline.run_collect(ctx, conn)
+    route = mock_graphql([])
+    now = db.utcnow()
+    first = pipeline.run_enrich(ctx, conn, now=now)
+    assert first.queried >= 1 and first.matched == 0
+    calls = route.call_count
+    assert pipeline.run_enrich(ctx, conn, now=now).queried == 0 and route.call_count == calls
+    later = now + pipeline.ENRICH_ASK_AGAIN
+    mock_graphql([gql_row()])
+    assert pipeline.run_enrich(ctx, conn, now=later).matched == 1
+    lon = next(r for r in site_data.build_export(ctx, conn, later, new_links=False)
+               .files["routes.json"]["routes"] if r["key"] == "LIS-LON")
+    assert lon["cheapest"]["baggage"] is False
