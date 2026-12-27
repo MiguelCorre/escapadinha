@@ -947,9 +947,10 @@ uv run escapadinha site crawl --sitemap https://pontonomada.pt/sitemap.xml   # e
   `promotions.json` names; on a CI runner the slides come from the object store (each once).
   Each slide is also written as `slide_NN.jpg` (not in the contract, no page shows it): the
   Instagram publisher hands those public URLs to Meta, whose API takes JPEG only (D36).
-- **Airport transport** (D93). On route pages and destination hubs, the lowest price links
-  to the arrival airport's transport note in `web/src/lib/airport-transport.json`. Check the
-  operator when editing a note.
+- **Travel tools** (D92–D95). Links to a trip preserve the return date. An unavailable
+  pair clears calendar buttons until the visitor chooses again.
+  The current selection links to the arrival airport's transport note in
+  `web/src/lib/airport-transport.json`. Check the operator when editing a note.
 - **`site build`** (`website/astro.py`) runs `npm ci` only when `web/node_modules` is missing or
   was installed from another `package-lock.json` or by another Node version, platform or
   architecture (a stamp in node_modules), then `npm run build` with `SITE_DATA_DIR`
@@ -1346,6 +1347,14 @@ prices without a stored link, biggest discounts first, within one budget per col
 `site.max_new_links_per_build` (300 = 30 requests; the API allows 100 requests/min, 10 links
 each) for the run's site data export. The rest, and failures, wait for the next full path and
 are shown meanwhile without a booking button ("Ligação de reserva disponível em breve.").
+
+**Calendar searches** for the same observation reuse those Project links. The export can
+ask for up to `site.max_new_calendar_links_per_run` further links (50 within the shared
+300), after low prices and destination links. A complete matching original Aviasales
+search with the expected EUR price is required. Start with route minima, then month
+minima. New sub-ids use `site-calendar-<observation id>`. The partner may offer another
+airport or price. A missing conversion leaves a local link to the click-only form,
+when configured. `new_links=False` never requests a conversion.
 
 **Affiliate blocks** in itineraries and tips (D37) link other Travelpayouts programmes the website
 Project is connected to, configured in `config.yaml` (never in code):

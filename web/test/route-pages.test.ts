@@ -113,7 +113,13 @@ describe("route page", () => {
   it("has a calendar of the cheapest found prices, each day traced to its observation", () => {
     const calendar = doc().querySelector("[data-calendar]")!;
     const r = data.routes.routes.find((x) => x.key === "LIS-PAR")!;
-    const cells = calendar.querySelectorAll("[data-obs]");
+    const cells = calendar.querySelectorAll("td[data-obs]");
+    expect(calendar.querySelectorAll('input[type="radio"]')).toHaveLength(r.calendar.length);
+    for (const month of calendar.querySelectorAll(".calendar-month")) {
+      const selected = month.querySelector("input[checked]")!;
+      expect(month.querySelector("output [data-obs]")!.getAttribute("data-obs")).toBe(selected.getAttribute("data-id"));
+      expect(text(month.querySelector("output")!)).toContain("regresso");
+    }
     expect(cells.map((c) => Number(c.getAttribute("data-obs"))).sort()).toEqual(r.calendar.map((c) => c.obs).sort());
     expect(cells.length).toBe(34);
     expect(calendar.querySelectorAll("caption").map((c) => text(c))).toContain("novembro de 2026");

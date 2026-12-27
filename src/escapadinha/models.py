@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from sys import float_info
+
+
+def valid_amount(value: object) -> bool:
+    """Only numeric, positive and finite fares. JSON true is also an int in Python."""
+    return type(value) in (float, int) and 0 < value <= float_info.max
 
 
 @dataclass(frozen=True)

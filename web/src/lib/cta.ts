@@ -7,6 +7,7 @@ import type { Labels, LinkKind } from "./contract";
 
 export const CTA_TEXT = "Ver voo e reservar";
 export const CTA_REL = "sponsored nofollow noopener";
+export const AIRLINE_REL = "nofollow noopener";
 export const CTA_NOTE = "Abre o site parceiro (Aviasales) em euros. O preço pode já ter mudado: "
   + "confirma o valor final, a bagagem incluída e o aeroporto antes de pagar.";
 /** The note under a button that opens the airline's own site (D47): no partner in between. */
@@ -46,7 +47,7 @@ export function bookingLink(link: string | null): BookingLink | null {
  * the contract gives it, with the airline named on the button. Null without a link. The row
  * prints labels.json's `disclosure.direct` next to it (low-prices.ts). */
 export function airlineLink(link: string | null, seller: string | null): BookingLink | null {
-  return link ? { ...partnerLink(link), text: seller ? `Ver voo na ${seller}` : CTA_TEXT } : null;
+  return link ? { ...partnerLink(link), rel: AIRLINE_REL, text: seller ? `Ver voo na ${seller}` : CTA_TEXT } : null;
 }
 
 /** The booking button for a price, or null: no link, or not live (expired: never a button).
@@ -60,7 +61,7 @@ export function bookingCta(link: string | null, live: boolean, labels: Labels,
   if (kind === "airline") {
     const disclosure = labels.disclosure.direct;
     if (!disclosure) throw new Error("labels.json has no disclosure.direct for an airline link (D47)");
-    return { ...button, note: airlineNote(seller), disclosure };
+    return { ...button, rel: AIRLINE_REL, note: airlineNote(seller), disclosure };
   }
   return { ...button, note: CTA_NOTE, disclosure: labels.disclosure.site };
 }

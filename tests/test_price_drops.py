@@ -42,6 +42,17 @@ def test_reference_is_a_real_minimum_not_the_average_or_the_most_expensive_quote
     assert not find([*PRIOR, past(6, 49.99)])  # misses both the percentage and euro thresholds
 
 
+def test_calendar_link_always_uses_these_dates_at_this_airport_on_an_active_airline_route():
+    day = site_data._calendar_day(replace(CURRENT, deep_link="https://invalid.example"), True)
+    assert day["airline_link"] == CURRENT.deep_link
+    assert day["arrival_airport"] == CURRENT.destination_airport
+    assert day["times"] == ["10:25", "06:20"]
+    assert day["obs"] == CURRENT.id and day["price"] == CURRENT.price
+    assert "airline_link" not in site_data._calendar_day(CURRENT, False)
+    assert "airline_link" not in site_data._calendar_day(replace(CURRENT, source="travelpayouts"), True)
+    assert "airline_link" not in site_data._calendar_day(replace(CURRENT, destination_airport=None), True)
+
+
 @pytest.mark.parametrize("changes", [
     {"source": "travelpayouts"}, {"return_at": None}, {"departure_at": "2026-11-19"},
     {"return_at": "2026-11-22T06:20:00Z"}, {"departure_at": "2026-11-19T24:17:00"},
@@ -49,6 +60,7 @@ def test_reference_is_a_real_minimum_not_the_average_or_the_most_expensive_quote
 ])
 def test_unknown_inconsistent_or_utc_flight_times_stay_absent(changes):
     observation = replace(CURRENT, **changes)
+    assert "times" not in site_data._calendar_day(observation, True)
     assert "times" not in site_data._offer(observation)
 
 

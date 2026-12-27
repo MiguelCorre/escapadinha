@@ -17,7 +17,7 @@ import httpx
 
 from escapadinha import (archive, auto_review, demand, detector, discovery, i18n_pt, instagram, outcomes, posting,
                          review_events, routes, telegram)
-from escapadinha.affiliate import AffiliateError, PartnerLinksClient
+from escapadinha.affiliate import AffiliateError, PartnerLinksClient, valid_partner_url
 from escapadinha.articles import Article
 from escapadinha.captions import deal_caption, guide_caption, whatsapp_text
 from escapadinha.collector import plan as collector_plan
@@ -30,7 +30,7 @@ from escapadinha.collector import eurostat
 from escapadinha.collector import hotlist, ryanair
 from escapadinha.collector.ryanair import RyanairError, RyanairSource
 from escapadinha.collector.travelpayouts import (
-    RateLimiter, TravelpayoutsError, TravelpayoutsSource, request_params,
+    RateLimiter, TravelpayoutsError, TravelpayoutsSource, calendar_search_matches, request_params,
 )
 from escapadinha.config import DESTINATION_PROGRAMMES, Context, DetectorConfig
 from escapadinha.guides import load_guide
@@ -2427,11 +2427,13 @@ class LowLinks:
 LINK_BUDGET = "site.link_budget"   # meta: {"run": collection run id, "used": links requested}
 
 
-def _budget_used(conn: sqlite3.Connection) -> tuple[int | None, int]:
-    """(latest completed run, new low-price links already requested against it)."""
+def _budget_used(conn: sqlite3.Connection) -> tuple[int | None, int, list[int]]:
+    """Run, total requested and calendar attempts (including failures) on that run."""
     run_id = db.latest_completed_run_id(conn)
     spent = db.get_meta_json(conn, LINK_BUDGET)
-    return run_id, spent.get("used", 0) if spent.get("run") == run_id else 0
+    if spent.get("run") != run_id:
+        return run_id, 0, []
+    return run_id, spent.get("used", 0), spent.get("calendar", [])
 
 
 def link_budget(ctx: Context, conn: sqlite3.Connection) -> int:
@@ -2440,9 +2442,47 @@ def link_budget(ctx: Context, conn: sqlite3.Connection) -> int:
     return max(0, ctx.config.site.max_new_links_per_build - _budget_used(conn)[1])
 
 
-def _spend_link_budget(conn: sqlite3.Connection, requested: int) -> None:
-    run_id, used = _budget_used(conn)
-    db.set_meta(conn, LINK_BUDGET, json.dumps({"run": run_id, "used": used + requested}))
+def _spend_link_budget(conn: sqlite3.Connection, requested: int, *, calendar: tuple[int, ...] = ()) -> None:
+    run_id, used, attempted = _budget_used(conn)
+    db.set_meta(conn, LINK_BUDGET, json.dumps({"run": run_id, "used": used + requested,
+                                             "calendar": [*attempted, *calendar]}))
+
+
+def calendar_partner_links(ctx: Context, conn: sqlite3.Connection, offers: list[Observation],
+                           low_ids: set[int], now: datetime, *, create: bool) -> dict[int, str]:
+    """Reuse the website Project's links. Spend only a bounded part of the remainder.
+
+    The route's minimum comes first, then each month's minimum, then other dates.
+    Never retry a low-price failure here, or an earlier calendar failure in this run.
+    """
+    project = ctx.config.affiliate.project_for("website")
+    valid = [o for o in offers if o.id is not None
+             and calendar_search_matches(o, ctx.config.collector.booking_base)]
+    if project is None or not valid:
+        return {}
+    if create:
+        db.prune_partner_links(conn, now - LINK_RETENTION)
+    stored = db.partner_links(conn, project, [o.id for o in valid])
+    _, _, tried = _budget_used(conn)
+    limit = min(link_budget(ctx, conn), ctx.config.site.max_new_calendar_links_per_run - len(tried))
+    if create and limit > 0:
+        skip = low_ids | set(tried) | {oid for oid, (url, _) in stored.items() if url}
+        cheapest, months, rest = [], [], []
+        seen_routes, seen_months = set(), set()
+        for o in sorted(valid, key=lambda o: (o.price, o.departure_date, o.id)):
+            month = (o.route_key, o.departure_date.replace(day=1))
+            if o.id not in skip:
+                bucket = cheapest if o.route_key not in seen_routes else months if month not in seen_months else rest
+                bucket.append((o.id, o))
+            seen_routes.add(o.route_key)
+            seen_months.add(month)
+        todo = (cheapest + months + rest)[:limit]
+        if todo:
+            _spend_link_budget(conn, len(todo), calendar=tuple(oid for oid, _ in todo))
+            made = _partner_links(ctx, "website", todo, "site-calendar")
+            db.save_partner_links(conn, project, made)
+            stored |= made
+    return {oid: url for oid, (url, _) in stored.items() if valid_partner_url(url)}
 
 
 def low_price_links(ctx: Context, conn: sqlite3.Connection, lows: list[detector.LowPrice],

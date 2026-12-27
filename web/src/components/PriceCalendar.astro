@@ -4,9 +4,14 @@
 // month's lowest marked and its lowest third tinted (D79). The "€" is on the page but out of sight,
 // so a price with cents fits its cell on a phone (the page says the prices are in euros). Every
 // price cell carries its observation (data-obs, D2).
+import data from "virtual:site-data";
 import type { Route } from "../lib/contract";
-import { WEEKDAYS, WEEKDAYS_SHORT } from "../lib/format";
+import { AIRLINE_REL, CTA_REL, airlineLink, bookingLink } from "../lib/cta";
+import { WEEKDAYS, WEEKDAYS_SHORT, airportLabel, nights, flightTimes, foundAt, baggageText, stopsText } from "../lib/format";
+import Arrival from "./Arrival.astro";
+import { daysBetween } from "../lib/dates";
 import { calendarMonths } from "../lib/routes";
+import { transportId, transportTo } from "../lib/airport-transport";
 
 interface Props {
   route: Route;
@@ -14,10 +19,48 @@ interface Props {
 
 const { route } = Astro.props;
 const months = calendarMonths(route);
+const airlineText = "Ver estas datas na Ryanair →";
+const partnerText = "Pesquisar estas datas no Aviasales →";
+const transferText = "Transportes à chegada";
+const info = new Map(route.calendar.map((o) => {
+  const link = airlineLink(o.airline_link ?? null, "Ryanair");
+  const partner = bookingLink(o.partner_link ?? null);
+  if (link && partner) throw new Error("Ambiguous calendar seller");
+  if (link && !data.labels.disclosure.direct) throw new Error("Missing direct airline disclosure");
+  const company = o.airline && (data.labels.airlines[o.airline] || o.airline);
+  const when = foundAt(o.found_at, o.found_date ?? null);
+  const airport = airportLabel(o.arrival_airport, data.labels.airports, route);
+  const remote = o.arrival_airport && data.labels.airports[o.arrival_airport]?.remote;
+  const arrival = airport && `Chegada a ${airport}${remote ? " · longe do centro" : ""}`;
+  const transport = transportTo(route.destination, o.arrival_airport);
+  const transfer = transport && `#${transportId(transport)}`;
+  const details = [flightTimes(o.times), company, arrival, stopsText(o.stops ?? null), baggageText(o.baggage, !!link),
+    when && `Preço encontrado a ${when}`].filter(Boolean).join(" · ");
+  return [o.obs, { ...o, link, partner, details, arrival, transfer, duration: nights(daysBetween(o.dep, o.ret)) }] as const;
+}));
 ---
-<div data-calendar data-route={route.key} class="mt-lg grid gap-md md:grid-cols-2 md:gap-lg">
-  {months.map((m) => (
-    <div class="card self-start px-xs py-md sm:p-md">
+<p id="outras-datas" data-trip-unavailable hidden tabindex="-1" class="notice notice-warning mt-md max-w-measure" role="status">
+  <strong>Já não temos preço para as datas que procuras.</strong>{" "}
+  {months.length ? "Escolhe outra partida no calendário para veres o regresso e o preço." : "De momento também não temos datas alternativas nesta rota."}
+</p>
+{months.length > 0 && (
+  <noscript><p class="notice mt-sm">Sem JavaScript, a seleção inicial mostra o preço mais baixo de cada mês. Confirma a ida e a volta na lista de datas antes de abrires a página da companhia.</p></noscript>
+)}
+{months.length > 0 && <div data-calendar data-route={route.key} class="mt-lg grid gap-md md:grid-cols-2 md:gap-lg">
+  {months.map((m) => {
+    const offers = m.weeks.flatMap((week) => week.flatMap((cell) => cell?.price ? [cell.price] : []));
+    const first = offers.find((price) => price.cheapest)!;
+    const initial = info.get(first.obs)!;
+    const summary = (price: typeof first) => `${price.title} · ${info.get(price.obs)!.duration}`;
+    const direct = offers.some((price) => info.get(price.obs)?.link);
+    const partners = offers.some((price) => info.get(price.obs)?.partner);
+    const unlinked = data.meta.search_widget && offers.some((price) => {
+      const { partner, link } = info.get(price.obs)!;
+      return !partner && !link;
+    });
+    const transfers = offers.some((price) => info.get(price.obs)?.transfer);
+    return (
+    <div id={`mes-${m.month}`} class="calendar-month card self-start px-xs py-md sm:p-md">
     <table class="w-full table-fixed border-separate border-spacing-[2px] text-center">
       <caption class="px-2xs pb-xs text-left font-display text-title first-letter:uppercase">{m.label}</caption>
       <thead>
@@ -31,9 +74,18 @@ const months = calendarMonths(route);
             {week.map((cell) => cell === null ? <td></td> : cell.price ? (
               <td data-obs={cell.price.obs} title={cell.price.title}
                 class:list={["calendar-day", cell.price.cheapest ? "calendar-lowest" : cell.price.low && "calendar-low"]}>
-                <span class="block text-caption">{cell.day}</span>{" "}
-                <span class="calendar-price num">{cell.price.text.replace(/\s?€$/, "")}<span class="sr-only"> €</span></span>{" "}
-                <span class="sr-only">{cell.price.title}{cell.price.cheapest ? ", o mais barato do mês" : ""}</span>{" "}
+                <label class="price-choice">
+                  <input type="radio" name={`data-${m.month}`} class="sr-only" checked={cell.price.obs === first.obs} disabled
+                    data-summary={summary(cell.price)} data-value={cell.price.text} data-id={cell.price.obs}
+                    data-dep={cell.date} data-ret={info.get(cell.price.obs)!.ret}
+                    data-transfer-ref={info.get(cell.price.obs)!.transfer}
+                    data-more={info.get(cell.price.obs)!.details} data-airline-link={info.get(cell.price.obs)!.link?.href}
+                    data-partner-link={info.get(cell.price.obs)!.partner?.href}
+                    aria-label={[`${summary(cell.price)}, ${cell.price.text}${cell.price.cheapest ? ", o mais barato do mês" : ""}`,
+                      info.get(cell.price.obs)!.arrival].filter(Boolean).join(". ")} />
+                  <span class="block text-caption">{cell.day}</span>{" "}
+                  <span class="calendar-price num">{cell.price.text.replace(/\s?€$/, "")}<span class="sr-only"> €</span></span>{" "}
+                </label>
               </td>
             ) : (
               <td class="calendar-none">{cell.day}{" "}</td>
@@ -42,6 +94,149 @@ const months = calendarMonths(route);
         ))}
       </tbody>
     </table>
+    <output class="calendar-selection" aria-live="polite" aria-atomic="true">
+      <span data-trip>{summary(first)}</span>
+      <strong class="num" data-obs={first.obs}>{first.text}</strong>
+      <span class="text-small text-muted" data-more>{initial.details}</span>
+    </output>
+    {direct && (
+      <div hidden={!initial.link} class="mt-sm" data-airline data-label={airlineText} data-rel={AIRLINE_REL}>
+        {initial.link && <a href={initial.link.href} target="_blank" rel={AIRLINE_REL}>{airlineText}</a>}
+        <p class="mt-2xs text-caption text-muted">{data.labels.disclosure.direct} Confirma o preço antes de pagar.</p>
+      </div>
+    )}
+    {partners && (
+      <div hidden={!initial.partner} class="mt-sm" data-partner-choice data-label={partnerText} data-rel={CTA_REL}>
+        {initial.partner && <a href={initial.partner.href} target="_blank" rel={CTA_REL}>{partnerText}</a>}
+        <p class="mt-2xs text-caption text-muted">Confirma os aeroportos e o preço final. {data.labels.disclosure.site}</p>
+      </div>
+    )}
+    {unlinked && (
+      <p data-calendar-search hidden={!!initial.link || !!initial.partner} class="mt-sm text-small">
+        <a href="#titulo-pesquisa">Pesquisar no formulário do Aviasales</a>
+        <span class="block text-caption text-muted">Volta a escolher as datas no formulário.</span>
+      </p>
+    )}
+    {transfers && (
+      <div data-transfer-choice class="text-small" hidden={!initial.transfer} data-label={transferText}>
+        {initial.transfer && <a data-transfer-link href={initial.transfer}>{transferText}</a>}
+      </div>
+    )}
+    <details class="mt-md text-small" data-day-list>
+      <summary>Ver todas as datas de ida e volta</summary>
+      <ul class="rows">{offers.map((price) => (
+        <li class="py-xs" data-obs={price.obs}>
+          {summary(price)} · {price.text}
+          {info.get(price.obs)?.times && <span class="num block text-muted">{flightTimes(info.get(price.obs)?.times)}</span>}
+          <Arrival code={info.get(price.obs)?.arrival_airport} destination={route.destination} />
+        </li>
+      ))}</ul>
+    </details>
     </div>
-  ))}
-</div>
+  )})}
+</div>}
+
+<script>
+  import { calendarPath } from "../lib/calendar-path";
+  // Mixed months can start with a partner fare and later select a direct one.
+  // Keep the link out of the DOM whenever this choice has no applicable URL.
+  function setLink(slot: HTMLElement | null, href: string | undefined) {
+    if (!slot) return;
+    slot.hidden = !href;
+    let link = slot.querySelector("a");
+    if (!href) {
+      link?.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement("a");
+      link.textContent = slot.dataset.label!;
+      if (slot.dataset.rel) {
+        link.target = "_blank";
+        link.rel = slot.dataset.rel;
+      } else link.setAttribute("data-transfer-link", "");
+      slot.prepend(link);
+    }
+    link.href = href;
+  }
+  const query = new URLSearchParams(location.search);
+  const dep = query.get("ida");
+  const ret = query.get("volta");
+  const requested = dep !== null || ret !== null;
+  const match = query.getAll("ida").length === 1 && query.getAll("volta").length === 1
+    && Array.from(document.querySelectorAll<HTMLInputElement>(".calendar-month input"))
+    .find((o) => o.dataset.dep === dep && o.dataset.ret === ret);
+  const unavailable = requested && !match;
+  const notice = document.querySelector<HTMLElement>("[data-trip-unavailable]")!;
+  const cheapest = document.querySelector<HTMLElement>("[data-cheapest]");
+  for (const month of document.querySelectorAll<HTMLElement>(".calendar-month")) {
+    const output = month.querySelector("output")!;
+    const details = month.querySelector("output [data-trip]")!;
+    const more = month.querySelector("output [data-more]")!;
+    const price = month.querySelector<HTMLElement>("output strong")!;
+    const seller = month.querySelector<HTMLElement>("[data-airline]");
+    const partner = month.querySelector<HTMLElement>("[data-partner-choice]");
+    const search = month.querySelector<HTMLElement>("[data-calendar-search]");
+    const transfer = month.querySelector<HTMLElement>("[data-transfer-choice]");
+    for (const input of month.querySelectorAll<HTMLInputElement>("input")) {
+      input.disabled = false;
+      if (unavailable) input.checked = false;
+      if (match === input) input.checked = true;
+    }
+    function update(event?: Event) {
+      const option = month.querySelector<HTMLInputElement>("input:checked");
+      output.hidden = !option;
+      setLink(transfer, option?.dataset.transferRef);
+      setLink(seller, option?.dataset.airlineLink);
+      setLink(partner, option?.dataset.partnerLink);
+      if (search) search.hidden = !option || !!option.dataset.airlineLink || !!option.dataset.partnerLink;
+      if (!option) return;
+      details.textContent = option.dataset.summary!;
+      more.textContent = option.dataset.more ?? "";
+      price.dataset.obs = option.dataset.id!;
+      price.textContent = option.dataset.value!;
+      if (event) {
+        notice.hidden = true;
+        if (cheapest) cheapest.hidden = false;
+        history.replaceState(null, "", calendarPath(location.pathname,
+          { dep: option.dataset.dep!, ret: option.dataset.ret! }));
+      }
+    }
+    month.addEventListener("change", update);
+    update();
+    month.querySelector<HTMLElement>("[data-day-list]")!.hidden = true;
+  }
+  if (unavailable) {
+    notice.hidden = false;
+    if (cheapest) cheapest.hidden = true;
+    // Keep the requested dates on refresh. Replace only the obsolete scroll target.
+    const url = new URL(location.href);
+    url.hash = notice.id;
+    history.replaceState(null, "", url);
+    notice.focus({ preventScroll: true });
+    notice.scrollIntoView({ block: "start" });
+  } else if (match) {
+    const month = match.closest<HTMLElement>(".calendar-month")!;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target !== month && !target?.hasAttribute("data-transport") && target?.id !== "titulo-pesquisa") {
+      history.replaceState(null, "", calendarPath(location.pathname, { dep: dep!, ret: ret! }));
+      month.scrollIntoView({ block: "start" });
+    }
+  }
+</script>
+
+<style>
+  .calendar-month:target { outline: 2px solid var(--pn-accent); outline-offset: 3px; }
+  .calendar-month td { padding: 0; vertical-align: middle; }
+  .price-choice { position: relative; display: grid; align-content: center; min-height: 3rem; padding-block: 0.25rem; border-radius: var(--radius-sm); container-type: inline-size; }
+  .price-choice:has(:enabled) { cursor: pointer; }
+  .price-choice:is(:hover, :has(:checked)) { outline: 2px solid var(--pn-accent); outline-offset: -2px; }
+  .price-choice:has(:focus-visible) { outline: 3px solid var(--pn-accent); outline-offset: 1px; }
+  .price-choice .calendar-price { font-size: clamp(0.625rem, 27cqi, 0.875rem); }
+  .calendar-selection { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; border-top: 1px solid var(--pn-rule); margin-top: 1rem; padding: 0.875rem 0.25rem 0; font-size: 0.9375rem; }
+  .calendar-selection [data-more] { grid-column: 1 / -1; }
+  .calendar-selection[hidden], .calendar-selection [data-more]:empty { display: none; }
+  :is([data-airline], [data-partner-choice], [data-calendar-search], [data-transfer-choice]) :global(a) { display: inline-flex; min-height: 2.75rem; align-items: center; }
+  :is([data-airline], [data-partner-choice]) :global(a) { font-weight: 600; }
+  .calendar-selection strong { font-size: 1.125rem; color: var(--pn-accent); white-space: nowrap; }
+</style>

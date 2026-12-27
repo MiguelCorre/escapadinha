@@ -8,11 +8,23 @@ Limits: 100 requests/min per marker, at most 10 links per request.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import httpx
 
 API_URL = "https://api.travelpayouts.com/links/v1/create"
 MAX_LINKS_PER_REQUEST = 10
+
+
+def valid_partner_url(value: object) -> bool:
+    if not isinstance(value, str) or not value.startswith("https://") or "\\" in value:
+        return False
+    try:
+        url = urlsplit(value)
+        return (bool(url.hostname) and url.username is None and url.port in (None, 443)
+                and not any(c.isspace() or ord(c) < 32 for c in value))
+    except ValueError:
+        return False
 
 
 class AffiliateError(RuntimeError):
@@ -50,15 +62,27 @@ class PartnerLinksClient:
             response = self._client.post(API_URL, json=body, headers=self._headers)
             if response.status_code == 401:
                 raise AffiliateError("Partner links API: invalid token (HTTP 401)")
-            payload = response.json() if response.content else {}
+            try:
+                payload = response.json() if response.content else {}
+            except ValueError:
+                raise AffiliateError(f"Partner links API HTTP {response.status_code}: invalid JSON") from None
+            if not isinstance(payload, dict):
+                raise AffiliateError("Partner links API: invalid response")
             if response.status_code != 200 or payload.get("code") != "success":
                 raise AffiliateError(f"Partner links API HTTP {response.status_code}: "
                                      f"{payload.get('error') or payload.get('code') or 'unknown'}")
-            for item in payload["result"]["links"]:
-                ok = item.get("code") == "success" and item.get("partner_url")
+            result = payload.get("result")
+            if not isinstance(result, dict) or not isinstance(result.get("links"), list):
+                raise AffiliateError("Partner links API: missing links")
+            requested = {url for url, _ in batch}
+            for item in result["links"]:
+                if (not isinstance(item, dict) or not isinstance(item.get("url"), str)
+                        or item["url"] not in requested):
+                    raise AffiliateError("Partner links API: unexpected original URL")
+                ok = item.get("code") == "success" and valid_partner_url(item.get("partner_url"))
                 results[item["url"]] = PartnerLink(
                     url=item["url"],
                     partner_url=item["partner_url"] if ok else None,
-                    error=None if ok else item.get("message") or "conversion failed",
+                    error=None if ok else str(item.get("message") or "conversion failed"),
                 )
         return results

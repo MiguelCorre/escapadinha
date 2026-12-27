@@ -251,9 +251,8 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
         kept[origin], truncated[origin] = items[:cap], max(0, len(items) - cap)
     # Tracked partner links for the cache's rows only: an airline's row links to the airline's
     # own page, the observation's link, as its promotions do (D47, no partner API).
-    low_links = pipeline.low_price_links(
-        ctx, conn, [lp for v in kept.values() for lp in v if not _direct(lp.observation)],
-        now, create=new_links).urls
+    partner_lows = [lp for v in kept.values() for lp in v if not _direct(lp.observation)]
+    low_links = pipeline.low_price_links(ctx, conn, partner_lows, now, create=new_links).urls
 
     deals = exported_deals(ctx, conn, now, keys)
     route_by_key = {r.key: r for r in all_routes}
@@ -278,15 +277,20 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
         + sorted({r.origin for r in all_routes})))
     files: dict[str, dict] = {}
     demand_months = db.route_demand_months(conn)
+    files["destinations.json"] = {"version": VERSION, "destinations": _destinations(
+        conn, all_routes, published_destination_slugs(ctx, conn), ctx.config.destinations_article)}
+    files["affiliates.json"] = _affiliates(ctx, conn, new_links, fixture,
+                                           files["destinations.json"]["destinations"])
+    calendar_links = pipeline.calendar_partner_links(
+        ctx, conn, [o for r in all_routes if r.status == "active" for o in calendars[r.key]],
+        {lp.observation.id for lp in partner_lows}, now, create=new_links)
     files["routes.json"] = {"version": VERSION, "routes": [
         _route(ctx, r, months[r.key], cheapest[r.key], calendars[r.key], observed.get(r.key, 0),
                low_count[r.key], *promo_count[r.key], demand=_demand(r, demand_months.get(r.key, [])),
-               drop=drops.get(r.key))
+               drop=drops.get(r.key), partner_links=calendar_links)
         for r in all_routes]}
     files["origins.json"] = {"version": VERSION, "origins": [
         _origin(ctx, code, all_routes, low_count, promo_count) for code in origin_codes]}
-    files["destinations.json"] = {"version": VERSION, "destinations": _destinations(
-        conn, all_routes, published_destination_slugs(ctx, conn), ctx.config.destinations_article)}
     promotions = sorted(deals, key=lambda p: (p[0].detected_at, p[0].id), reverse=True)
     files["promotions.json"] = {"version": VERSION, "promotions": [
         _promotion(ctx, conn, d, o, route_by_key[o.route_key], deal_links.get(d.id),
@@ -302,8 +306,6 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     files["labels.json"] = _labels()
     files["pontes.json"] = _pontes(ctx, origin_codes)
     files["school-holidays.json"] = _school_holidays(ctx, origin_codes)
-    files["affiliates.json"] = _affiliates(ctx, conn, new_links, fixture,
-                                           files["destinations.json"]["destinations"])
     files["meta.json"] = _meta(ctx, conn, now, run_id, fixture, origin_codes, files)
     return Export(files)
 
@@ -393,6 +395,10 @@ def anonymize(export: Export) -> Export:
     partner links, on every live promotion and every low price, so the fixtures show the
     tracked-link state without account data; photographers' names become a placeholder."""
     files = json.loads(json.dumps(export.files))
+    for route in files["routes.json"]["routes"]:
+        for day in route["calendar"]:
+            if "partner_link" in day:
+                day["partner_link"] = f"{FIXTURE_LINK}site-calendar-{day['obs']}"
     for p in files["promotions.json"]["promotions"]:
         p["booking_link"] = f"{FIXTURE_LINK}site-deal-{p['id']}" if p["live"] else None
     for d in files["destinations.json"]["destinations"]:
@@ -477,6 +483,21 @@ def _demand(r: Route, months: list[tuple[str, int]]) -> dict | None:
             "months": [{"month": m, "pax": pax} for m, pax in months]}
 
 
+def _calendar_day(o: Observation, active: bool, partner_link: str | None = None) -> dict:
+    """Keep the exact fare and dates together. Never turn a partner quote into an airline link."""
+    day = {"dep": _day(o.departure_date), "ret": _day(o.return_date), "obs": o.id,
+           "price": _eur(o.price), "stops": _stops(o), "airline": _code(o.airline),
+           "arrival_airport": _code(o.destination_airport), "baggage": o.with_baggage,
+           "found_date": _day(o.found_date), "found_at": db.utc_iso(o.found_at),
+           **_departure_times(o)}
+    if active and o.source == ryanair.SOURCE and o.destination_airport:
+        day["airline_link"] = ryanair.booking_url(o.origin, o.destination_airport,
+                                                  o.departure_date, o.return_date)
+    elif active and partner_link:
+        day["partner_link"] = partner_link
+    return day
+
+
 def _price_drop(drop: price_drops.Drop) -> dict:
     o = drop.current
     week = [
@@ -496,7 +517,8 @@ def _price_drop(drop: price_drops.Drop) -> dict:
 
 def _route(ctx: Context, r: Route, months: list[dict], cheapest: Observation | None,
            calendar: list[Observation], observations: int, low_prices: int, live: int,
-           expired: int, *, demand: dict | None, drop: price_drops.Drop | None = None) -> dict:
+           expired: int, *, demand: dict | None, drop: price_drops.Drop | None = None,
+           partner_links: dict[int, str] | None = None) -> dict:
     origin_city = ctx.config.origin_name(r.origin)
     return {
         "key": r.key, "origin": r.origin, "destination": r.destination, "city": r.city_pt,
@@ -506,8 +528,7 @@ def _route(ctx: Context, r: Route, months: list[dict], cheapest: Observation | N
         "path": f"/voos/{route_slug(origin_city, r.city_pt)}/", "months": months,
         "cheapest": _offer(cheapest) if cheapest else None,
         **({"drop": _price_drop(drop)} if drop else {}),
-        "calendar": [{"dep": _day(o.departure_date), "ret": _day(o.return_date), "obs": o.id,
-                      "price": _eur(o.price), "arrival_airport": _code(o.destination_airport)}
+        "calendar": [_calendar_day(o, r.status == "active", (partner_links or {}).get(o.id))
                      for o in calendar],
         "counts": {"observations": observations, "low_prices": low_prices,
                    "promotions_live": live, "promotions_expired": expired},

@@ -422,7 +422,8 @@ site:
   # Aviasales search form on route and destination pages (D34): the script src from Travelpayouts'
   # widget constructor (docs/runbooks/search-widget.md). null: no widget.
   search_widget: "https://tpwgts.com/content?currency=eur&trs=585209&shmarker=789000&show_hotels=false&powered_by=true&locale=pt&searchUrl=www.aviasales.pt%2Fsearch&primary_override=%2332a8dd&color_button=%2332a8dd&color_icons=%2332a8dd&dark=%23262626&light=%23FFFFFF&secondary=%23FFFFFF&special=%23C4C4C4&color_focused=%2332a8dd&border_radius=0&plain=false&origin=LIS&promo_id=7879&campaign_id=100"
-  max_new_links_per_build: 300                # new low-price links per run, export + build (<= 900: API 100 req/min)
+  max_new_links_per_build: 300                # shared per run, export + build (<= 900: API 100 req/min)
+  max_new_calendar_links_per_run: 50          # within the above ceiling, after discounts and destination links
   # Website data contract v1 (DECISIONS D27, contract/site/v1): `export site-data` output and
   # the row cap per origin's low-price file (biggest discounts kept; ~160 bytes per row).
   data_dir: web/src/data                      # read by the Astro build in web/ (D35, git-ignored)

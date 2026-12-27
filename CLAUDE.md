@@ -313,8 +313,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   Display both observation ids, the observation time and the reference window. A typical
   low is a route statistic. Never cross those two concepts or count a probe as evidence.
   Preserve gaps in `week`.
-- **Airport transport (D93).** Match transport information to the arrival code and the
-  destination. A missing note yields no link.
+- **Choosing a trip (D92–D95).** Preserve both dates in links via `calendarPath`.
+  A stale date pair clears booking controls. Match transport information to the
+  selected arrival code and destination.
 - Objects go through `ctx.object_store` (R2 when the `R2_*` keys are set, else `data/objects/`);
   never write the bucket or `data/objects/` directly. Every `ObjectStore` implementation passes
   `tests/test_objects.py` (S3 runs on moto, no network). The database file is only uploaded via
@@ -593,6 +594,10 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   Low prices' links go through `pipeline.low_price_links` (created once, stored in
   `partner_links`, capped per collection run, export + build together, by
   `site.max_new_links_per_build`).
+  Calendar searches are last in the same budget, capped again by
+  `site.max_new_calendar_links_per_run`. Use `pipeline.calendar_partner_links`
+  only for a complete match to the supplied search and fare (D95). Show either
+  `partner_link` with the site disclosure or `airline_link` with the direct one.
 - Affiliate blocks (D37: `<EsimBlock />`, `<InsuranceBlock />`, `<ActivitiesBlock />` in MDX): the
   programme → brand/page map lives only in config `affiliate.programmes` (`ProgrammeConfig`; a new
   programme is a config change, never code). Which (article, programme) pairs get a link is

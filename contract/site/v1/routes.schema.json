@@ -86,12 +86,21 @@
               "type": "object",
               "additionalProperties": false,
               "required": ["dep", "ret", "obs", "price"],
+              "not": {"required": ["airline_link", "partner_link"]},
               "properties": {
                 "dep": {"$ref": "defs.schema.json#/$defs/date"},
+                "times": {"$ref": "defs.schema.json#/$defs/departure_times"},
                 "ret": {"$ref": "defs.schema.json#/$defs/date"},
                 "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
                 "price": {"$ref": "defs.schema.json#/$defs/eur"},
-                "arrival_airport": {"anyOf": [{"$ref": "defs.schema.json#/$defs/airport"}, {"type": "null"}]}
+                "partner_link": {"type": "string", "pattern": "^https://", "description": "API-issued Aviasales search for this calendar observation, with the site disclosure. The airport and price may change."},
+                "airline_link": {"type": "string", "pattern": "^https://www\\.ryanair\\.com/pt/pt/trip/flights/select\\?", "description": "Direct link only for an active route and a fare quoted by the airline itself."},
+                "airline": {"$ref": "defs.schema.json#/$defs/airline"},
+                "arrival_airport": {"anyOf": [{"$ref": "defs.schema.json#/$defs/airport"}, {"type": "null"}]},
+                "baggage": {"$ref": "defs.schema.json#/$defs/baggage"},
+                "found_date": {"anyOf": [{"$ref": "defs.schema.json#/$defs/date"}, {"type": "null"}]},
+                "found_at": {"anyOf": [{"$ref": "defs.schema.json#/$defs/timestamp"}, {"type": "null"}]},
+                "stops": {"type": ["integer", "null"], "minimum": 0, "description": "Maximum stops in either direction. Unknown counts are not nonstop."}
               }
             }
           },

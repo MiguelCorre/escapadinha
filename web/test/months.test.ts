@@ -84,7 +84,8 @@ describe("the prices-by-month pages (D68)", () => {
         expect(items.map((li) => li.getAttribute("data-route"))).toEqual(g.rows.map((r) => r.route.key));
         g.rows.forEach((r, j) => {
           const li = items[j];
-          expect(li.querySelector("a")!.getAttribute("href")).toBe(r.route.path);
+          expect(li.querySelector("a")!.getAttribute("href")).toBe(
+            `${r.route.path}?ida=${r.day.dep}&volta=${r.day.ret}#mes-${g.month}`);
           expect(text(li.querySelector(`[data-obs="${r.day.obs}"]`)!)).toBe(eur(r.day.price));
           // The row is the route's cheapest calendar day of the month.
           const inMonth = r.route.calendar.filter((d) => d.dep.startsWith(g.month));

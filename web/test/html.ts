@@ -36,7 +36,8 @@ export function brokenLinks(dir: string): string[] {
   for (const path of builtPagesIn(dir)) {
     const doc = parse(pageSource(path, dir), { comment: false });
     for (const a of doc.querySelectorAll("a[href^='/'], link[href^='/'], img[src^='/']")) {
-      const target = (a.getAttribute("href") ?? a.getAttribute("src"))!.split("#")[0];
+      // The selected return trip lives in the query, the route is the static file.
+      const target = (a.getAttribute("href") ?? a.getAttribute("src"))!.split(/[?#]/)[0];
       const file = target.endsWith("/") ? join(target, "index.html") : target;
       if (!existsSync(join(dir, file))) broken.push(`${path} -> ${target}`);
     }

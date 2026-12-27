@@ -107,6 +107,9 @@ export default function setup(project: TestProject) {
   cpSync(resolve(WEB_DIR, FIXTURES), configuredData, { recursive: true });
   const routesFile = join(configuredData, "routes.json");
   const routes = JSON.parse(readFileSync(routesFile, "utf8"));
+  const paris = routes.routes.find((r: { key: string }) => r.key === "LIS-PAR");
+  const first = paris.calendar.find((d: { obs: number }) => d.obs === paris.cheapest.obs);
+  first.partner_link = "https://example.com/parceiro/calendario";
   const dropped = routes.routes.find((r: { key: string }) => r.key === DROP_ROUTE);
   dropped.drop = observedDrop(dropped.cheapest);
   writeFileSync(routesFile, JSON.stringify(routes));

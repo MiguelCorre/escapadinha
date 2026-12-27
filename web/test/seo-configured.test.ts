@@ -46,6 +46,22 @@ describe("with an analytics token", () => {
 });
 
 describe("with a search widget", () => {
+  it("uses a supplied search link only on its own date and discloses the commission", () => {
+    const paris = doc("/voos/lisboa-paris/");
+    const href = "https://example.com/parceiro/calendario";
+    expect(paris.querySelectorAll("input[data-partner-link]").map((i) => i.getAttribute("data-partner-link"))).toEqual([href]);
+    for (const selector of ["[data-cheapest] [data-cta]", "[data-partner-choice]"]) {
+      const box = paris.querySelector(selector)!;
+      const link = box.querySelector("a")!;
+      expect(link.getAttribute("href")).toBe(href);
+      expect(link.getAttribute("rel")).toBe("sponsored nofollow noopener");
+      expect(text(box)).toContain("Publicidade:");
+      expect(text(link)).toContain("Aviasales");
+    }
+    expect(paris.querySelector("input[data-partner-link][data-airline-link]")).toBeNull();
+    expect(paris.querySelector('[data-calendar-search] a[href="#titulo-pesquisa"]')).not.toBeNull();
+  });
+
   it("is on route and destination pages behind a button: nothing from the partner before a click", () => {
     const withWidget = pages().filter((p) => WIDGET_PAGES.test(p));
     expect(withWidget.length).toBeGreaterThan(10);

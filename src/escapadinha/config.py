@@ -373,6 +373,8 @@ class SiteConfig(BaseModel):
     # site build (the export first), biggest discounts first; the rest wait for the next run.
     # <= 900 keeps one build under the API's 100 requests/min (10 links per request).
     max_new_links_per_build: int = Field(300, ge=0, le=900)
+    # Optional subset of that same budget, after low prices and destination links.
+    max_new_calendar_links_per_run: int = Field(0, ge=0, le=900)
     # Website data contract v1 (D27): where `export site-data` writes (relative to the
     # project root; the Astro build in web/ reads it, D35) and the row cap of each per-origin
     # low-price file (size budget).

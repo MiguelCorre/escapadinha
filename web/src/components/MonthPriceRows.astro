@@ -5,6 +5,8 @@
 // D58). No booking link: the route page has it, with its disclosure.
 import data from "virtual:site-data";
 import DestinationPhoto from "./DestinationPhoto.astro";
+import Arrival from "./Arrival.astro";
+import { calendarPath } from "../lib/calendar-path";
 import PriceVerdict from "./PriceVerdict.astro";
 import TripDates from "./TripDates.astro";
 import type { Detector } from "../lib/contract";
@@ -24,8 +26,9 @@ const { rows, det } = Astro.props;
     <li data-month-price data-route={r.route.key} class="place-row">
       <DestinationPhoto photo={photoOf(data, r.route.destination)} size="small" />
       <span class="min-w-0 flex-1">
-        <a href={r.route.path} class="plain-link font-semibold after:absolute after:inset-0">{r.route.city}</a>
+        <a href={calendarPath(r.route.path, r.day)} class="plain-link font-semibold after:absolute after:inset-0">{r.route.city}</a>
         <span class="block num text-caption text-muted"><TripDates dates={`${shortDate(r.day.dep)} → ${shortDate(r.day.ret)}`} nights={nights(r.nights)} /></span>
+        <Arrival code={r.day.arrival_airport} remoteOnly />
       </span>
       <span class="shrink-0 text-right">
         <span class="num text-figure" data-obs={r.day.obs}>{eur(r.day.price)}</span>

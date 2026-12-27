@@ -4766,6 +4766,12 @@ no higher than the mature monthly typical low and a sighting in the past six hou
 rebounds after a cheaper sighting today or yesterday. Both prices and dates remain traceable.
 This editorial signal never creates a deal or dispatches an alert.
 
+## D92. Keep the traveller's choice visible (2026-12-27)
+
+An obsolete date pair suppresses the default calendar suggestions and the cheapest
+offer until a new explicit selection. Preserve the original query so a refresh keeps
+the warning. The prices by month link to actual dates.
+
 ## D93. Get from the actual airport to the city (2026-12-27)
 
 Add explicit names for observed landings including Santos Dumont, Haneda and JFK. The
@@ -4776,4 +4782,28 @@ The site builds transport advice from `web/src/lib/airport-transport.json`, chec
 on the same date against each linked airport, operator, carrier or tourism authority.
 Match both the arrival airport and the destination. Display the actual landing even if
 the route catalogue lists only another airport. Missing evidence yields no shortcut.
-An airport note appears once per page. Never load a third-party timetable on a page view.
+An airport note appears once per page. Its local link follows the date selection.
+Never load a third-party timetable on a page view.
+
+## D95. From a calendar date to a partner search (2026-12-27)
+
+The Aviasales cache also supplies a search URL. The path encodes the departure and
+return days and the two cities for one adult. Before using it for a calendar day,
+check the configured HTTPS host, the exact days, the original search date, currency
+and expected price. In the 27 December copy one Porto–Nantes result asked to open a
+search with a different amount. Keep the observation and omit its link. A city
+search may return another airport or a different fare.
+
+Only an API-issued website Project link for that observation can be `partner_link`
+in the optional calendar fields. It is mutually exclusive with `airline_link`.
+Reuse the per-observation cache after the low-price links, including their successful
+conversions. A separate cap of 50 new calendar links per collection run is part of
+the existing shared 300, after destination and low-price links. Start with route
+minima, then month minima. Record calendar attempts against the run even on failure.
+A missing link may lead to the local, click-only search form, explicitly asking the
+visitor to enter dates. A different airport of departure always requires an explicit
+selection of a different route.
+
+A seller change removes the old link and disclosure. Both the calendar and lead
+offer use the partner's name and the affiliate disclosure with the search. Changing
+the day may instead reveal an airline or a form. An obsolete choice clears all three.

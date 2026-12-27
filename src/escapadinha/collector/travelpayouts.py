@@ -15,17 +15,45 @@ import time
 from collections import deque
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
 from escapadinha.collector.base import Fetched
-from escapadinha.models import Observation, RouteRules
+from escapadinha.models import Observation, RouteRules, valid_amount
 from escapadinha.storage.db import utcnow
 
 API_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 DEFAULT_BOOKING_BASE = "https://www.aviasales.pt"   # euros, 24h clock, EU dates
 SOURCE = "travelpayouts"
+
+
+def calendar_search_matches(o: Observation, base: str) -> bool:
+    """Only convert a search supplied by the cache for this one adult, dates and EUR fare.
+
+    Aviasales identifies the city, not a particular arrival airport, in the path. Even
+    with a matching expected price the link is a new search, never a guaranteed ticket.
+    Historical records can predate our stricter ingestion checks.
+    """
+    if (o.source != SOURCE or not o.deep_link or o.currency.upper() != "EUR"
+            or not o.found_date or not 0 < (o.departure_date - o.found_date).days < 365
+            or o.return_date <= o.departure_date or not valid_amount(o.price)):
+        return False
+    try:
+        url = urlsplit(o.deep_link)
+        params = parse_qs(url.query, keep_blank_values=True, max_num_fields=50)
+    except ValueError:
+        return False
+    path = f"/search/{o.origin}{o.departure_date:%d%m}{o.destination}{o.return_date:%d%m}1"
+    if (url.scheme != "https" or not url.netloc or "@" in url.netloc or url.fragment
+            or url.netloc != urlsplit(base).netloc or url.path != path
+            or params.get("search_date") != [o.found_date.strftime("%d%m%Y")]
+            or [c.upper() for c in params.get("expected_price_currency", [])] != ["EUR"]):
+        return False
+    price = params.get("expected_price", [])
+    return (len(price) == 1 and bool(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", price[0]))
+            and Decimal(price[0]) == Decimal(str(o.price)))
 
 
 class TravelpayoutsError(RuntimeError):
