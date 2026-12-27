@@ -464,6 +464,17 @@ def route_history(conn: sqlite3.Connection, origin: str, destination: str, *,
     return [_row_to_observation(r) for r in rows]
 
 
+def earlier_confirmations(conn: sqlite3.Connection, origin: str, destination: str, *,
+                          before: datetime, seen_since: datetime) -> list[Observation]:
+    """Observations outside route_history that have a recent, recorded confirmation."""
+    rows = conn.execute(
+        """SELECT * FROM price_observations
+           WHERE origin = ? AND destination = ? AND fetched_at < ? AND last_seen_at >= ?""",
+        (origin, destination, _ts(before), _ts(seen_since)),
+    )
+    return [_row_to_observation(r) for r in rows]
+
+
 def thin_airline_history(conn: sqlite3.Connection, source: str, *, before: datetime) -> int:
     """Keep one row per trip and found day, the cheapest, among `source`'s offers last seen before
     `before` (D81): the detector's typical low reads each day's cheapest price, so the dearer

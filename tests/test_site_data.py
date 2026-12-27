@@ -117,7 +117,9 @@ def price_fields(node, path=""):
 CHECKED = {
     "defs": set(),
     "routes": {("/routes/*/months/*/typical_low", "eur"), ("/routes/*/months/*/average", "eur"),
-               ("/routes/*/cheapest", "offer"), ("/routes/*/calendar/*/price", "eur")},
+               ("/routes/*/cheapest", "offer"), ("/routes/*/calendar/*/price", "eur"),
+               ("/routes/*/drop/previous", "offer"), ("/routes/*/drop/current", "offer"),
+               ("/routes/*/drop/week/*/quote/price", "eur")},
     "promotions": {("/promotions/*/offer", "offer"), ("/promotions/*/typical_low", "eur"),
                    ("/promotions/*/expired/latest/price", "eur"),
                    ("/promotions/*/latest/price", "eur"),            # D53: the last recheck's price
@@ -159,6 +161,14 @@ def untraced_prices(ctx, conn, out: Path) -> list[str]:
                     bad.append(f"{r['key']} {m['month']} {field}: {m[field]}")
         if r["cheapest"]:
             offer(f"{r['key']} cheapest", r["cheapest"], r["key"])
+        if "drop" in r:
+            for entry in r["drop"].get("week", []):
+                if entry["quote"]:
+                    offer(f"{r['key']} drop {entry['day']}", entry["quote"], r["key"])
+            for when in ("current", "previous"):
+                offer(f"{r['key']} drop {when}", r["drop"][when], r["key"])
+            if r["drop"]["current"]["obs"] not in {day["obs"] for day in r["calendar"]}:
+                bad.append(f"{r['key']} drop: current price not in calendar")
         for c in r["calendar"]:
             offer(f"{r['key']} calendar {c['dep']}", c, r["key"])
             stored = db.get_observation(conn, c["obs"])

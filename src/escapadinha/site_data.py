@@ -36,7 +36,8 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from escapadinha import articles, detector, i18n_pt, pipeline, pontes, routes, school_holidays
+from escapadinha import articles, detector, i18n_pt, pipeline, pontes, price_drops, routes, school_holidays
+from escapadinha.collector import ryanair
 from escapadinha.collector.ryanair import AIRLINE_SOURCES
 from escapadinha.config import DESTINATION_PROGRAMMES, PROGRAMMES, Context
 from escapadinha.models import Deal, Observation, Route
@@ -215,6 +216,7 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     months: dict[str, list[dict]] = {}
     cheapest: dict[str, Observation | None] = {}
     calendars: dict[str, list[Observation]] = {}
+    drops: dict[str, price_drops.Drop] = {}
     lows: dict[str, list[detector.LowPrice]] = defaultdict(list)    # origin -> low prices
     for route in all_routes:
         history = pipeline.route_history(ctx, conn, route, now)
@@ -225,6 +227,15 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
                  if detector.is_fresh(o, cfg.detector, now)]
         cheapest[route.key] = detector.cheapest_fresh(offers, cfg.detector, now, route.rules)
         calendars[route.key] = _calendar(fresh, today)
+        if route.status == "active" and calendars[route.key]:
+            earlier = db.earlier_confirmations(
+                conn, route.origin, route.destination,
+                before=now - timedelta(days=cfg.detector.lookback_days),
+                seen_since=now - timedelta(days=price_drops.REFERENCE_DAYS + 2))
+            matches = price_drops.find(calendars[route.key], history + earlier, baselines, cfg.detector,
+                                       now, route.rules)
+            if matches:
+                drops[route.key] = matches[0]
         # An airline's own offer (D47) is a row like the cache's (D70): the rule keeps one
         # offer per trip, the cheapest, and the row says its link kind (`_low_row`).
         lows[route.origin] += detector.low_prices(offers, history, cfg.detector, now,
@@ -269,7 +280,8 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     demand_months = db.route_demand_months(conn)
     files["routes.json"] = {"version": VERSION, "routes": [
         _route(ctx, r, months[r.key], cheapest[r.key], calendars[r.key], observed.get(r.key, 0),
-               low_count[r.key], *promo_count[r.key], demand=_demand(r, demand_months.get(r.key, [])))
+               low_count[r.key], *promo_count[r.key], demand=_demand(r, demand_months.get(r.key, [])),
+               drop=drops.get(r.key))
         for r in all_routes]}
     files["origins.json"] = {"version": VERSION, "origins": [
         _origin(ctx, code, all_routes, low_count, promo_count) for code in origin_codes]}
@@ -409,12 +421,36 @@ def _month(month: detector.Month, base: detector.Baseline, cfg) -> dict:
             "confidence": detector.confidence(base, cfg)}
 
 
+def _departure_times(o: Observation) -> dict:
+    """The two departure clocks as quoted by the airline, never the scrape time.
+
+    The cache carries UTC instants and no time zones for the two airports.
+    Converting both to Lisbon time would move a passenger's return flight.
+    Leave the pair absent unless both published timestamps agree with the dates.
+    """
+    if o.source != ryanair.SOURCE:
+        return {}
+    times = []
+    for day, value in ((o.departure_date, o.departure_at), (o.return_date, o.return_at)):
+        if not value or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?", value):
+            return {}
+        try:
+            stamp = datetime.fromisoformat(value)
+        except ValueError:
+            return {}
+        if stamp.date() != day:
+            return {}
+        times.append(stamp.strftime("%H:%M"))
+    return {"times": times}
+
+
 def _offer(o: Observation) -> dict:
     return {"obs": o.id, "route": o.route_key, "price": _eur(o.price),
             "departure": _day(o.departure_date), "return": _day(o.return_date),
             "nights": o.nights, "airline": _code(o.airline), "transfers": o.transfers,
             "return_transfers": o.return_transfers,
             "arrival_airport": _code(o.destination_airport),
+            **_departure_times(o),
             "found_date": _day(o.found_date), "fetched_at": db.utc_iso(o.fetched_at),
             "baggage": o.with_baggage,          # the GraphQL match (D43) or the airline's own fare (D81)
             # D59: the exact time a traveller found it (GraphQL, D43; the airline's own, D47),
@@ -441,9 +477,26 @@ def _demand(r: Route, months: list[tuple[str, int]]) -> dict | None:
             "months": [{"month": m, "pax": pax} for m, pax in months]}
 
 
+def _price_drop(drop: price_drops.Drop) -> dict:
+    o = drop.current
+    week = [
+        {"day": point.day.isoformat(), "quote": None if point.observation is None else {
+            "obs": point.observation.id, "price": _eur(point.observation.price),
+            "seen_at": db.utc_iso(point.seen_at)}}
+        for point in drop.week
+    ]
+    return {"current": _offer(o), "previous": _offer(drop.previous), "days": drop.days,
+            **({"week": week} if week else {}),
+            "previous_seen_at": db.utc_iso(drop.reference_at or drop.previous.fetched_at),
+            "percent": drop.percent, "source": o.source,
+            "seen_at": db.utc_iso(o.last_seen_at or o.fetched_at),
+            "booking_link": ryanair.booking_url(o.origin, o.destination_airport,
+                                                o.departure_date, o.return_date)}
+
+
 def _route(ctx: Context, r: Route, months: list[dict], cheapest: Observation | None,
            calendar: list[Observation], observations: int, low_prices: int, live: int,
-           expired: int, *, demand: dict | None) -> dict:
+           expired: int, *, demand: dict | None, drop: price_drops.Drop | None = None) -> dict:
     origin_city = ctx.config.origin_name(r.origin)
     return {
         "key": r.key, "origin": r.origin, "destination": r.destination, "city": r.city_pt,
@@ -452,6 +505,7 @@ def _route(ctx: Context, r: Route, months: list[dict], cheapest: Observation | N
         "rules": r.rules.to_json(),
         "path": f"/voos/{route_slug(origin_city, r.city_pt)}/", "months": months,
         "cheapest": _offer(cheapest) if cheapest else None,
+        **({"drop": _price_drop(drop)} if drop else {}),
         "calendar": [{"dep": _day(o.departure_date), "ret": _day(o.return_date), "obs": o.id,
                       "price": _eur(o.price)} for o in calendar],
         "counts": {"observations": observations, "low_prices": low_prices,

@@ -46,6 +46,10 @@ export function traceableAmounts(data: SiteData): Amounts {
       add(a.obs, r.cheapest.obs, r.cheapest.price);
     }
     for (const day of r.calendar) add(a.obs, day.obs, day.price);
+    if (r.drop) {
+      for (const o of [r.drop.previous, r.drop.current]) add(a.obs, o.obs, o.price);
+      for (const { quote } of r.drop.week ?? []) if (quote) add(a.obs, quote.obs, quote.price);
+    }
   }
   for (const file of Object.values(data.lowPrices)) {
     for (const row of file.rows) add(a.obs, row[0], row[2]);

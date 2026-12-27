@@ -309,6 +309,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `last_observed_at` for `months_ahead` months, plus the far month of every open promotion (the
   recheck judges every open deal on every run). Dormancy never judges a route the run didn't ask
   for (`mark_dormant(spare=)`).
+- **Observed drops (D85).** Only `price_drops.find` compares a fare with a previous price.
+  Display both observation ids, the observation time and the reference window. A typical
+  low is a route statistic. Never cross those two concepts or count a probe as evidence.
 - Objects go through `ctx.object_store` (R2 when the `R2_*` keys are set, else `data/objects/`);
   never write the bucket or `data/objects/` directly. Every `ObjectStore` implementation passes
   `tests/test_objects.py` (S3 runs on moto, no network). The database file is only uploaded via

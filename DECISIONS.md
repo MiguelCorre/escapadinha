@@ -4753,3 +4753,15 @@ survival (`escapadinha outcomes`) after two weeks. The other airlines still come
 
 **Tests:** `tests/test_hotlist.py`, `tests/test_ryanair.py`, `tests/test_airlines.py` (thinning),
 `tests/test_enrich.py` (v22, the cheapest offer), `web/test/format.test.ts`.
+
+## D85. A fall in an observed fare and the price tiers (2026-12-27)
+
+Keep the D24 thresholds and D44 monthly low. Separate the question "did this flight get
+cheaper?" from "is this cheap for this route and month?". `price_drops.find` compares the
+calendar winner with the minimum observed on at least three distinct days in the seven days
+before yesterday. Require identical airline product, airports, both departures, flight number,
+nonstop legs and known baggage terms. Currently only the airline's own basic fare qualifies.
+Require at least 5 euros and 10% off that minimum, rounded down in cents, a current price
+no higher than the mature monthly typical low and a sighting in the past six hours. Suppress
+rebounds after a cheaper sighting today or yesterday. Both prices and dates remain traceable.
+This editorial signal never creates a deal or dispatches an alert.

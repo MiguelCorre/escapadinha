@@ -41,6 +41,40 @@
               }
             }
           },
+          "drop": {
+            "type": "object",
+            "description": "Largest verified drop on an identical direct return itinerary. Compares a current calendar fare with the minimum in the preceding seven-day reference window. Not a promotion or a comparison with an average.",
+            "additionalProperties": false,
+            "required": ["current", "previous", "days", "percent", "source", "seen_at", "booking_link"],
+            "properties": {
+              "current": {"$ref": "defs.schema.json#/$defs/offer"},
+              "previous": {"$ref": "defs.schema.json#/$defs/offer"},
+              "days": {"type": "integer", "minimum": 3, "maximum": 7},
+              "percent": {"type": "integer", "minimum": 10, "maximum": 99},
+              "source": {"const": "ryanair"},
+              "seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"},
+              "previous_seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"},
+              "week": {
+                "type": "array", "minItems": 7, "maxItems": 7,
+                "description": "Consecutive UTC days of the reference week. Each quote is the lowest retained sighting of this exact fare product that day. Null where no sighting is known.",
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["day", "quote"],
+                  "properties": {
+                    "day": {"$ref": "defs.schema.json#/$defs/date"},
+                    "quote": {"anyOf": [{"type": "null"}, {
+                      "type": "object", "additionalProperties": false, "required": ["obs", "price", "seen_at"],
+                      "properties": {
+                        "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
+                        "price": {"$ref": "defs.schema.json#/$defs/eur"},
+                        "seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"}
+                      }
+                    }]}
+                  }
+                }
+              },
+              "booking_link": {"type": "string", "pattern": "^https://www\\.ryanair\\.com/pt/pt/trip/flights/select\\?"}
+            }
+          },
           "cheapest": {
             "anyOf": [{"$ref": "defs.schema.json#/$defs/offer"}, {"type": "null"}],
             "description": "Cheapest offer within the route's rules in the latest run, found within meta.detector.max_offer_age_days (\"a partir de\" on origin pages). null when there is none."
