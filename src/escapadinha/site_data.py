@@ -507,7 +507,8 @@ def _route(ctx: Context, r: Route, months: list[dict], cheapest: Observation | N
         "cheapest": _offer(cheapest) if cheapest else None,
         **({"drop": _price_drop(drop)} if drop else {}),
         "calendar": [{"dep": _day(o.departure_date), "ret": _day(o.return_date), "obs": o.id,
-                      "price": _eur(o.price)} for o in calendar],
+                      "price": _eur(o.price), "arrival_airport": _code(o.destination_airport)}
+                     for o in calendar],
         "counts": {"observations": observations, "low_prices": low_prices,
                    "promotions_live": live, "promotions_expired": expired},
         "discovered_at": db.utc_iso(r.discovered_at), "last_observed_at": db.utc_iso(r.last_observed_at),

@@ -84,6 +84,15 @@ def test_the_slides_and_captions_name_a_single_airport_city_by_its_city():
     assert v.arrival_airport == "Praga (PRG)"
 
 
+def test_every_airport_with_a_transport_note_has_a_name():
+    """D93: a note's heading is a bare code when the airport's code is not its city's (Haneda)
+    and the map has no name for it."""
+    notes = Path(__file__).resolve().parents[1] / "web" / "src" / "lib" / "airport-transport.json"
+    missing = [n["code"] for n in json.loads(notes.read_text("utf-8"))
+               if n["code"] != n["destination"] and n["code"] not in pt.AIRPORTS]
+    assert missing == []
+
+
 def test_a_route_kinds_label_is_true_for_every_member():
     """D66: kind `europe` holds North Africa and Turkey too (discovery.EUROPE, NORTH_AFRICA), so
     its visitor-facing label names no region; the kind stays a rule."""

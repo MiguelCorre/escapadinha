@@ -4765,3 +4765,15 @@ Require at least 5 euros and 10% off that minimum, rounded down in cents, a curr
 no higher than the mature monthly typical low and a sighting in the past six hours. Suppress
 rebounds after a cheaper sighting today or yesterday. Both prices and dates remain traceable.
 This editorial signal never creates a deal or dispatches an alert.
+
+## D93. Get from the actual airport to the city (2026-12-27)
+
+Add explicit names for observed landings including Santos Dumont, Haneda and JFK. The
+public Travelpayouts airports and cities catalogues were checked on 27 December. Do not
+guess driving distances or connections.
+
+The site builds transport advice from `web/src/lib/airport-transport.json`, checked
+on the same date against each linked airport, operator, carrier or tourism authority.
+Match both the arrival airport and the destination. Display the actual landing even if
+the route catalogue lists only another airport. Missing evidence yields no shortcut.
+An airport note appears once per page. Never load a third-party timetable on a page view.

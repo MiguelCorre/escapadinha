@@ -769,6 +769,7 @@ def test_route_calendar_is_the_cheapest_fresh_offer_per_departure_date(exported)
         ((jan + timedelta(days=d)).isoformat(), p) for d, p in [(3, 60), (5, 80), (8, 85.4), (9, 95)]]
     first = lon["calendar"][0]
     assert first["obs"] == lon["cheapest"]["obs"]
+    assert first["arrival_airport"] == lon["cheapest"]["arrival_airport"] is not None
     assert first["ret"] == (jan + timedelta(days=7)).isoformat()
     assert route(out, "OPO-BER")["calendar"] == []
 

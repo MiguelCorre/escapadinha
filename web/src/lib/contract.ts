@@ -118,6 +118,7 @@ export interface RouteMonth {
 
 /** One day of a route's price calendar: the cheapest fresh offer departing that day (D30). */
 export interface CalendarDay {
+  arrival_airport?: string | null;
   dep: string;
   ret: string;
   obs: number;

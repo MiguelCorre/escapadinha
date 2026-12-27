@@ -1,0 +1,828 @@
+[
+  {
+    "code": "ADB",
+    "destination": "IZM",
+    "source": "Aeroporto de Esmirna · PDF",
+    "tip": "Há uma estação de comboio no aeroporto Adnan Menderes. Consulta o percurso até ao teu bairro em Esmirna antes de escolheres onde sair.",
+    "url": "https://cdn.adnanmenderesairport.com/files/izmir-airport2025.pdf"
+  },
+  {
+    "code": "AGP",
+    "destination": "AGP",
+    "source": "Aena",
+    "tip": "Apanha a linha C1 para Málaga Centro Alameda. Se o destino for a costa a sul do aeroporto, verifica o sentido Fuengirola.",
+    "url": "https://www.aena.es/es/malaga-costa-del-sol/como-llegar/tren.html"
+  },
+  {
+    "code": "ALC",
+    "destination": "ALC",
+    "source": "Aena",
+    "tip": "O autocarro C-6 liga o terminal ao centro de Alicante. Procura a paragem mais próxima do teu alojamento no mapa do percurso.",
+    "url": "https://www.aena.es/es/alicante-elche-miguel-hernandez/como-llegar/autobus.html"
+  },
+  {
+    "code": "AMS",
+    "destination": "AMS",
+    "source": "I amsterdam",
+    "tip": "Há comboios de Schiphol para Amsterdam Centraal. Confirma se o transporte do aeroporto está incluído no teu passe.",
+    "url": "https://www.iamsterdam.com/en/travel-stay/how-to-get-from-schiphol-airport-to-amsterdam"
+  },
+  {
+    "code": "ARN",
+    "destination": "STO",
+    "source": "Swedavia",
+    "tip": "O Arlanda Express liga o aeroporto a Estocolmo. Para escolher entre Arlanda North e Arlanda South, vê em que terminal fica o teu voo.",
+    "url": "https://www.swedavia.com/arlanda/trains/"
+  },
+  {
+    "code": "BCN",
+    "destination": "BCN",
+    "source": "TMB",
+    "tip": "A linha L9 Sud serve os terminais 1 e 2. Planeia a mudança para o centro e confirma se o teu passe inclui as estações do aeroporto.",
+    "url": "https://www.tmb.cat/en/visit-barcelona/public-transport/metro-airport"
+  },
+  {
+    "code": "BER",
+    "destination": "BER",
+    "source": "BER Airport",
+    "tip": "O Airport Express (FEX) serve Berlin Hauptbahnhof. Confirma se outra paragem do percurso te deixa mais perto do alojamento.",
+    "url": "https://ber.berlin-airport.de/en/getting-here/public-transport.html"
+  },
+  {
+    "code": "BFS",
+    "destination": "BFS",
+    "source": "Translink",
+    "tip": "Procura o autocarro 300 para Belfast. No regresso, escolhe Belfast International (BFS) no planeador de viagens. A cidade tem outro aeroporto.",
+    "url": "https://www.translink.co.uk/timetables?Name=300"
+  },
+  {
+    "code": "BGY",
+    "destination": "MIL",
+    "source": "Milan Bergamo Airport",
+    "tip": "Há autocarros diretos para Milano Centrale. Para dormires em Bérgamo, escolhe a ligação local em vez do autocarro para Milão.",
+    "url": "https://www.milanbergamoairport.it/en/bus/"
+  },
+  {
+    "code": "BHX",
+    "destination": "BHX",
+    "source": "Birmingham Airport",
+    "tip": "O Air-Rail Link leva-te até Birmingham International, onde podes apanhar o comboio. Inclui a mudança no tempo de viagem.",
+    "url": "https://www.birminghamairport.co.uk/transport-links/by-train/"
+  },
+  {
+    "code": "BIO",
+    "destination": "BIO",
+    "source": "Aena",
+    "tip": "O autocarro A3247 liga o aeroporto a Bilbau. Consulta as paragens intermédias antes de decidires onde sair.",
+    "url": "https://www.aena.es/es/bilbao/como-llegar/autobus.html"
+  },
+  {
+    "code": "BKK",
+    "destination": "BKK",
+    "source": "Airports of Thailand",
+    "tip": "O Airport Rail Link liga Suvarnabhumi à cidade. Compara o trajeto desde a estação até ao hotel com uma viagem direta de táxi.",
+    "url": "https://suvarnabhumi.airportthai.co.th/service/airport-guide/detail/Transportation_BKK?lang=en"
+  },
+  {
+    "code": "BLQ",
+    "destination": "BLQ",
+    "source": "Bologna Airport",
+    "tip": "O Marconi Express liga o aeroporto à estação central de Bolonha. Se o voo for de madrugada, verifica a alternativa por autocarro.",
+    "url": "https://www.bologna-airport.it/en/from-and-to-the-airport/transfer-from-and-to-the-airport/train-to-the-city-centre/?idC=62594"
+  },
+  {
+    "code": "BRS",
+    "destination": "BRS",
+    "source": "First Bus",
+    "tip": "O Airport Flyer A1 passa pela estação de Temple Meads e pelo centro de Bristol. Confirma onde apanhar o autocarro de regresso.",
+    "url": "https://www.firstbus.co.uk/bristol-bath-and-west/your-services/airport-flyer-services"
+  },
+  {
+    "code": "BRU",
+    "destination": "BRU",
+    "source": "Brussels Airport",
+    "tip": "O comboio do aeroporto para em Bruxelles-Central. Vê se te dá mais jeito sair aí ou em Bruxelles-Midi.",
+    "url": "https://www.brusselsairport.be/en/passenger/mobility/public-transport/train"
+  },
+  {
+    "code": "BSL",
+    "destination": "EAP",
+    "source": "EuroAirport",
+    "tip": "Para Basileia, sai pelo setor suíço das chegadas. O autocarro 50 vai até à estação Basel SBB. Para França, consulta as ligações do outro setor.",
+    "url": "https://www.euroairport.com/en/transport"
+  },
+  {
+    "code": "BUD",
+    "destination": "BUD",
+    "source": "BKK",
+    "tip": "O autocarro 100E Airport Express vai até Deák Ferenc tér. Confirma o título exigido para este serviço antes de comprares um passe urbano.",
+    "url": "https://bkk.hu/en/travel-information/public-transport/airport-express/"
+  },
+  {
+    "code": "BVA",
+    "destination": "PAR",
+    "source": "Aérobus",
+    "tip": "Uma das ligações de Beauvais termina em Saint-Denis Université. Calcula também o metro até ao alojamento e confirma a paragem do regresso no bilhete.",
+    "url": "https://www.aerobus.fr/horaires-aeroport-paris-beauvais-saint-denis"
+  },
+  {
+    "code": "CCF",
+    "destination": "CCF",
+    "source": "Aeroporto de Carcassonne",
+    "tip": "A ligação do aeroporto para na Cité, junto à estação de comboios e na praça Gambetta. Se vais dormir dentro das muralhas, procura a paragem Cité.",
+    "url": "https://www.aeroport-carcassonne.com/public/page/transport-en-commun"
+  },
+  {
+    "code": "CDG",
+    "destination": "PAR",
+    "source": "Île-de-France Mobilités",
+    "tip": "O RER B liga o aeroporto a Paris. Localiza a estação do teu terminal antes de combinares a hora de partida.",
+    "url": "https://www.iledefrance-mobilites.fr/acceder-aux-aeroports-franciliens-"
+  },
+  {
+    "code": "CGN",
+    "destination": "CGN",
+    "source": "Deutsche Bahn",
+    "tip": "A linha S19 liga o aeroporto à estação central de Colónia, Köln Hauptbahnhof. Confirma o destino antes de embarcares, porque o aeroporto também serve Bona.",
+    "url": "https://www.bahn.de/strecke/flughafen-koeln-bonn"
+  },
+  {
+    "code": "CMN",
+    "destination": "CMN",
+    "source": "ONDA",
+    "tip": "A estação ferroviária do aeroporto Mohammed V fica no piso inferior do terminal 1. Vê qual é a estação de Casablanca mais próxima do alojamento.",
+    "url": "https://www.onda.ma/fr/Nos-A%C3%A9roports/A%C3%A9roport-Casablanca-Mohammed-V/Assistances-et-Facilitations/Par-train"
+  },
+  {
+    "code": "CPH",
+    "destination": "CPH",
+    "source": "VisitCopenhagen",
+    "tip": "A linha M2 do metro sai do terminal 3 e passa por Kongens Nytorv e Nørreport. Para a estação central, compara com o comboio.",
+    "url": "https://www.visitcopenhagen.com/copenhagen/planning/transportation/copenhagen-airport-to-city-center-all-your-options"
+  },
+  {
+    "code": "CPT",
+    "destination": "CPT",
+    "source": "Airports Company South Africa",
+    "tip": "O aeroporto indica serviços de táxi e de transporte partilhado. Se reservares um lugar com antecedência, combina o ponto de encontro nas chegadas.",
+    "url": "https://www.airports.co.za/airports/cape-town-international-airport/transport/public-transport"
+  },
+  {
+    "code": "CRL",
+    "destination": "BRU",
+    "source": "Flibco",
+    "tip": "O autocarro direto segue para Bruxelles-Midi. Se o teu hotel fica perto de Bruxelles-Central, conta ainda com o trajeto entre as duas estações.",
+    "url": "https://www.flibco.com/en/shuttle/bus-brussels-charleroi-airport"
+  },
+  {
+    "code": "CTA",
+    "destination": "CTA",
+    "source": "AMTS Catania",
+    "tip": "O Alibus faz a ligação ao centro de Catânia. Consulta a ordem das paragens para saberes onde sair.",
+    "url": "https://www.amts.ct.it/mappa-delle-linee?percorso=ALIBUS"
+  },
+  {
+    "code": "CWL",
+    "destination": "CWL",
+    "source": "Transport for Wales",
+    "tip": "A estação de Rhoose fica fora do terminal. Combina o autocarro 905 com o comboio para Cardiff e procura o bilhete integrado.",
+    "url": "https://tfw.wales/ways-to-travel/air"
+  },
+  {
+    "code": "DLE",
+    "destination": "DLE",
+    "source": "Aéroport Dole Jura",
+    "tip": "A linha 2 do Grand Dole passa na paragem Tavaux Kennedy, a cerca de dez minutos a pé do aeroporto. Inclui a caminhada no cálculo do regresso.",
+    "url": "https://dole.aeroport.fr/taxis-et-navettes-bus/"
+  },
+  {
+    "code": "DUB",
+    "destination": "DUB",
+    "source": "Dublin Airport",
+    "tip": "Há autocarros para o centro de Dublin junto aos dois terminais. Vê a zona de embarque do teu operador antes de saíres das chegadas.",
+    "url": "https://www.dublinairport.com/to-from-the-airport/by-bus"
+  },
+  {
+    "code": "DUS",
+    "destination": "DUS",
+    "source": "Düsseldorf Airport",
+    "tip": "O SkyTrain liga o terminal à estação Düsseldorf Flughafen, onde passam comboios regionais e de longo curso. Confere o nome da estação no bilhete.",
+    "url": "https://www.dus.com/en/to-and-from/bus-and-train"
+  },
+  {
+    "code": "EDI",
+    "destination": "EDI",
+    "source": "Edinburgh Trams",
+    "tip": "O elétrico liga o aeroporto ao centro de Edimburgo. Ao comprar o bilhete, inclui a zona do aeroporto.",
+    "url": "https://edinburghtrams.com/stop/edinburgh-airport-airport-fare-zone"
+  },
+  {
+    "code": "EIN",
+    "destination": "EIN",
+    "source": "Eindhoven Airport",
+    "tip": "Os autocarros 400 e 401 ligam o aeroporto à estação Eindhoven Centraal. É aí que podes mudar para o comboio.",
+    "url": "https://www.eindhovenairport.nl/en/public-transport"
+  },
+  {
+    "code": "EMA",
+    "destination": "NQT",
+    "source": "Aeroporto de East Midlands",
+    "tip": "Há autocarros para várias cidades. Se vais para Nottingham, compara as paragens do Skylink e do Skylink Express com a morada do alojamento.",
+    "url": "https://www.eastmidlandsairport.com/getting-to-and-from/by-bus/"
+  },
+  {
+    "code": "EWR",
+    "destination": "NYC",
+    "source": "Newark Airport",
+    "tip": "Segue no AirTrain até à estação ferroviária do aeroporto. Compara aí as opções da NJ Transit e da Amtrak para o teu destino.",
+    "url": "https://www.newarkairport.com/transportation/airtrain"
+  },
+  {
+    "code": "EXT",
+    "destination": "EXT",
+    "source": "Aeroporto de Exeter",
+    "tip": "O autocarro 4A passa pelas estações de Exeter St Davids e Exeter Central. Se vais continuar de comboio, confirma de qual delas sai o teu serviço.",
+    "url": "https://exeter-airport.co.uk/to-and-from-the-airport/"
+  },
+  {
+    "code": "FAO",
+    "destination": "FAO",
+    "source": "Aeroporto de Faro",
+    "tip": "A linha 16 da Próximo liga o aeroporto a Faro. Se fores para o centro, confirma o sentido Terminal Rodoviário ao entrar.",
+    "url": "https://www.faroairport.pt/en/fao/access-parking/getting-to-and-from-the-airport/public-transportation"
+  },
+  {
+    "code": "FCO",
+    "destination": "ROM",
+    "source": "Trenitalia",
+    "tip": "O Leonardo Express segue sem paragens até Roma Termini. Se ficares fora dessa zona, compara o percurso com o comboio regional.",
+    "url": "https://www.trenitalia.com/en/services/connections-to-and-from-rome-fiumicino-airport.html"
+  },
+  {
+    "code": "FKB",
+    "destination": "FKB",
+    "source": "Baden-Airpark",
+    "tip": "Há ligações de autocarro a estações de comboio da região. Compara Baden-Baden, Bühl e Rastatt consoante o destino final.",
+    "url": "https://www.baden-airpark.de/en/passengers-visitors/directions-parking/arrival-by-rail-and-bus/"
+  },
+  {
+    "code": "FLR",
+    "destination": "FLR",
+    "source": "Tramvia de Florença",
+    "tip": "O elétrico T2 liga o aeroporto ao centro histórico de Florença e à Piazza San Marco. Vê a paragem mais próxima da tua morada.",
+    "url": "https://www.firenzetramvia.it/linee/t2"
+  },
+  {
+    "code": "FMM",
+    "destination": "FMM",
+    "source": "Aeroporto de Memmingen",
+    "tip": "O autocarro local sai em frente ao terminal e leva-te à estação de Memmingen. Para seguires de comboio, reserva tempo para a mudança.",
+    "url": "https://www.memmingen-airport.de/an-abreise/oeffentliche-verkehrsmittel/"
+  },
+  {
+    "code": "FNC",
+    "destination": "FNC",
+    "source": "Aeroporto da Madeira",
+    "tip": "O Aerobus sai das chegadas em direção à Praia Formosa. Procura a paragem mais próxima do alojamento na lista de hotéis do percurso.",
+    "url": "https://www.madeiraairport.pt/en/fnc/access-parking/getting-to-and-from-the-airport/public-transportation?language=en"
+  },
+  {
+    "code": "FOR",
+    "destination": "FOR",
+    "source": "Fortaleza Airport",
+    "tip": "A Coopertáxi presta serviço no aeroporto de Fortaleza. Confirma o balcão de atendimento e o preço até à morada do alojamento.",
+    "url": "https://fortaleza-airport.com.br/pt/guia-do-passageiro"
+  },
+  {
+    "code": "FRA",
+    "destination": "FRA",
+    "source": "Frankfurt Airport",
+    "tip": "Há duas estações de comboio no aeroporto. Para o centro, segue a indicação Regionalbahnhof. Para um comboio de longo curso, procura Fernbahnhof.",
+    "url": "https://www.frankfurt-airport.com/en/transport-and-parking/to-from-the-airport/travel-by-train.html"
+  },
+  {
+    "code": "GDN",
+    "destination": "GDN",
+    "source": "Aeroporto de Gdańsk",
+    "tip": "Para chegares de comboio à estação central de Gdańsk, conta com uma mudança em Gdańsk Wrzeszcz. Verifica a ligação antes de sair.",
+    "url": "https://www.airport.gdansk.pl/en/before-travel/getting-to-the-airport/train"
+  },
+  {
+    "code": "GIG",
+    "destination": "RIO",
+    "source": "RIOgaleão",
+    "tip": "Há ligações de BRT com mudança para a linha 2 do metro em Vicente de Carvalho. Confirma a combinação para o teu bairro antes de sair.",
+    "url": "https://www.riogaleao.com/passageiros/como-chegar-e-sair/brt/"
+  },
+  {
+    "code": "GRU",
+    "destination": "SAO",
+    "source": "GRU Airport",
+    "tip": "A estação Aeroporto–Guarulhos pertence à linha 13-Jade. Verifica como chegar do teu terminal à estação antes de escolheres o comboio.",
+    "url": "https://www.gru.com.br/pt/passageiro/como-chegar-sair/trem"
+  },
+  {
+    "code": "GVA",
+    "destination": "GVA",
+    "source": "Genève Aéroport",
+    "tip": "Os comboios do aeroporto param em Genève-Cornavin. Se viajares para outra cidade, verifica se podes seguir no mesmo comboio.",
+    "url": "https://www.gva.ch/en/passengers/access-and-transport/trains/train-access"
+  },
+  {
+    "code": "HAM",
+    "destination": "HAM",
+    "source": "Hamburg Airport",
+    "tip": "A linha S1 liga o aeroporto à estação central de Hamburgo. Na volta, verifica o destino da carruagem onde entras.",
+    "url": "https://www.hamburg-airport.de/en/arrival-and-departure-to-the-airport-36990"
+  },
+  {
+    "code": "HHN",
+    "destination": "FRA",
+    "source": "Hahn Airport",
+    "tip": "Consulta o autocarro para a cidade de Frankfurt. Há também uma paragem no aeroporto de Frankfurt, que fica fora do centro.",
+    "url": "https://www.hahn-airport.de/en/passengers-visitiors/getting-there/by-bus"
+  },
+  {
+    "code": "HND",
+    "destination": "TYO",
+    "source": "Haneda Airport",
+    "tip": "Compara a linha Keikyu e o Tokyo Monorail. Escolhe a ligação que te deixar mais perto da linha de comboio ou metro para o hotel.",
+    "url": "https://www.tokyo-haneda.com/en/access/train/index.html"
+  },
+  {
+    "code": "IAD",
+    "destination": "WAS",
+    "source": "Dulles International Airport",
+    "tip": "A Silver Line do metro liga o aeroporto a Washington. Vê a última partida do dia antes de escolheres um voo ao fim da noite.",
+    "url": "https://www.flydulles.com/metro"
+  },
+  {
+    "code": "IST",
+    "destination": "IST",
+    "source": "Ministério dos Transportes da Turquia",
+    "tip": "O metro do aeroporto de Istambul chega a Gayrettepe. Inclui no trajeto o tempo para mudar de linha até ao teu alojamento.",
+    "url": "https://aygm.uab.gov.tr/haberler/gayrettepe-kagithane-metro-hatti-hizmete-acildi"
+  },
+  {
+    "code": "JFK",
+    "destination": "NYC",
+    "source": "MTA",
+    "tip": "Apanha o AirTrain até Jamaica e muda para o metro ou para o comboio da Long Island Rail Road. Conta com os dois bilhetes.",
+    "url": "https://www.mta.info/guides/airports/jfk"
+  },
+  {
+    "code": "KEF",
+    "destination": "REK",
+    "source": "Keflavík Airport",
+    "tip": "O Flybus liga o aeroporto ao terminal BSÍ em Reiquiavique. Verifica se o teu bilhete inclui o percurso até ao alojamento.",
+    "url": "https://www.kefairport.is/en/services/to-and-from"
+  },
+  {
+    "code": "KIR",
+    "destination": "KIR",
+    "source": "Aeroporto de Kerry",
+    "tip": "Há autocarros à saída do terminal para Tralee e Killarney. Se preferires o comboio, conta com mais 1,4 km até à estação de Farranfore.",
+    "url": "https://kerryairport.ie/transport/"
+  },
+  {
+    "code": "KRK",
+    "destination": "KRK",
+    "source": "Kraków Airport",
+    "tip": "O comboio SKA1 passa pela estação central, Kraków Główny. Se seguires para Wieliczka, confirma até onde vai o comboio que vais apanhar.",
+    "url": "https://krakowairport.pl/en/passenger/transport-en/directions/from-to-krakow-airport/train-en"
+  },
+  {
+    "code": "LBA",
+    "destination": "LBA",
+    "source": "Aeroporto de Leeds Bradford",
+    "tip": "Os autocarros FLYER servem Leeds, Bradford e Harrogate. Escolhe o destino certo à saída do terminal, sobretudo se vais apanhar um comboio.",
+    "url": "https://www.leedsbradfordairport.co.uk/getting-to-and-from"
+  },
+  {
+    "code": "LGW",
+    "destination": "LON",
+    "source": "Gatwick Airport",
+    "tip": "Os comboios para London Victoria saem do terminal Sul. Confere o terminal do teu voo antes de escolheres o horário.",
+    "url": "https://www.gatwickairport.com/transport-options/to-from-london.html"
+  },
+  {
+    "code": "LHR",
+    "destination": "LON",
+    "source": "Heathrow Airport",
+    "tip": "A Elizabeth line liga o aeroporto a Paddington. Ao regressar, confirma se o comboio serve o teu terminal.",
+    "url": "https://www.heathrow.com/transport-and-directions/by-rail-or-train/elizabeth-line"
+  },
+  {
+    "code": "LIL",
+    "destination": "LIL",
+    "source": "Aéroport de Lille",
+    "tip": "A navette deixa-te na Place des Buisses, junto à estação Lille Flandres. Confirma o nome da estação se fores continuar de comboio.",
+    "url": "https://www.lille.aeroport.fr/acceder-a-l-aeroport/navette/"
+  },
+  {
+    "code": "LIN",
+    "destination": "MIL",
+    "source": "ATM Milano",
+    "tip": "A linha M4 do metro liga Linate ao centro de Milão. Confirma no mapa se precisas de mudar para outra linha.",
+    "url": "https://www.atm.it/it/AtmNews/AtmInforma/Pagine/M4informazionisulserviziopasseggeribis.aspx"
+  },
+  {
+    "code": "LIS",
+    "destination": "LIS",
+    "source": "Metro de Lisboa",
+    "tip": "A linha vermelha do metro parte do aeroporto. Para a Baixa, muda na Alameda para a linha verde em direção ao Cais do Sodré.",
+    "url": "https://www.metrolisboa.pt/lisboa-de-metro-desde-o-aeroporto/"
+  },
+  {
+    "code": "LPA",
+    "destination": "LPA",
+    "source": "Aena",
+    "tip": "A linha 60 liga o aeroporto a Las Palmas. Para as praias do sul de Gran Canária, consulta os restantes percursos antes de ires à capital.",
+    "url": "https://www.aena.es/es/gran-canaria/como-llegar/autobus.html"
+  },
+  {
+    "code": "LPL",
+    "destination": "LPL",
+    "source": "Liverpool Airport",
+    "tip": "O autocarro 500 Airport Express serve a estação de autocarros Liverpool ONE. Confirma o local de partida se o apanhares no regresso.",
+    "url": "https://www.liverpoolairport.com/prepare/getting-to-and-from/coaches"
+  },
+  {
+    "code": "LTN",
+    "destination": "LON",
+    "source": "Luton Airport",
+    "tip": "Conta com duas etapas. Apanha o DART até Luton Airport Parkway e aí muda para o comboio para London St Pancras.",
+    "url": "https://www.london-luton.co.uk/to-and-from-lla/trains/to-from-london"
+  },
+  {
+    "code": "LUX",
+    "destination": "LUX",
+    "source": "Lux-Airport",
+    "tip": "À saída do aeroporto procura o elétrico em direção a Stadion. Consulta o mapa para escolheres a paragem mais próxima do alojamento.",
+    "url": "https://www.lux-airport.lu/parking-transport/bus/"
+  },
+  {
+    "code": "LYS",
+    "destination": "LYS",
+    "source": "Aéroports de Lyon",
+    "tip": "O elétrico Rhônexpress liga o aeroporto à estação Lyon Part-Dieu, onde podes mudar para a linha B do metro.",
+    "url": "https://www.lyonaeroports.com/transport-aeroport-lyon-centre-ville"
+  },
+  {
+    "code": "MAD",
+    "destination": "MAD",
+    "source": "Aena",
+    "tip": "A linha 8 do metro liga o aeroporto a Nuevos Ministerios. Verifica qual das estações do aeroporto serve o teu terminal.",
+    "url": "https://www.aena.es/en/adolfo-suarez-madrid-barajas/getting-there/underground.html"
+  },
+  {
+    "code": "MAN",
+    "destination": "MAN",
+    "source": "Manchester Airport",
+    "tip": "Há comboios até Manchester Piccadilly. Se vais seguir para outra cidade, vê se tens uma ligação direta a partir do aeroporto.",
+    "url": "https://www.manchesterairport.co.uk/getting-to-and-from/by-train/"
+  },
+  {
+    "code": "MIA",
+    "destination": "MIA",
+    "source": "Miami International Airport",
+    "tip": "Segue para o Miami Intermodal Center para apanhares o Metrobus, o Metrorail ou o Tri-Rail. Confirma a ligação ao teu bairro antes de comprar o bilhete.",
+    "url": "https://www.miami-airport.com/public-transportation.asp"
+  },
+  {
+    "code": "MLA",
+    "destination": "MLA",
+    "source": "Malta Public Transport",
+    "tip": "O Airport Direct TD4 segue para Valeta. Para Sliema ou St. Julian’s, consulta o TD3 antes de planeares uma mudança na capital.",
+    "url": "https://www.publictransport.com.mt/other-services/airport-direct/"
+  },
+  {
+    "code": "MRS",
+    "destination": "MRS",
+    "source": "Aéroport Marseille Provence",
+    "tip": "O autocarro A1 liga o aeroporto à estação Marseille Saint-Charles. Na volta, verifica o cais de partida na estação rodoviária.",
+    "url": "https://www.marseille.aeroport.fr/parkings-et-acces/acces/bus/marseille-gare-st-charles"
+  },
+  {
+    "code": "MUC",
+    "destination": "MUC",
+    "source": "Munich Airport",
+    "tip": "As linhas S1 e S8 do comboio suburbano servem o centro de Munique, uma pelo lado oeste e a outra pelo lado leste.",
+    "url": "https://www.munich-airport.com/public-transport-260822"
+  },
+  {
+    "code": "MXP",
+    "destination": "MIL",
+    "source": "Milano Malpensa Airport",
+    "tip": "O Malpensa Express liga os dois terminais a Milano Centrale. Confere o destino do comboio antes de embarcares.",
+    "url": "https://www.milanomalpensa-airport.com/en/directions-and-parking/by-train"
+  },
+  {
+    "code": "NAP",
+    "destination": "NAP",
+    "source": "ANM",
+    "tip": "O Alibus passa pela estação central, na Piazza Garibaldi, e segue até ao porto. Confirma a paragem do teu cais se vais apanhar um barco.",
+    "url": "https://www.anm.it/s/alibus?language=en_US"
+  },
+  {
+    "code": "NCE",
+    "destination": "NCE",
+    "source": "Aéroport Nice Côte d’Azur",
+    "tip": "A linha 2 do elétrico segue para Port Lympia e passa por Jean Médecin, no centro. Confirma qual das paragens fica mais perto do teu hotel.",
+    "url": "https://www.nice.aeroport.fr/acces/transports-en-commun"
+  },
+  {
+    "code": "NCL",
+    "destination": "NCL",
+    "source": "Newcastle Airport",
+    "tip": "O metro do aeroporto serve Haymarket, Monument e Central Station. A última é a paragem para quem vai seguir de comboio.",
+    "url": "https://www.newcastleairport.com/getting-to-and-from/getting-to-the-airport/by-metro/"
+  },
+  {
+    "code": "NOC",
+    "destination": "NOC",
+    "source": "Ireland West Airport",
+    "tip": "O autocarro 64 liga o aeroporto a Knock e Galway. Verifica a hora de passagem e a direção antes de reservares alojamento.",
+    "url": "https://www.irelandwestairport.com/getting-to-from/by-bus/"
+  },
+  {
+    "code": "NRN",
+    "destination": "DUS",
+    "source": "Airport Weeze",
+    "tip": "Segue de autocarro até à estação de Weeze ou Kevelaer e daí no regional RE10 para Düsseldorf. Confirma as duas ligações no regresso.",
+    "url": "https://airport-weeze.com/en/how-to-get-to-the-airport/train/"
+  },
+  {
+    "code": "NRT",
+    "destination": "TYO",
+    "source": "Narita Airport",
+    "tip": "Há estações distintas para o terminal 1 e para os terminais 2 e 3. Se regressares pelo terminal 3, inclui a caminhada desde a estação.",
+    "url": "https://www.narita-airport.jp/en/access/train/?vm=r"
+  },
+  {
+    "code": "NTE",
+    "destination": "NTE",
+    "source": "Naolib",
+    "tip": "A navette liga o aeroporto ao centro de Nantes. Se fores para a estação de comboios, verifica onde fica a paragem da Gare Sud.",
+    "url": "https://naolib.fr/fr/se-rendre-a-laeroport"
+  },
+  {
+    "code": "NUE",
+    "destination": "NUE",
+    "source": "Aeroporto de Nuremberga",
+    "tip": "A linha U2 do metro vai diretamente à estação central de Nuremberga. Procura Hauptbahnhof nas indicações.",
+    "url": "https://www.airport-nuernberg.de/en/getting-here"
+  },
+  {
+    "code": "OPO",
+    "destination": "OPO",
+    "source": "Aeroporto do Porto",
+    "tip": "A linha E, violeta, liga o aeroporto à Trindade. Se fores mudar de linha, calcula as zonas do Andante até à paragem final.",
+    "url": "https://www.portoairport.pt/en/opo/access-parking/getting-to-and-from-the-airport/public-transportation"
+  },
+  {
+    "code": "ORK",
+    "destination": "ORK",
+    "source": "Cork Airport",
+    "tip": "Os autocarros 225 e 226 servem o centro de Cork. Vê se te convém mais a paragem de Parnell Place ou a estação de Kent.",
+    "url": "https://www.corkairport.com/to-from-the-airport/by-bus"
+  },
+  {
+    "code": "ORY",
+    "destination": "PAR",
+    "source": "Île-de-France Mobilités",
+    "tip": "A linha 14 do metro liga Orly a Paris. Verifica que título de transporte cobre o percurso de e para o aeroporto.",
+    "url": "https://www.iledefrance-mobilites.fr/acceder-aux-aeroports-franciliens-"
+  },
+  {
+    "code": "OSL",
+    "destination": "OSL",
+    "source": "Avinor",
+    "tip": "Compara os comboios que ligam o aeroporto ao centro de Oslo. Verifica se o bilhete que compraste é válido no serviço que escolheste.",
+    "url": "https://www.avinor.no/en/airport/oslo/info/public-transportation/"
+  },
+  {
+    "code": "OTP",
+    "destination": "BUH",
+    "source": "Bucharest Airports",
+    "tip": "O comboio do aeroporto Henri Coandă chega à Gara de Nord. Confirma a ligação daí até ao teu alojamento em Bucareste.",
+    "url": "https://bucharestairports.ro/aeroportul-international-henri-coanda-bucuresti/acces-la-si-de-la-aeroport/tren/"
+  },
+  {
+    "code": "PDL",
+    "destination": "PDL",
+    "source": "Aeroporto de Ponta Delgada",
+    "tip": "O aeroporto indica contactos de táxis e de táxis adaptados. Se precisares de transporte adaptado, combina a recolha com antecedência.",
+    "url": "https://www.aeroportopontadelgada.pt/pt/pdl/acesso-e-estacionamento/chegar-e-sair-do-aeroporto/transportes-publicos"
+  },
+  {
+    "code": "PIK",
+    "destination": "GLA",
+    "source": "Aeroporto de Prestwick",
+    "tip": "Uma passagem coberta liga o terminal à estação de Prestwick Airport. Procura o comboio para Glasgow Central e confirma o horário do último serviço.",
+    "url": "https://www.glasgowprestwick.com/business/passenger/"
+  },
+  {
+    "code": "POZ",
+    "destination": "POZ",
+    "source": "Aeroporto de Poznań",
+    "tip": "Consulta o horário do autocarro 159 para ir ao centro de Poznań. Se chegares tarde, verifica qual é o serviço noturno.",
+    "url": "https://poznanairport.pl/en/before-the-trip/access-to-the-airport/"
+  },
+  {
+    "code": "PRG",
+    "destination": "PRG",
+    "source": "Aeroporto de Praga",
+    "tip": "O trólei 59 sai dos terminais 1 e 2. Muda em Nádraží Veleslavín para a linha A do metro em direção ao centro.",
+    "url": "https://www.prg.aero/en/public-transport-buses"
+  },
+  {
+    "code": "PSA",
+    "destination": "PSA",
+    "source": "PisaMover",
+    "tip": "O PisaMover liga o aeroporto à estação Pisa Centrale. Aí podes seguir de comboio para outras cidades da Toscana.",
+    "url": "https://www.pisa-mover.com/servizi/shuttle-aeroporto-stazione-pisa-centrale/"
+  },
+  {
+    "code": "PUJ",
+    "destination": "PUJ",
+    "source": "Punta Cana Airport",
+    "tip": "Consulta a tabela de preços dos táxis do aeroporto para a zona do teu hotel. Verifica primeiro se a estadia já inclui transporte.",
+    "url": "https://www.puntacanainternationalairport.com/en/services/transportations"
+  },
+  {
+    "code": "PXO",
+    "destination": "PXO",
+    "source": "Aeroporto de Porto Santo",
+    "tip": "Há uma praça de táxis junto ao terminal de passageiros. Confirma o valor da viagem para o teu alojamento antes de partires.",
+    "url": "https://www.aeroportoportosanto.pt/pt/pxo/acesso-e-estacionamento/chegar-e-sair-do-aeroporto/transportes-publicos"
+  },
+  {
+    "code": "RAK",
+    "destination": "RAK",
+    "source": "Visit Marrakech",
+    "tip": "O autocarro 19 liga o aeroporto ao centro. Se chegares ao fim do dia, confirma a última partida e combina um ponto de encontro perto do alojamento.",
+    "url": "https://www.visitmarrakech.com/en/transport"
+  },
+  {
+    "code": "RBA",
+    "destination": "RBA",
+    "source": "ALSA",
+    "tip": "A navette liga o aeroporto de Rabat-Salé à estação Rabat Agdal. Se seguires de comboio, confere o nome da estação no bilhete.",
+    "url": "https://www.alsa.ma/rabat/navette-aeroport-rabat"
+  },
+  {
+    "code": "REC",
+    "destination": "REC",
+    "source": "Aena Brasil",
+    "tip": "O aeroporto do Recife identifica as empresas que fazem serviço de táxi. Compara o trajeto para o teu alojamento com as ligações de transporte público.",
+    "url": "https://www.aenabrasil.com.br/pt/aeroportos/aeroporto-internacional-do-recife-guararapes-gilberto-freyre/como-chegar.html"
+  },
+  {
+    "code": "SDU",
+    "destination": "RIO",
+    "source": "VLT Carioca",
+    "tip": "A linha 1 do elétrico liga Santos Dumont ao Terminal Intermodal Gentileza. Vê se alguma das paragens intermédias fica perto do teu hotel.",
+    "url": "https://trilhos.motiva.com.br/vltrio/linha-1---azul/"
+  },
+  {
+    "code": "SID",
+    "destination": "SID",
+    "source": "Vueling",
+    "tip": "Na ilha do Sal, podes combinar uma viagem de táxi até ao aeroporto Amílcar Cabral. Pede o preço até à tua localidade, sobretudo se ficares em Santa Maria.",
+    "url": "https://help.vueling.com/hc/pt/articles/47657342485137-Aeroporto-do-Sal-SID"
+  },
+  {
+    "code": "STN",
+    "destination": "LON",
+    "source": "Stansted Airport",
+    "tip": "O Stansted Express vai até Liverpool Street. Se o teu voo chega tarde, compara a última partida com a hora a que consegues sair do terminal.",
+    "url": "https://www.stanstedairport.com/getting-to-and-from/by-train/"
+  },
+  {
+    "code": "STR",
+    "destination": "STR",
+    "source": "Stuttgart Airport",
+    "tip": "Os comboios suburbanos S2 e S3 servem o aeroporto e a estação central de Estugarda. Confirma o destino do comboio no regresso.",
+    "url": "https://www.stuttgart-airport.com/de/reisende-besucher/anreise-parken/bus-und-bahn"
+  },
+  {
+    "code": "SVQ",
+    "destination": "SVQ",
+    "source": "Aena",
+    "tip": "O autocarro EA faz a ligação a Sevilha. Confirma a paragem no sentido do aeroporto para o dia de regresso.",
+    "url": "https://www.aena.es/es/sevilla/como-llegar/autobus.html"
+  },
+  {
+    "code": "TER",
+    "destination": "TER",
+    "source": "EVT · horário em PDF",
+    "tip": "Na Terceira, procura a paragem junto às partidas. Para Angra do Heroísmo, a EVT indica ligações com mudança na Praia da Vitória. Confirma os dois horários no dia da viagem.",
+    "url": "https://www.evt.pt/percursos/documentos/horario-apt-angra.pdf"
+  },
+  {
+    "code": "TFN",
+    "destination": "TCI",
+    "source": "Aena",
+    "tip": "A linha 20 liga o aeroporto de Tenerife Norte a La Laguna e Santa Cruz. Confirma qual dos dois aeroportos da ilha consta do teu voo de regresso.",
+    "url": "https://www.aena.es/es/tenerife-norte-ciudad-de-la-laguna/como-llegar/autobus.html"
+  },
+  {
+    "code": "TFS",
+    "destination": "TCI",
+    "source": "Aena",
+    "tip": "A linha 40 liga o aeroporto a Los Cristianos e Costa Adeje. Se ficares em Santa Cruz, consulta as outras linhas antes de sair.",
+    "url": "https://www.aena.es/es/tenerife-sur/como-llegar/autobus.html"
+  },
+  {
+    "code": "TLS",
+    "destination": "TLS",
+    "source": "Aéroport Toulouse-Blagnac",
+    "tip": "A navette liga o aeroporto a Toulouse Matabiau. Se seguires de comboio, conta com tempo para entrar na estação.",
+    "url": "https://www.toulouse.aeroport.fr/transports-et-acces/transports-en-commun"
+  },
+  {
+    "code": "TNG",
+    "destination": "TNG",
+    "source": "ONDA",
+    "tip": "Os táxis do aeroporto de Tânger têm identificação e número. Confirma o preço até ao alojamento e onde podes sair se ficares na medina.",
+    "url": "https://www.onda.ma/fr/Nos-A%C3%A9roports/A%C3%A9roport-Tanger-Ibn-Batouta/Services/Taxi"
+  },
+  {
+    "code": "TRN",
+    "destination": "TRN",
+    "source": "Torino Airport",
+    "tip": "Há comboios até Torino Porta Susa. Se tens outro comboio marcado, confirma se parte dessa estação ou de Porta Nuova.",
+    "url": "https://www.aeroportoditorino.it/it/tomove/trasporti-e-parcheggi/in-treno"
+  },
+  {
+    "code": "TSF",
+    "destination": "VCE",
+    "source": "Treviso Airport",
+    "tip": "Há autocarros até ao Piazzale Roma, em Veneza. Acrescenta o percurso a pé ou de vaporetto até ao alojamento.",
+    "url": "https://www.trevisoairport.it/en_gb/transport/from-to/venice"
+  },
+  {
+    "code": "TUF",
+    "destination": "TUF",
+    "source": "Aeroporto de Tours",
+    "tip": "Para chegares à estação de Tours, conta com o trajeto até à paragem Vaucanson e apanha a linha A do elétrico até Gare Vinci.",
+    "url": "https://tours.aeroport.fr/solutions/taxis-transports-en-commun/"
+  },
+  {
+    "code": "VCE",
+    "destination": "VCE",
+    "source": "Venezia Airport",
+    "tip": "O autocarro leva-te ao Piazzale Roma. Se o destino final for uma ilha, compara com as ligações por água.",
+    "url": "https://www.veneziaairport.it/en_gb/transport/from-to/venice"
+  },
+  {
+    "code": "VIE",
+    "destination": "VIE",
+    "source": "Vienna Airport",
+    "tip": "O comboio S7 para em Wien Mitte. Compara o horário e o preço com o City Airport Train antes de comprares o bilhete.",
+    "url": "https://www.viennaairport.com/en/passengers/arrival__parking/s-bahn__suburban_railway"
+  },
+  {
+    "code": "VLC",
+    "destination": "VLC",
+    "source": "Aena",
+    "tip": "As linhas 3 e 5 do metro partem do aeroporto. Vê qual delas te deixa mais perto do alojamento sem mudares de linha.",
+    "url": "https://www.aena.es/es/valencia/como-llegar/metro.html"
+  },
+  {
+    "code": "WAW",
+    "destination": "WAW",
+    "source": "Go2Warsaw",
+    "tip": "O autocarro 175 liga Chopin ao centro de Varsóvia e às imediações da cidade antiga. Se preferires o comboio, confere a estação de chegada.",
+    "url": "https://go2warsaw.pl/en/getting-to-warsaw/"
+  },
+  {
+    "code": "WMI",
+    "destination": "WAW",
+    "source": "Warsaw Modlin Airport",
+    "tip": "O autocarro do aeroporto leva-te à estação de Modlin. Daí segue de comboio para Varsóvia e prevê a mesma mudança no regresso.",
+    "url": "https://en.modlinairport.pl/page/train"
+  },
+  {
+    "code": "WRO",
+    "destination": "WRO",
+    "source": "Wrocław Airport",
+    "tip": "A linha diurna 106 liga o aeroporto à cidade. Se chegares tarde, consulta a opção noturna no horário do aeroporto.",
+    "url": "https://airport.wroclaw.pl/en/passenger/arrival/how-to-get-to-the-city/"
+  },
+  {
+    "code": "XCR",
+    "destination": "XCR",
+    "source": "Turismo de Châlons",
+    "tip": "Para Châlons-en-Champagne, consulta o Vatry Express. Confirma que a ligação funciona no dia do voo e se precisa de reserva antes de partires.",
+    "url": "https://pt.chalons-tourisme.com/como-chegar/"
+  },
+  {
+    "code": "ZRH",
+    "destination": "ZRH",
+    "source": "Zürich Tourism",
+    "tip": "Para Zürich HB, a estação central, compara o comboio com o elétrico 10. Se o hotel ficar pelo caminho, o elétrico pode poupar uma mudança.",
+    "url": "https://www.zuerich.com/en/inform-plan/getting-there-and-mobility-on-location/travel-to-zurich/zurich-airport-to-city-center"
+  }
+]

@@ -26,6 +26,9 @@ import { photoView } from "../../lib/photos";
 import { hubIndexable, routeIndexable } from "../../lib/indexable";
 import { itineraryFor } from "../../lib/itinerary";
 import { arrivalAirport, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
+import { arrivals } from "../../lib/airport-transport";
+import AirportTransfers from "../../components/AirportTransfers.astro";
+import Arrival from "../../components/Arrival.astro";
 import { bestMonths, byPriceThenDemand, demandView } from "../../lib/routes";
 
 export const getStaticPaths = (() => {
@@ -60,8 +63,9 @@ const photo = photoView(destination.photo);
 // The hub's answer first (D79): the cheapest price found now from any origin, on its route.
 const best = cheapestTo(data, destination);
 const bestOrigin = best && data.origins.origins.find((o) => o.iata === best.route.origin)!;
-const airports = destination.airports.map((code) => {
-  const known = arrivalAirport(data, code, destination.airports, destination.city);
+const arrivalCodes = [...new Set([...destination.airports, ...byOrigin.flatMap(({ route }) => arrivals(route))])];
+const airports = arrivalCodes.map((code) => {
+  const known = arrivalAirport(data, code, arrivalCodes, destination.city);
   return { label: known ? `${known.name} (${code})` : code, remote: known?.remote ?? false };
 });
 const city = destination.city;
@@ -88,6 +92,7 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
           <span class="label block text-muted">Mais barato agora</span>
           <span class="num mt-2xs block text-price-xl">{eurParts(best.offer.price).amount}<span class="price-sign">{"\u00a0"}€</span></span>
           <span class="num mt-xs block font-semibold"><TripDates dates={`${shortDate(best.offer.departure)} → ${shortDate(best.offer.return)}`} nights={nights(best.offer.nights)} /></span>
+          <Arrival code={best.offer.arrival_airport} transfersTo={destination.code} />
         </p>
         <p class="mt-sm"><a class="font-semibold" href={best.route.path}>Ver a rota {fromPlace(bestOrigin!.name, bestOrigin!.article)}</a></p>
       </div>
@@ -146,6 +151,7 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
     </section>
   )}
 
+  <AirportTransfers destination={destination.code} codes={arrivalCodes} />
   <ItineraryLink destination={destination.code} city={city} article={destination.article} />
   <RelatedTips destination={destination.code} city={city} article={destination.article} />
   <StayLink destination={destination} />

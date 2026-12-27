@@ -90,7 +90,8 @@
                 "dep": {"$ref": "defs.schema.json#/$defs/date"},
                 "ret": {"$ref": "defs.schema.json#/$defs/date"},
                 "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
-                "price": {"$ref": "defs.schema.json#/$defs/eur"}
+                "price": {"$ref": "defs.schema.json#/$defs/eur"},
+                "arrival_airport": {"anyOf": [{"$ref": "defs.schema.json#/$defs/airport"}, {"type": "null"}]}
               }
             }
           },

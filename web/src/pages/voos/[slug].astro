@@ -12,6 +12,9 @@ import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import SearchWidget from "../../components/SearchWidget.astro";
+import Arrival from "../../components/Arrival.astro";
+import AirportTransfers from "../../components/AirportTransfers.astro";
+import { arrivals } from "../../lib/airport-transport";
 import ItineraryLink from "../../components/ItineraryLink.astro";
 import LowPriceList from "../../components/LowPriceList.astro";
 import MonthTable from "../../components/MonthTable.astro";
@@ -94,6 +97,7 @@ const jumps = [
           <span class="num mt-2xs block text-price-xl">{eurParts(cheapest.price).amount}<span class="price-sign">{"\u00a0"}€</span></span>
           <span class="mt-2xs block text-small text-muted">ida e volta, por pessoa</span>
           <span class="num mt-xs block font-semibold"><TripDates dates={`${shortDate(cheapest.departure)} → ${shortDate(cheapest.return)}`} nights={nights(cheapest.nights)} /></span>
+          <Arrival code={cheapest.arrival_airport} transfersTo={route.destination} />
           {baggageText(cheapest.baggage) && <span data-baggage class="block text-small text-muted">{baggageText(cheapest.baggage)}</span>}
           {foundAt(cheapest.found_at, cheapest.found_date) && <span class="mt-2xs block text-small text-muted">Encontrado a <span class="num text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
         </p>
@@ -171,6 +175,8 @@ const jumps = [
       <p class="mt-md max-w-measure text-muted">Não há preços recentes nesta rota neste momento.</p>
     )}
   </section>
+
+  <AirportTransfers destination={route.destination} codes={arrivals(route)} />
 
   <section class="mt-3xl" aria-labelledby="titulo-meses">
     <h2 id="titulo-meses" class="section-title">Preço mínimo habitual por mês de partida</h2>

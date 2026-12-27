@@ -947,6 +947,9 @@ uv run escapadinha site crawl --sitemap https://pontonomada.pt/sitemap.xml   # e
   `promotions.json` names; on a CI runner the slides come from the object store (each once).
   Each slide is also written as `slide_NN.jpg` (not in the contract, no page shows it): the
   Instagram publisher hands those public URLs to Meta, whose API takes JPEG only (D36).
+- **Airport transport** (D93). On route pages and destination hubs, the lowest price links
+  to the arrival airport's transport note in `web/src/lib/airport-transport.json`. Check the
+  operator when editing a note.
 - **`site build`** (`website/astro.py`) runs `npm ci` only when `web/node_modules` is missing or
   was installed from another `package-lock.json` or by another Node version, platform or
   architecture (a stamp in node_modules), then `npm run build` with `SITE_DATA_DIR`

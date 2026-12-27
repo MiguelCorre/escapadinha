@@ -55,6 +55,17 @@ AIRPORTS = {
     "RYG": "Rygge", "KIV": "Chisinau", "RMO": "Chisinau", "GRU": "Guarulhos",
     "VCP": "Viracopos", "ARN": "Arlanda", "TFN": "Tenerife Norte", "TFS": "Tenerife Sul",
     "VCE": "Marco Polo", "WAW": "Chopin",
+    # Actual arrivals can differ from the route catalogue (e.g. SDU on a GIG route).
+    # Codes and names checked against the provider's airports.json on 2026-12-27.
+    "JFK": "John F. Kennedy", "EWR": "Newark Liberty", "IAD": "Washington Dulles",
+    "GIG": "Galeão", "SDU": "Santos Dumont", "PUJ": "Punta Cana", "CPT": "Cidade do Cabo",
+    "BKK": "Suvarnabhumi", "NRT": "Narita", "HND": "Haneda", "KEF": "Keflavík",
+    "BSL": "Basileia-Mulhouse", "ADB": "Adnan Menderes", "OTP": "Henri Coandă",
+    "ALC": "Alicante-Elche", "MAD": "Madrid-Barajas", "CGN": "Colónia-Bona",
+    "FKB": "Karlsruhe/Baden-Baden", "KRK": "Cracóvia-Balice", "CTA": "Catânia-Fontanarossa",
+    "FNC": "Madeira", "PDL": "Ponta Delgada", "TER": "Lajes", "PXO": "Porto Santo",
+    "OPO": "Porto", "LIS": "Lisboa", "FAO": "Faro", "EMA": "East Midlands",
+    "NOC": "Ireland West · Knock", "BFS": "Belfast International", "LBA": "Leeds Bradford",
 }
 REMOTE_AIRPORTS = {"BVA", "BGY", "GRO", "REU", "EIN", "CRL", "NYO", "TSF", "HHN", "WMI", "TRF", "SEN",
                    "NRN", "PIK", "RYG", "VCP"}
