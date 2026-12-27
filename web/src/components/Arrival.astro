@@ -1,0 +1,16 @@
+---
+import data from "virtual:site-data";
+import { airportLabel } from "../lib/format";
+
+interface Props { code?: string | null; remoteOnly?: boolean; transfersTo?: string; destination?: string }
+const { code, remoteOnly, transfersTo, destination = transfersTo } = Astro.props;
+const place = destination && !data.labels.airports[code ?? ""]
+  ? data.destinations.destinations.find((d) => d.code === destination) : undefined;
+const name = airportLabel(code, data.labels.airports, place);
+const remote = code && data.labels.airports[code]?.remote;
+---
+{name && (remote || !remoteOnly) && (
+  <span class="block text-small text-muted" data-arrival={code}>
+    Chegada a {name}{remote && <> <span class="tag tag-warning">longe do centro</span></>}
+  </span>
+)}

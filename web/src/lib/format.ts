@@ -3,8 +3,22 @@
 // shown in Europe/Lisbon time. The month and weekday words equal labels.json (a test checks it).
 // Every pt-PT word for a date, a price or a trip comes from here: pages and components never
 // spell out month or weekday names themselves. Day arithmetic is dates.ts's.
-import type { DepartureTimes } from "./contract";
 import { weekday } from "./dates";
+import type { DepartureTimes, Labels } from "./contract";
+
+interface AirportCity { airports: readonly string[]; city: string }
+
+/** D66. Never substitute the city if the actual landing differs from its single airport. */
+export function airportInfo(names: Labels["airports"], code: string, place?: AirportCity) {
+  return names[code] ?? (place?.airports.length === 1 && place.airports[0] === code
+    ? { name: place.city, remote: false } : undefined);
+}
+
+/** For booking decisions use the real airport, even if a route is marketed by city. */
+export function airportLabel(code: string | null | undefined, names: Labels["airports"], place?: AirportCity) {
+  const known = code && airportInfo(names, code, place);
+  return known ? `${known.name} (${code})` : code || "";
+}
 
 export const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
   "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -92,6 +106,11 @@ export function numericDate(iso: string): string {
 export function numericDayMonth(iso: string): string {
   const [, m, d] = iso.split("-");
   return `${d}/${m}`;
+}
+
+/** Time in UTC for the seven-day evidence table. Its calendar days are UTC too. */
+export function utcTime(instant: string): string {
+  return new Date(instant).toISOString().slice(11, 16);
 }
 
 /** "2026-11-06" -> "6 de novembro". */

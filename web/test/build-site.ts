@@ -58,6 +58,32 @@ export const GROUP_MEMBER_LINK = "https://example.com/parceiro/site-deal-1008";
 export const GROUP_MEMBER_LATEST_OBS = 999002;
 export const GROUP_MEMBER_LATEST_PRICE = 72;
 
+/** An observed price drop on the configured build's Lisboa-Barcelona route (D85): no committed
+ * fixture has one. The current fare is the fixture's own cheapest offer; the older prices are
+ * test values, with gaps in the reference week. */
+export const DROP_ROUTE = "LIS-BCN";
+export const DROP_PREVIOUS_OBS = 999101;
+export const DROP_PREVIOUS_PRICE = 70;
+const DROP_WEEK: [string, { obs: number; price: number } | null][] = [
+  ["2026-10-25", { obs: 999102, price: 98 }], ["2026-10-26", null],
+  ["2026-10-27", { obs: 999103, price: 84 }], ["2026-10-28", { obs: DROP_PREVIOUS_OBS, price: DROP_PREVIOUS_PRICE }],
+  ["2026-10-29", null], ["2026-10-30", { obs: 999104, price: 84 }], ["2026-10-31", null],
+];
+
+/** The contract's `drop` for a route whose cheapest offer is `current`. */
+function observedDrop(cheapest: any) {
+  const current = { ...cheapest, baggage: false, times: ["09:20", "18:45"] };
+  const at = (day: string) => `${day}T15:00:00Z`;
+  return {
+    current, previous: { ...current, obs: DROP_PREVIOUS_OBS, price: DROP_PREVIOUS_PRICE, fetched_at: at("2026-10-28") },
+    days: DROP_WEEK.filter(([, quote]) => quote).length,
+    percent: Math.floor(100 * (1 - current.price / DROP_PREVIOUS_PRICE)),
+    source: "ryanair", seen_at: current.fetched_at,
+    week: DROP_WEEK.map(([day, quote]) => ({ day, quote: quote && { ...quote, seen_at: at(day) } })),
+    booking_link: "https://www.ryanair.com/pt/pt/trip/flights/select?teste=descida",
+  };
+}
+
 function build(dataDir: string, outDir: string): string {
   const result = spawnSync(
     process.execPath,
@@ -79,6 +105,11 @@ export default function setup(project: TestProject) {
   const configuredData = mkdtempSync(join(tmpdir(), "pn-configured-data-"));
   const configuredDist = mkdtempSync(join(tmpdir(), "pn-configured-dist-"));
   cpSync(resolve(WEB_DIR, FIXTURES), configuredData, { recursive: true });
+  const routesFile = join(configuredData, "routes.json");
+  const routes = JSON.parse(readFileSync(routesFile, "utf8"));
+  const dropped = routes.routes.find((r: { key: string }) => r.key === DROP_ROUTE);
+  dropped.drop = observedDrop(dropped.cheapest);
+  writeFileSync(routesFile, JSON.stringify(routes));
   const meta = JSON.parse(readFileSync(join(configuredData, "meta.json"), "utf8"));
   writeFileSync(join(configuredData, "meta.json"), JSON.stringify({
     ...meta, analytics_token: FAKE_ANALYTICS_TOKEN, search_widget: FAKE_SEARCH_WIDGET,

@@ -95,7 +95,7 @@ export function dropEntries(data: SiteData, origin?: Origin): DropEntry[] {
     return [{
       obs: current.obs, reference: previous.obs,
       id: `${base}${dropFeed().path}#obs-${current.obs}`,
-      url: `${base}${route.path}?descida=${current.obs}&anterior=${previous.obs}#aviso-descida`,
+      url: `${base}${route.path}?descida=${current.obs}&anterior=${previous.obs}#descida`,
       title: `${from} → ${route.city} · Baixou ${drop.percent}% para ${price} ida e volta`,
       updated: drop.seen_at,
       html: `<p>${esc(trip)}.</p><p>${esc(details)}.</p>`

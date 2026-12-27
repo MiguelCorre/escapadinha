@@ -17,6 +17,7 @@ import LowPriceList from "../../components/LowPriceList.astro";
 import MonthTable from "../../components/MonthTable.astro";
 import PlaceHeader from "../../components/PlaceHeader.astro";
 import PriceCalendar from "../../components/PriceCalendar.astro";
+import ObservedDrop from "../../components/ObservedDrop.astro";
 import PriceVerdict from "../../components/PriceVerdict.astro";
 import PromotionGrid from "../../components/PromotionGrid.astro";
 import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
@@ -64,6 +65,7 @@ const thin = demand?.thin === true && !cheapest;
 const photo = photoOf(data, route.destination);
 // The page is long: its parts that have something to show, as links under the price.
 const jumps = [
+  !!route.drop && { href: "#descida", label: "Descida de preço" },
   live.length > 0 && { href: "#titulo-promocoes", label: "Promoções" },
   lows.length > 0 && { href: "#titulo-baixos", label: "Preços baixos" },
   route.calendar.length > 0 && { href: "#titulo-calendario", label: "Calendário" },
@@ -136,6 +138,8 @@ const jumps = [
       <p><strong>Rota {data.labels.route_status.dormant}.</strong> Há algum tempo que não encontramos preços nesta rota, por isso deixámos de a acompanhar por agora{route.last_observed_at ? <>; o último preço que vimos foi a <span class="num">{numericDate(route.last_observed_at.slice(0, 10))}</span></> : ""}. A página fica como registo e volta a ter preços quando a rota voltar a voar.</p>
     </div>
   )}
+
+  {route.drop && <ObservedDrop drop={route.drop} destination={route.destination} />}
 
   {live.length > 0 && (
     <section class="mt-3xl" aria-labelledby="titulo-promocoes">

@@ -498,6 +498,19 @@ deal, open or expired within `dedupe_days` (before: any cheaper price, and expir
 ignored, so a fare bouncing 55 → 61 → 55 made three deals). Measured on the copy of 28/10 with
 `scripts/backtest_detector.py --preset churn` (`docs/research/2026-10-28-one-promotion-per-route-proposal.md`).
 
+### Observed fare drops (D85)
+
+A route page can show a fall in the **same return fare**. Both observations
+come from the airline and identify the same airports, dates, departures and baggage terms.
+The quoted fare must beat the lowest price in the seven days before yesterday (at least
+three distinct days observed) by both 10% and 5 euros. It must also be no dearer than the
+mature monthly typical low, be seen within six hours, and have no cheaper sighting today
+or yesterday. This display creates no deal, automatic approval or social post.
+
+The seven-day chart leaves missing days blank. Independent observations must span
+three discovery dates and three collection dates. A later sighting of an older
+observation may lower the comparison price but cannot supply that history.
+
 ### What counts as a deal: two tiers (DECISIONS D24)
 Every price is measured against the route's **typical lowest price for the same departure
 month**: the median of daily lows, where each day's low is the cheapest price travellers found

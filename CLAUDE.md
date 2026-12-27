@@ -312,6 +312,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - **Observed drops (D85).** Only `price_drops.find` compares a fare with a previous price.
   Display both observation ids, the observation time and the reference window. A typical
   low is a route statistic. Never cross those two concepts or count a probe as evidence.
+  Preserve gaps in `week`.
 - Objects go through `ctx.object_store` (R2 when the `R2_*` keys are set, else `data/objects/`);
   never write the bucket or `data/objects/` directly. Every `ObjectStore` implementation passes
   `tests/test_objects.py` (S3 runs on moto, no network). The database file is only uploaded via
