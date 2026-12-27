@@ -99,10 +99,11 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   no price, never a "sem preços recentes" per row), and a search box
   (`src/lib/list-filter.ts`: reads the page only, stores nothing, calls nobody). An origin's
   count of destinations is only `routes.destinationsFrom` (home page, `/partidas/`).
-  `/promos/feed.xml` is only `src/lib/feed.ts` (Atom, live promotion pages; every entry carries
+  `/promos/feed.xml` and `/partidas/<origem>/feed.xml` use `src/lib/feed.ts` (Atom, live promotion pages; every entry carries
   `pn:obs` / `pn:deal` and its summary's price sits on `data-obs`: `web/test/feed.test.ts` is
-  the feed's traceability check, since the pages' checker reads HTML only), linked from every
-  `<head>` and footer. `/alertas/` (D72, names in `src/lib/alerts.ts`, key in
+  the feed's traceability check, since the pages' checker reads HTML only). Every
+  `<head>` advertises the general feed, origin pages also advertise theirs. `/alertas/`
+  (D72, names in `src/lib/alerts.ts`, key in
   `website/routing.STATIC`) explains the feed and gives its address: the pages' "follow"
   lines and every footer link it (`[data-alerts-link]`), since a feed opened in a browser
   shows XML; it has no account, form, script or price, and names no e-mail or messaging

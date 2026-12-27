@@ -1,14 +1,14 @@
 // The alerts page (D72, /alertas/), built from the committed fixtures: it explains the Atom
 // feed, gives its full address to copy, counts the live promotions as the feed does, shows no
 // price, runs no script of its own, and every page's footer links it.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ALERTS_LINK_TEXT, ALERTS_PATH, ALERTS_TITLE } from "../src/lib/alerts";
-import { FEED_PATH, feedEntries } from "../src/lib/feed";
+import { FEED_PATH, feedEntries, originFeed } from "../src/lib/feed";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
-import { builtPages, page, text } from "./html";
+import { builtPages, distDir, page, text } from "./html";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const data = loadSiteData(FIXTURES_DIR);
@@ -38,6 +38,16 @@ describe("the alerts page (D72)", () => {
     expect(text(main().querySelector("[data-feed-count]")!)).toBe(`Agora o feed tem ${live} promoções ativas.`);
   });
 
+  it("gives a stable address for each departure, linked from its origin page", () => {
+    expect(main().querySelectorAll("[data-origin-feed]")).toHaveLength(data.origins.origins.length);
+    for (const origin of data.origins.origins) {
+      const id = `partida-${origin.slug}`;
+      const address = main().querySelector(`#${id} code[data-origin-feed="${origin.iata}"]`)!;
+      expect(text(address)).toBe(data.meta.base_url + originFeed(origin).path);
+      expect(page(origin.path).querySelector(`main a[href="${ALERTS_PATH}#${id}"]`)).not.toBeNull();
+    }
+  });
+
   it("shows no price, no booking link and no form", () => {
     expect(text(main())).not.toMatch(/€|EUR/);
     expect(main().querySelectorAll("[data-obs], [data-deal], [data-route]")).toHaveLength(0);
@@ -49,7 +59,9 @@ describe("the alerts page (D72)", () => {
     const built = builtPages();
     for (const a of main().querySelectorAll('a[href^="/"]')) {
       const href = a.getAttribute("href")!;
-      if (href !== FEED_PATH) expect(built, href).toContain(href);
+      // The feeds are files, not pages: builtPages lists HTML only.
+      if (href.endsWith(".xml")) expect(existsSync(join(distDir(), href)), href).toBe(true);
+      else expect(built, href).toContain(href);
     }
     expect(text(main())).toContain("Ainda não enviamos avisos por e-mail nem por aplicações de mensagens.");
   });

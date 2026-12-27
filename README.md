@@ -262,8 +262,9 @@ route's cheapest price and calendar use the answer each pair-month last gave, fo
 <copy.db>` measures both readings on a database copy, read-only
 (`docs/research/2026-12-04-airline-answers.md`).
 
-`/alertas/` (D72) explains how to follow the promotions: the Atom feed, its address to copy
-and three steps for a feed reader. No account, no form, no script; every footer links it.
+`/alertas/` (D72, D86) offers the general Atom feed and one per departure airport,
+with their addresses and three steps for a feed reader. Every footer links it. The
+airport feeds use the same live approved promotions and observation ids as the general feed.
 
 The home page has a route finder under its heading (D71): a departure airport and a
 destination open that route's page (`web/src/lib/route-finder.ts`, `RouteFinder.astro`). It is
@@ -1067,7 +1068,8 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   recently expired promotions as one card per route, the
   most recent, at most `site.home_expired_max` (6) with "+ N promoções nesta rota nos últimos
   30 dias" to the route page, D60), `/promos/feed.xml` (D67: an Atom feed of the live
-  promotions, linked from every page), `/promos/` (the record: every live promotion, then every
+  promotions, linked from every page), `/partidas/<origem>/feed.xml` for one airport,
+  `/promos/` (the record: every live promotion, then every
   expired one of the last `site.expired_promotions_days` grouped by route, newest first;
   indexed only while a promotion is live; JSON-LD `ItemList` of the live ones, no Offer),
   `/promos/<id>-<origem>-<destino>/`

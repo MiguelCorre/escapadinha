@@ -14,7 +14,7 @@ import JsonLd from "../components/JsonLd.astro";
 import Logo from "../components/Logo.astro";
 import { upcomingPontes, upcomingSchoolHolidays } from "../lib/explorer-data";
 import { ALERTS_LINK_TEXT, ALERTS_PATH } from "../lib/alerts";
-import { FEED_LINK_TEXT, FEED_PATH, FEED_TITLE } from "../lib/feed";
+import { FEED_LINK_TEXT, FEED_PATH, FEED_TITLE, dropFeed, originFeed } from "../lib/feed";
 import { capitalized, fromPlace, lisbonTimestamp } from "../lib/format";
 import { NAV, navSection } from "../lib/nav";
 import { BRAND } from "../lib/brand";
@@ -55,6 +55,9 @@ const headRefs = Object.fromEntries(Object.entries(refs).map(([k, v]) => [`data-
 // D67: the menu names every section and marks the one this page belongs to; the footer is the
 // site's map (every origin page, the explorer's lists, the reading, the record).
 const section = navSection(path);
+const airport = data.origins.origins.find((o) => o.path === path || o.months_path === path);
+const localFeed = airport && originFeed(airport);
+const drops = dropFeed(airport);
 const hasPontes = upcomingPontes(data).length > 0;
 const hasFerias = upcomingSchoolHolidays(data).length > 0;
 ---
@@ -83,6 +86,8 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
   <meta name="theme-color" content={TOKENS.themes.dark.bg} media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="alternate" type="application/atom+xml" title={FEED_TITLE} href={FEED_PATH} />
+  {localFeed && <link rel="alternate" type="application/atom+xml" title={localFeed.title} href={localFeed.path} />}
+  <link rel="alternate" type="application/atom+xml" title={drops.title} href={drops.path} />
   <Font cssVariable="--pn-font-display" preload={FONT_PRELOAD} />
   {longRead && <Font cssVariable="--pn-font-text" preload={FONT_PRELOAD} />}
   {jsonLd.map((block) => <JsonLd data={block.data} refs={block.refs} />)}

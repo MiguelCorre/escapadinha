@@ -3,6 +3,7 @@
 // shown in Europe/Lisbon time. The month and weekday words equal labels.json (a test checks it).
 // Every pt-PT word for a date, a price or a trip comes from here: pages and components never
 // spell out month or weekday names themselves. Day arithmetic is dates.ts's.
+import type { DepartureTimes } from "./contract";
 import { weekday } from "./dates";
 
 export const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
@@ -282,6 +283,11 @@ export function count(n: number, singular: string, plural: string): string {
 
 export function nights(n: number): string {
   return count(n, "noite", "noites");
+}
+
+/** Departure times as quoted, distinct from the UTC capture and price update times. */
+export function flightTimes(times?: DepartureTimes): string | null {
+  return times ? `Ida às ${times[0]} · Volta às ${times[1]}` : null;
 }
 
 /** The baggage line (D43): true -> "com mala de porão incluída", false -> "sem mala de porão"

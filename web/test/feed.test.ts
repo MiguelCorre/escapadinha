@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "node-html-parser";
-import { FEED_PATH, feedEntries, feedXml } from "../src/lib/feed";
+import { FEED_PATH, feedEntries, feedXml, originFeed } from "../src/lib/feed";
 import { pagePromotions } from "../src/lib/promotion";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, distDir, page, text } from "./html";
@@ -19,6 +19,30 @@ const built = () => readFileSync(join(distDir(), "promos", "feed.xml"), "utf8");
 const PRICE = /(\d+(?:,\d{1,2})?)[  ]?€/g;
 
 describe("the promotions feed (D67)", () => {
+  it("partitions the same live, traceable entries into one subscribable feed per airport", () => {
+    const observed: number[] = [];
+    for (const origin of data.origins.origins) {
+      const { path, title } = originFeed(origin);
+      const entries = feedEntries(data, origin);
+      const xml = readFileSync(join(distDir(), path.slice(1)), "utf8");
+      expect(xml).toBe(feedXml(data, origin));
+      const feed = parse(xml).querySelector("feed")!;
+      expect(text(feed.querySelector("id")!)).toBe(BASE + path);
+      expect(text(feed.querySelector("title")!)).toBe(title);
+      expect(feed.querySelector('link[rel="self"]')!.getAttribute("href")).toBe(BASE + path);
+      expect(feed.querySelector('link[rel="alternate"]')!.getAttribute("href")).toBe(BASE + origin.path);
+      expect(feed.querySelectorAll("entry")).toHaveLength(entries.length);
+      expect(page(origin.path).querySelector(`head link[rel="alternate"][href="${path}"]`)).not.toBeNull();
+      expect(entries).toEqual(feedEntries(data).filter((entry) => pagePromotions(data)
+        .some((p) => p.id === entry.deal && p.route.split("-")[0] === origin.iata)));
+      for (const item of entries) {
+        expect(xml).toContain(`<entry pn:deal="${item.deal}" pn:obs="${item.obs}">`);
+        observed.push(item.deal);
+      }
+    }
+    expect(observed.sort()).toEqual(feedEntries(data).map((e) => e.deal).sort());
+  });
+
   it("is built as the document the module writes, a well-formed Atom feed on the base URL", () => {
     const xml = built();
     expect(xml).toBe(feedXml(data));

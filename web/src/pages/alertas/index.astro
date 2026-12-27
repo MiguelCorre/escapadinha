@@ -1,47 +1,103 @@
 ---
-// Alertas (D72): how to follow the promotions with what the site has, the Atom feed
-// (src/lib/feed.ts). A feed link opened in a browser shows XML, so the pages' "follow" links
-// come here first: what a feed is, its address to copy, three steps, and what it does not do.
-// No account, no form, no script: the site still stores nothing and asks nothing. No price.
+// D72 + D99. Independent, static Atom subscriptions. No forms, storage or calls out.
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
 import { ALERTS_PATH, ALERTS_TITLE } from "../../lib/alerts";
 import { BRAND } from "../../lib/brand";
-import { FEED_LINK_TEXT, FEED_PATH, feedEntries } from "../../lib/feed";
-import { count } from "../../lib/format";
+import { FEED_LINK_TEXT, FEED_PATH, dropEntries, dropFeed, feedEntries, originFeed } from "../../lib/feed";
+import { count, lisbonTimestamp } from "../../lib/format";
 
-const address = `${data.meta.base_url}${FEED_PATH}`;
+const base = data.meta.base_url;
 const live = feedEntries(data).length;
+const drops = dropEntries(data).length;
 const days = data.meta.expired_promotions_days ?? 30;
+const general = dropFeed();
 ---
 <Base
   title={`${ALERTS_TITLE} · ${BRAND}`}
-  description="Como saber das novas promoções de voos sem visitar o site: o feed das promoções, sem conta e sem endereço de e-mail."
+  description="Segue as promoções e as descidas de preço de voos com partida do teu aeroporto ou de todo o país. Sem conta nem endereço de e-mail."
   path={ALERTS_PATH}
 >
-  <article class="prose max-w-measure">
-    <h1 class="page-title">{ALERTS_TITLE}</h1>
-    <p class="text-lead text-muted">Recebe as promoções novas num leitor de feeds. Não precisas de conta e não nos dás o teu e-mail.</p>
+  <article class="alerts">
+    <header class="max-w-measure">
+      <h1 class="page-title">{ALERTS_TITLE}</h1>
+      <p class="mt-md text-lead text-muted">Recebe as datas e os preços num leitor de feeds. Podes seguir Portugal inteiro ou escolher só o teu aeroporto. Sem conta e sem nos dares o teu e-mail.</p>
+    </header>
 
-    <h2>O que é o feed</h2>
-    <p>O feed é a lista das promoções ativas, num formato que um programa lê por ti. Esse programa chama-se leitor de feeds. Quando publicamos uma promoção, o leitor mostra-a com o preço, as datas e a ligação para a página. Quando uma promoção expira, sai do feed.</p>
-    <p data-feed-count>{live > 0
-      ? `Agora o feed tem ${count(live, "promoção ativa", "promoções ativas")}.`
-      : "Agora não há promoções ativas: o feed fica vazio até à próxima."}</p>
+    <section class="mt-xl" aria-labelledby="nacionais">
+      <div class="flex flex-wrap items-baseline justify-between gap-xs">
+        <h2 class="section-title" id="nacionais">Todas as partidas</h2>
+        <a href="#partidas" class="inline-flex min-h-11 items-center gap-xs font-semibold">Escolher aeroporto <Icon name="down" size={16} /></a>
+      </div>
+      <div class="choices mt-sm">
+        <section class="card feed" aria-labelledby="promocoes-feed">
+          <h3 id="promocoes-feed"><Icon name="bell" size={24} class="text-accent" /> Promoções</h3>
+          <p>Voos abaixo do preço habitual que passam as nossas <a href="/sobre/">regras de verificação</a>. Quando uma promoção expira, sai desta lista.</p>
+          <p class="total" data-feed-count>{live > 0
+            ? `Agora o feed tem ${count(live, "promoção ativa", "promoções ativas")}.`
+            : "Ainda não há promoções ativas."}</p>
+          <code class="address select-all" data-feed-address>{base + FEED_PATH}</code>
+          <a class="open" href={FEED_PATH} data-feed-open>{FEED_LINK_TEXT} <Icon name="arrow" size={16} /></a>
+        </section>
+        <section class="card feed" aria-labelledby="descidas">
+          <h3 id="descidas"><Icon name="drop" size={24} class="text-success" /> Descidas de preço</h3>
+          <p>Quando o preço fica abaixo do mínimo dos sete dias de referência. Comparamos automaticamente os mesmos voos, horários e bagagem na Ryanair.</p>
+          <p class="total" data-drop-count>{drops > 0
+            ? `${count(drops, "descida recente", "descidas recentes")} na última atualização.`
+            : "Ainda não há descidas recentes."}</p>
+          <code class="address select-all" data-drop-address>{base + general.path}</code>
+          <a class="open" href={general.path} data-drop-open>Feed das descidas (Atom) <Icon name="arrow" size={16} /></a>
+        </section>
+      </div>
+      <p class="mt-sm text-small text-muted">Atualizado a <time datetime={data.meta.generated_at}>{lisbonTimestamp(data.meta.generated_at)}</time>, hora de Lisboa. O leitor pode guardar alertas antigos. Confirma sempre as datas, os aeroportos e o preço final antes de pagar.</p>
+    </section>
 
-    <h2>Como seguir, em três passos</h2>
-    <ol>
-      <li>Instala um leitor de feeds no telemóvel ou no computador. Há vários gratuitos, e alguns programas de e-mail também leem feeds.</li>
-      <li>Copia este endereço: <code class="break-all" data-feed-address>{address}</code></li>
-      <li>No leitor, escolhe a opção de adicionar um feed e cola o endereço.</li>
-    </ol>
-    <p>Se abrires o endereço no navegador, vês texto técnico (XML). É normal: o feed é feito para os leitores. <a href={FEED_PATH} data-feed-open>{FEED_LINK_TEXT}</a>.</p>
+    <section class="prose mt-xl max-w-measure" aria-labelledby="como-seguir">
+      <h2 id="como-seguir">Como seguir, em três passos</h2>
+      <ol>
+        <li>Abre um leitor de feeds no computador ou no telemóvel. Alguns programas de e-mail também leem feeds Atom.</li>
+        <li>Copia o endereço da lista que queres seguir. Se o abrires no navegador vais ver o ficheiro XML que o leitor usa.</li>
+        <li>No leitor, escolhe a opção de adicionar um feed e cola o endereço. Para receberes os dois tipos de alerta, repete com a outra lista.</li>
+      </ol>
+    </section>
 
-    <h2>O que o feed não traz</h2>
-    <p>O feed traz só as promoções, que são revistas uma a uma. Os preços baixos mudam várias vezes por dia e ficam no site: no <a href="/explorar/">explorador</a> e na página de cada <a href="/partidas/">partida</a>.</p>
-    <p>Ainda não enviamos avisos por e-mail nem por aplicações de mensagens. O site não tem contas nem newsletter, e não guarda nada no teu navegador (<a href="/privacidade/">Privacidade</a>).</p>
+    <section class="mt-xl" aria-labelledby="partidas">
+      <h2 id="partidas" class="section-title">Só do teu aeroporto</h2>
+      <p class="mt-sm max-w-measure text-muted">Podes seguir uma partida mesmo com a lista vazia. Se costumas sair de dois aeroportos, adiciona cada endereço ao teu leitor.</p>
+      <div class="airport-feeds">
+        {data.origins.origins.map((origin) => (
+          <section class="card" id={`partida-${origin.slug}`} aria-labelledby={`alertas-${origin.slug}`}>
+            <h3 id={`alertas-${origin.slug}`}><a class="plain-link" href={origin.path}>{origin.name}</a> <span class="text-muted text-small">{origin.iata}</span></h3>
+            <p><span>Promoções</span><code class="select-all" data-origin-feed={origin.iata}>{base + originFeed(origin).path}</code></p>
+            <p><span>Descidas de preço</span><code class="select-all" data-origin-drops={origin.iata}>{base + dropFeed(origin).path}</code></p>
+          </section>
+        ))}
+      </div>
+    </section>
 
-    <h2>Sem leitor de feeds</h2>
-    <p>Guarda nos favoritos a página das <a href="/promos/">promoções recentes</a>: mostra primeiro as ativas e depois o registo dos últimos {days} dias.</p>
+    <div class="prose mt-xl max-w-measure">
+      <h2>Sem leitor de feeds</h2>
+      <p>Guarda nos favoritos as <a href="/promos/">promoções recentes</a> dos últimos {days} dias ou uma pesquisa no <a href="/explorar/">explorador</a> para rever todas as datas. Um preço baixo pode aparecer no calendário sem ser uma promoção ou uma descida.</p>
+      <p>Ainda não enviamos avisos por e-mail nem por aplicações de mensagens. O site não tem contas nem newsletter e não guarda nada no teu navegador. <a href="/privacidade/">Consulta a política de privacidade</a>.</p>
+    </div>
   </article>
 </Base>
+<style>
+  .alerts { max-width: 66rem; margin-inline: auto; }
+  .choices, .airport-feeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1rem; }
+  .feed, .airport-feeds section { min-width: 0; padding: clamp(1rem, 3vw, 1.5rem); }
+  .feed { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+  h3 { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; line-height: 1.25; font-weight: 650; }
+  h3 :global(svg) { flex-shrink: 0; }
+  .feed .total { font-weight: 600; margin-top: auto; }
+  .address, .airport-feeds code { display: block; max-width: 100%; overflow-wrap: anywhere; font-size: .925rem; color: var(--pn-accent); }
+  .address { background: var(--pn-bg); padding: .8rem; border-radius: .5rem; width: 100%; }
+  .open { display: inline-flex; gap: .5rem; min-height: 44px; align-items: center; font-weight: 600; }
+  .airport-feeds { margin-block: 1.5rem; }
+  .airport-feeds section, .alerts h2, .alerts h3 { scroll-margin-block: 6rem; }
+  .airport-feeds section:target { outline: 2px solid var(--pn-accent); outline-offset: 2px; }
+  .airport-feeds p { margin-top: 1rem; }
+  .airport-feeds p span { font-size: .925rem; font-weight: 600; }
+  .airport-feeds code { margin-top: .2rem; }
+</style>

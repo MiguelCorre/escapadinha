@@ -11,6 +11,7 @@ import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import DestinationPhoto from "../../components/DestinationPhoto.astro";
 import PromotionGrid from "../../components/PromotionGrid.astro";
 import type { Origin } from "../../lib/contract";
+import { ALERTS_PATH } from "../../lib/alerts";
 import { BRAND } from "../../lib/brand";
 import { upcomingSchoolHolidays } from "../../lib/explorer-data";
 import { atPlace, count, eur, fromPlace, schoolHolidayName, shortDate } from "../../lib/format";
@@ -58,6 +59,9 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
     {origin.months_path && (
       <p class="mt-md" data-months-link><a class="btn" href={origin.months_path}>Preços {fromPlace(origin.name, origin.article)}, mês a mês</a></p>
     )}
+    <p class="mt-sm text-small">
+      <a class="inline-flex min-h-7 items-center" href={`${ALERTS_PATH}#partida-${origin.slug}`}>Receber alertas de voos {fromPlace(origin.name, origin.article)}</a>
+    </p>
     {ferias.length > 0 && (
       <details data-school-holidays class="mt-sm text-small">
         <summary class="inline-flex min-h-[44px] items-center font-semibold text-accent md:min-h-7">Preços baixos nas férias escolares ({ferias.length})</summary>

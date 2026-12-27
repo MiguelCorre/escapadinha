@@ -3,6 +3,6 @@
 // browser shows XML. A static page: its path has a stable key in `website/routing.STATIC`.
 
 export const ALERTS_PATH = "/alertas/";
-export const ALERTS_TITLE = "Alertas de promoções";
+export const ALERTS_TITLE = "Alertas de voos";
 /** What the pages call the link to it. */
 export const ALERTS_LINK_TEXT = "Como receber alertas";

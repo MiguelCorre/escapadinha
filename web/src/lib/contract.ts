@@ -3,12 +3,15 @@
 // types only describe what the pages read.
 
 export type Kind = "europe" | "long_haul" | "domestic";
+/** Departure from the origin, then from the destination. Both as quoted by the airline. */
+export type DepartureTimes = [outbound: string, inbound: string];
 
 export interface Offer {
   obs: number;
   route: string;
   price: number;
   departure: string;
+  times?: DepartureTimes;
   return: string;
   nights: number;
   airline: string | null;
@@ -129,6 +132,19 @@ export interface RouteDemand {
   months: { month: string; pax: number }[];
 }
 
+/** Same flights, airports and fare class. Both prices have their own observation. */
+export interface PriceDrop {
+  current: Offer;
+  previous: Offer;
+  days: number;
+  percent: number;
+  source: "ryanair";
+  seen_at: string;
+  previous_seen_at?: string;
+  week?: { day: string; quote: { obs: number; price: number; seen_at: string } | null }[];
+  booking_link: string;
+}
+
 export interface Route {
   key: string;
   origin: string;
@@ -142,6 +158,7 @@ export interface Route {
   path: string;
   months: RouteMonth[];
   cheapest: Offer | null;
+  drop?: PriceDrop;
   calendar: CalendarDay[];
   counts: { observations: number; low_prices: number; promotions_live: number; promotions_expired: number };
   discovered_at: string | null;
