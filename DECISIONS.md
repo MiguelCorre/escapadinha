@@ -5292,3 +5292,19 @@ Function and a local copy on the PC do not read it. The partner links client
 stops at its first error and has no pause. A 403 pause of 30 minutes usually
 skips one scheduled collection. A source that hangs costs an approval 30
 seconds for each waiting deal.
+
+## D114. Publish four itineraries on Miguel's instruction (2026-12-28)
+
+(D113 is taken by work that is not on `master` yet.)
+
+`alicante-em-2-dias`, `breslavia-em-2-dias`, `catania-em-2-dias` and
+`memmingen-em-2-dias` reached `master` as drafts with #127. An independent reader, who
+had not written them, compared 75 statements with the official pages: 69 confirmed, none
+wrong, 6 not confirmed. Those 6 were removed or reworded, and the 20 statements of the
+new wording were read again: 18 confirmed, and the last 2, in Breslávia, took the
+wording and the source the reader proposed.
+
+Shown these numbers, Miguel chose "Os 4 roteiros". They have `reviewed: true` and
+`last_checked: 2026-12-28`. The tips `escala-com-bilhetes-separados` and
+`terminal-2-lisboa` stay drafts: 11 of their 12 statements rest on pages of ANA and the
+Lisbon metro that refused the automated read. The instruction covers these four only.

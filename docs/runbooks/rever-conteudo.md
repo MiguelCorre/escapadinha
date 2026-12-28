@@ -6,17 +6,25 @@ chegam sempre com `reviewed: false` e só aparecem no servidor de desenvolviment
 "Rascunho". Ficam de fora da pesquisa pública, das partilhas e
 dos PDF. Só tu mudas um ficheiro para `reviewed: true`.
 
-## Rascunhos à espera de revisão em 27 de dezembro de 2026
+## Rascunhos à espera de revisão em 28 de dezembro de 2026
 
 | Artigo | Página local | Ponto a confirmar nas fontes do artigo |
 |---|---|---|
-| [Alicante](../../web/src/content/itineraries/alicante-em-2-dias.mdx) | `/roteiros/alicante-em-2-dias/` | Acesso ao castelo e dias de mercado |
-| [Memmingen](../../web/src/content/itineraries/memmingen-em-2-dias.mdx) | `/roteiros/memmingen-em-2-dias/` | Horários da ligação entre o aeroporto e o centro |
-| [Catânia](../../web/src/content/itineraries/catania-em-2-dias.mdx) | `/roteiros/catania-em-2-dias/` | Visitas ao mosteiro e ligação ao aeroporto |
-| [Breslávia](../../web/src/content/itineraries/breslavia-em-2-dias.mdx) | `/roteiros/breslavia-em-2-dias/` | Percurso do autocarro e condições de visita |
 | [Escala com bilhetes separados](../../web/src/content/tips/escala-com-bilhetes-separados.mdx) | `/dicas/escala-com-bilhetes-separados/` | Distinguir a proteção de uma reserva única e as condições de dois bilhetes |
 | [Terminal 2 de Lisboa](../../web/src/content/tips/terminal-2-lisboa.mdx) | `/dicas/terminal-2-lisboa/` | Percurso e horário do transporte entre terminais |
 | [Dubai](../../web/src/content/itineraries/dubai-em-3-dias.mdx) | `/roteiros/dubai-em-3-dias/` | Mantém a decisão D77. Relê os avisos do Portal das Comunidades antes de decidir |
+
+As duas dicas esperam por uma leitura à mão. Das 12 afirmações, 11 dependem de páginas da ANA e
+do Metro de Lisboa que recusaram a leitura automática. Abre as páginas listadas em cada ficheiro,
+compara com o texto e diz-me o que não bate certo.
+
+### Sétima leva: quatro roteiros, publicados a 28 de dezembro de 2026 (D114)
+
+`alicante-em-2-dias`, `breslavia-em-2-dias`, `catania-em-2-dias` e `memmingen-em-2-dias`. A
+verificação independente comparou 75 afirmações com as páginas oficiais: 69 confirmadas, nenhuma
+errada e 6 não confirmadas, que saíram do texto ou foram reescritas. Depois de veres os números,
+escolheste "Os 4 roteiros". A instrução vale só para estes quatro. No topo de cada ficheiro, as
+linhas `# Re-check:` dizem o que ver na próxima revisão.
 
 As notas de dezembro abaixo são o registo histórico de cada revisão. Para uma nova
 revisão, começa pelos [passos para abrir os rascunhos](#1-abrir-os-rascunhos-no-browser).
