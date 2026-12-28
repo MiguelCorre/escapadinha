@@ -224,6 +224,11 @@
       "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
     },
     {
+      "name": "leaving on the same day and coming back on another is another trip",
+      "items": [{"price": 40, "return_at": "2026-11-22T19:40:00+00:00", "link": "/search/LIS2011LON22111?search_date=14102026"}, {"price": 58}],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
       "name": "an answer that leaves out the searched codes and the link still holds the trip",
       "items": [{"price": 6, "link": 5}, {"price": 58, "origin": null, "destination": null, "link": null}],
       "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
@@ -241,6 +246,7 @@
         {"price": 29, "link": "/search/LIS2011PAR23111"},
         {"price": 30, "link": "/search/LIS0511LON08111"},
         {"price": 31, "link": "https://example.com/search/LIS2011LON23111"},
+                {"price": 32, "link": "/search/LIS2011LON2311"}, {"price": 33, "link": "/search/LIS2011LON23111/other"},
         {"price": 58}
       ],
       "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
