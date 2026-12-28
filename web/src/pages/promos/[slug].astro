@@ -75,6 +75,7 @@ const promoted = new Set(data.promotions.promotions.filter((p) => p.live && p.ro
   .flatMap((p) => p.latest ? [p.offer.obs, p.latest.obs] : [p.offer.obs]));
 const moreDates = promotion.live && route ? routeLowPrices(data, route, promoted) : [];
 const others = otherPromotions(data, promotion).map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
+const ofCity = atPlace("de", { name: view.city, article: destination?.article });
 const routeName = route && origin
   ? `${atPlace("de", origin)} ${atPlace("para", { name: route.city, article: destination?.article })}` : "";
 const det = data.meta.detector;
@@ -104,7 +105,7 @@ const trip = promotionLd(data, promotion, view, description);
     hrefs={{ "/": "/#promocoes" }} />
 
   <article data-deal={view.id} class="mt-sm grid gap-lg md:mt-lg md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-2xl">
-    <DestinationPhoto photo={photo} alt={`Fotografia de ${view.city}`} eager mobileCover credit
+    <DestinationPhoto photo={photo} alt={`Fotografia ${ofCity}`} eager mobileCover credit
       class={`aspect-[2/1] rounded-lg sm:aspect-[5/2] md:sticky md:top-[6.5rem] md:aspect-[4/5] md:self-start${view.live ? "" : " photo-past"}`} />
 
     <div class="min-w-0">
@@ -135,7 +136,7 @@ const trip = promotionLd(data, promotion, view, description);
       </div>
 
       {view.remote && view.arrivalName && (
-        <p class="notice notice-warning mt-md text-ink">Chegada a {arrival}, longe do centro de {view.city}. Conta com o transfer no tempo e no orçamento.</p>
+        <p class="notice notice-warning mt-md text-ink">Chegada a {arrival}, longe do centro {ofCity}. Conta com o transfer no tempo e no orçamento.</p>
       )}
 
       <h2 class="mt-xl font-display text-title">Detalhes</h2>
@@ -158,7 +159,7 @@ const trip = promotionLd(data, promotion, view, description);
         )}
         {view.baggage && (
           <div class="fact">
-            <dt>Bagagem</dt><dd>{view.baggage}{view.live && <div><BagLink airline={promotion.offer.airline} /></div>}</dd>
+            <dt>Bagagem</dt><dd>{view.baggage}{view.live && <div><BagLink airline={view.airlineCode} /></div>}</dd>
           </div>
         )}
         {arrival && (

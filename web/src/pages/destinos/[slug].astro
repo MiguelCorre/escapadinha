@@ -83,7 +83,7 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
 >
   <Breadcrumbs crumbs={[{ name: "Destinos", path: "/destinos/" }, { name: city, path: destination.path }]} />
 
-  <PlaceHeader photo={photo} alt={`Fotografia de ${city}`}>
+  <PlaceHeader photo={photo} alt={`Fotografia ${atPlace("de", { name: city, article: destination.article })}`}>
     <header class="max-w-measure">
       <h1 class="page-title">{city}</h1>
       <p class="mt-md text-lead text-muted">Voos de ida e volta {toCity} {fromText}: o preço mais baixo que encontrámos e os meses em que costuma ser mais barato ir.</p>

@@ -213,6 +213,35 @@ describe("a budget the visitor changes", () => {
     expect(scrolledTo.at(-1)).toBe(field("A-nights"));
   });
 
+  // The flights a total came from may have left since, in a tab that stayed open.
+  it("goes back to the month when the day it came from is gone", () => {
+    open(PATH, "2026-12-04T23:59:00Z");
+    pick(AIRLINE_WEEKS["2026-12-05"]);
+    both().click();
+    vi.setSystemTime(new Date("2026-12-05T00:05:00Z"));
+    window.dispatchEvent(new Event("pageshow"));
+    expect(month().querySelector("input:checked")).toBeNull();
+    one<HTMLButtonElement>("[data-return] button", box()).click();
+    const back = document.activeElement as HTMLInputElement;
+    expect([back.type, back.disabled, month().contains(back)]).toEqual(["radio", false, true]);
+    expect(back.dataset.dep! > "2026-12-05").toBe(true);
+    expect(scrolledTo.at(-1)).toBe(back);
+  });
+
+  it("goes back to the heading above a button that is no longer there", () => {
+    open();
+    const cheapest = one("[data-cheapest]");
+    one<HTMLButtonElement>('[data-budget-fill="A"]', cheapest).click();
+    one("[data-budget-buttons]", cheapest).hidden = true;
+    one<HTMLButtonElement>("[data-return] button", box()).click();
+    const heading = document.activeElement!;
+    expect([/^H[12]$/.test(heading.tagName), heading.closest("[hidden]"), scrolledTo.at(-1)]).toEqual([true, null, heading]);
+    one<HTMLButtonElement>('[data-budget-fill="A"]', cheapest).click();
+    cheapest.remove();
+    one<HTMLButtonElement>("[data-return] button", box()).click();
+    expect(document.activeElement).toBe(one("main h1"));
+  });
+
   it("clears everything on reset", () => {
     open();
     pick(AIRLINE_WEEKS["2026-12-05"]);

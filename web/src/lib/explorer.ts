@@ -10,6 +10,7 @@ import { lowPricesHtml, type LowPriceItem, type Places } from "./low-prices";
 export type { Places } from "./low-prices";
 
 export interface Filters {
+  after?: string | null;       // today in Lisbon: a trip that leaves today or left is no result
   maxPrice: number | null;     // euros, inclusive
   month: string | null;        // departure month, YYYY-MM
   earliest?: string | null;    // inclusive local departure day
@@ -66,6 +67,7 @@ export function matches({ price, dep, ret, stops, times }: Pick<CalendarDay, "pr
   f: Filters, ponte: PonteWindow | null | undefined,
   ferias: BreakWindow | null | undefined): boolean {
   const n = daysBetween(dep, ret);
+  if (f.after && dep <= f.after) return false;
   if (f.maxPrice != null && price > f.maxPrice) return false;
   if (f.month && !dep.startsWith(`${f.month}-`)) return false;
   if ((f.earliest && dep < f.earliest) || (f.latest && ret > f.latest)) return false;

@@ -78,6 +78,7 @@ export interface PromotionView extends Place {
   datesProse: string;         // "9 a 11 de dezembro"
   nights: string;             // "2 noites"
   airline: string | null;
+  airlineCode: string | null; // of the fare shown, as its baggage: a recheck can name it first
   stops: string | null;
   baggage: string | null;     // "sem mala de porão"; null when unknown (no line, D43)
   foundOn: string | null;     // "12/10/2026 às 13:05" (D59) or "12/10/2026": when a traveller found the price
@@ -196,6 +197,7 @@ export function promotionView(data: SiteData, p: Promotion): PromotionView {
     datesProse: dateRange(o.departure, o.return),
     nights: nights(o.nights),
     airline,
+    airlineCode: o.airline,
     stops: stops(o),
     baggage,
     foundOn: foundAt(o.found_at, o.found_date),

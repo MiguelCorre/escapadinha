@@ -107,15 +107,37 @@ describe("a search", () => {
     expect(document.activeElement).toBe(one("#destinos-encontrados"));
   });
 
-  it("retires the button of a trip whose departure day has come", async () => {
-    open("/explorar/?origem=OPO&orcamento=50", built, "2026-11-20T09:00:00Z");     // Paris leaves that day
+  // Paris: 49 € on 20 November, 55 € on the 25th, then 65 € and 67 € in December.
+  it.each([["baixos", "2 destinos", "Mais 3 datas", "Mais 2 datas"], ["todos", "3 destinos", "· 23 datas", "· 22 datas"]])(
+    "a trip that has left does not hide the next one (%s)", async (which, total, before, after) => {
+      const paris = () => results().find((r) => r.dataset.route === "OPO-PAR")!;
+      open(`/explorar/?origem=OPO&mostrar=${which}`, built, "2026-11-19T23:00:00Z");
+      await done(total);
+      expect(seen(paris())).toContain("49 €");
+      expect(seen(paris())).toContain(before);
+      expect([field("ida").min, field("volta").min]).toEqual(["2026-11-19", "2026-11-19"]);
+      vi.setSystemTime(new Date("2026-11-20T00:01:00Z"));      // the tab stays open past midnight
+      window.dispatchEvent(new Event("pageshow"));
+      await vi.waitFor(() => expect(seen(paris())).toContain("55 €"));
+      expect(seen(paris())).not.toContain("49 €");
+      expect(seen(paris())).toContain(after);
+      expect(seen(paris())).not.toContain("A data de partida já chegou.");
+      expect([field("ida").min, field("volta").min]).toEqual(["2026-11-20", "2026-11-20"]);
+      expect(asked).toHaveLength(1);
+      expect(address()).toBe(`/explorar/?origem=OPO&mostrar=${which}`);
+    });
+
+  it("asks again for a page built before the day of its first trip", async () => {
+    open("/explorar/", built, "2026-12-12T09:00:00Z");          // Madeira at 40 € leaves that day
     await done("1 destino,");
-    expect(results()[0].querySelector("[data-book-before]")).toBeNull();
-    expect(seen(results()[0])).toContain("A data de partida já chegou.");
-    expect(seen(results()[0])).toContain("49 €");              // the price stays, with its date
-    open("/explorar/?origem=OPO&orcamento=50", built, "2026-11-19T09:00:00Z");
-    await done("1 destino,");
-    expect(results()[0].querySelector("[data-book-before]")).not.toBeNull();
+    expect(seen(results()[0])).toContain("58 €");
+    expect(address()).toBe("/explorar/");
+  });
+
+  it("says there is nothing, with no partner notice, once every trip has left", async () => {
+    open("/explorar/?origem=OPO&orcamento=50", built, "2026-11-20T09:00:00Z");
+    await done("nenhum destino");
+    expect([results().length, one("#explorer-partner").hidden]).toEqual([0, true]);
   });
 });
 
@@ -169,6 +191,28 @@ describe("filters that cannot be answered", () => {
     button("reset").click();                                    // the other way out
     await done("2 destinos");
     expect(warning().hidden).toBe(true);
+  });
+
+  // "Todos os preços" has no discount to sort by: the visitor changes either one.
+  it.each([
+    ["mostrar", () => { scope("baixos").checked = true; scope("baixos").dispatchEvent(new Event("input", { bubbles: true })); },
+      "/explorar/?origem=OPO&ordem=desconto", "por desconto face ao habitual"],
+    ["ordem", () => set("ordem", "preco"), "/explorar/?mostrar=todos&origem=OPO", "do mais barato para o mais caro"],
+    ["ordem", () => set("ordem", "data"), "/explorar/?mostrar=todos&origem=OPO&ordem=data", "por data de partida"],
+  ])("a discount order over every price is settled by %s", async (_, change, url, sorted) => {
+    open("/explorar/?origem=OPO&mostrar=todos&ordem=desconto");
+    expect(seen(warning())).toContain("Filtros a rever (ordenação).");
+    expect(field<HTMLSelectElement>("ordem").value).toBe("desconto");       // still what the link asked for
+    change();
+    await done(sorted);
+    expect([warning().hidden, address()]).toEqual([true, url]);
+  });
+
+  it("an order that never existed is still to review after another filter changes", () => {
+    open("/explorar/?origem=OPO&mostrar=todos&ordem=sorte");
+    scope("baixos").checked = true;
+    scope("baixos").dispatchEvent(new Event("input", { bubbles: true }));
+    expect(seen(warning())).toContain("Filtros a rever (ordenação).");
   });
 
   it.each([["diretos=talvez", "voos diretos"], ["ordem=sorte", "ordenação"], ["fim_de_semana=2", "fim de semana"]])(

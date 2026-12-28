@@ -5,6 +5,7 @@
 // data's day, 2 November 2026) start with 1 December 2026, and one fixture trip fits one of them
 // (Porto to Milão, 7 to 10 February 2027, in Carnaval 2027).
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
@@ -20,6 +21,16 @@ const upcoming = data.pontes.pontes.filter((p) => p.window.end >= "2026-11-02");
 
 describe("explorer page", () => {
   const doc = () => page("/explorar/");
+  /** Every script the page loads by itself: its own files and the ones those import. */
+  const scripts = () => {
+    const read = (file: string) => readFileSync(join(distDir(), file), "utf8");
+    const own = doc().querySelectorAll("script[type=module]");
+    const files = new Set(own.map((s) => s.getAttribute("src")).filter((s): s is string => !!s));
+    for (const file of files) {
+      for (const [, name] of read(file).matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+)/g)) files.add(`/_astro/${name}`);
+    }
+    return [...[...files].map(read), ...own.filter((s) => !s.getAttribute("src")).map((s) => s.textContent)];
+  };
 
   it("rejects price rows from another airport or export before serving any file", () => {
     for (const change of [{ origin: "FAO" }, { generated_at: "2026-11-02T18:14:00Z" }]) {
@@ -38,6 +49,12 @@ describe("explorer page", () => {
     expect(text(items[0])).toContain("Encontrado por um viajante a 01/11/2026");
     expect(text(doc().querySelector("#explorer-status")!))
       .toBe("Partida: Lisboa · 1 destino, do mais barato para o mais caro.");
+  });
+
+  // A release replaces the hashed files: a tab opened before it could never fetch them again.
+  it("needs no other script file after the first ones", () => {
+    expect(scripts().length).toBeGreaterThan(2);
+    for (const code of scripts()) expect(code).not.toMatch(/\bimport\(/);
   });
 
   it("links every result to its tracked partner link, with the disclosure", () => {
@@ -113,13 +130,9 @@ describe("explorer page", () => {
   });
 
   it("keeps the island small", () => {
-    const scripts = doc().querySelectorAll("script[type=module]");
-    const bytes = scripts.reduce((sum, s) => {
-      const src = s.getAttribute("src");
-      return sum + (src ? readFileSync(join(distDir(), src)).length : s.textContent.length);
-    }, 0);
-    expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(10_000);
+    const bytes = scripts().reduce((sum, code) => sum + gzipSync(code).length, 0);
+    expect(bytes).toBeGreaterThan(1_000);
+    expect(bytes).toBeLessThan(10_000);                          // all of it, as it travels
   });
 
   it("lists the upcoming pontes, linking an origin only to a page with prices, titled in pt-PT (D66)", () => {

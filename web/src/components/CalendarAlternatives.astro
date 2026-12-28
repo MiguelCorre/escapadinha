@@ -4,7 +4,7 @@ import data from "virtual:site-data";
 import { calendarHtml, calendarSearch } from "../lib/calendar-search";
 import { NO_FILTERS } from "../lib/explorer";
 import { calendarRoutes, islandConfig } from "../lib/explorer-data";
-import { count } from "../lib/format";
+import { atPlace, count } from "../lib/format";
 
 interface Props { origin: string; kind: "ponte" | "ferias"; slug: string }
 const { origin, kind, slug } = Astro.props;
@@ -28,5 +28,5 @@ const departure = data.origins.origins.find((o) => o.iata === origin)!;
     </p>
   </section>
 ) : (
-  <p class="mt-md"><a class="btn" href={departure.path}>Ver outras viagens com partida em {departure.name}</a></p>
+  <p class="mt-md"><a class="btn" href={departure.path}>Ver outras viagens com partida {atPlace("em", departure)}</a></p>
 )}

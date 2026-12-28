@@ -23,11 +23,12 @@ def test_check_an_assembled_site_with_two_fares_and_a_real_sales_link(project, t
     site, data = tmp_path / "dist", tmp_path / "export"
     (site / "voos").mkdir(parents=True)
     data.mkdir()
-    (site / "index.html").write_text(f'<h1>Partidas</h1><a href="/voos/?q=1#datas">Datas</a>'
-                                     f'<p data-collected-at="{STAMP}">Recolha</p>', "utf-8")
+    home = (f'<h1>Partidas</h1><a href="/voos/?q=1#datas">Datas</a>'
+            f'<p data-collected-at="{STAMP}">Recolha</p>')
+    (site / "index.html").write_text(home, "utf-8")
     (site / "voos/index.html").write_text('<h1 id="datas">Calendário</h1><a href="../">Início</a>', "utf-8")
     meta = {"files": {"routes": "routes.json", "promotions": "promos.json", "low_prices": {}},
-            "base_url": BASE, "run": {"finished_at": STAMP}}
+            "base_url": BASE, "run": {"finished_at": STAMP}, "detector": {"max_unchecked_hours": 6}}
     (data / "meta.json").write_text(json.dumps(meta))
     (data / "promos.json").write_text('{"promotions":[]}')
     route = {"key": now.route_key, "path": "/voos/", "calendar": [day], "drop": drop}
@@ -38,6 +39,13 @@ def test_check_an_assembled_site_with_two_fares_and_a_real_sales_link(project, t
 
     result = check()
     assert result["issues"] == []
+    # The pages carry the collection time exactly when the export says how long a price stays current.
+    for hours, stamp, issues in [(6, "", ["collection_mismatch"]), (None, "", [])]:
+        (site / "index.html").write_text(f'<h1>Partidas</h1><a href="/voos/#datas">Datas</a>{stamp}', "utf-8")
+        (data / "meta.json").write_text(json.dumps({**meta, "detector": {"max_unchecked_hours": hours}}))
+        assert [issue[0] for issue in check()["issues"]] == issues
+    (site / "index.html").write_text(home, "utf-8")
+    (data / "meta.json").write_text(json.dumps(meta))
     assert result["stats"]["checked_references"] == result["stats"]["fare_references"] == 3
     assert result["stats"]["anchors"] == 1
     assert result["stats"]["direct_links"] == 2

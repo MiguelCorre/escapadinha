@@ -13,12 +13,13 @@ import { BRAND } from "../../lib/brand";
 import { NO_FILTERS, explore, statusText } from "../../lib/explorer";
 import { breakItems, defaultOrigin, demandFor, islandConfig, months, placesFor, ponteItems } from "../../lib/explorer-data";
 import { jumpLabel } from "../../lib/explorer-nav";
-import { monthYear } from "../../lib/format";
+import { atPlace, monthYear } from "../../lib/format";
 import { lisbonDay } from "../../lib/dates";
 import { hasMonthPrices } from "../../lib/months";
 
 const origin = defaultOrigin(data);
-const originName = data.origins.origins.find((o) => o.iata === origin)?.name ?? origin;
+const place = data.origins.origins.find((o) => o.iata === origin) ?? { name: origin };
+const originName = place.name;
 const results = explore(data.lowPrices[origin]?.rows ?? [], NO_FILTERS, [], demandFor(data, origin));
 const config = islandConfig(data);
 const today = lisbonDay(data.meta.generated_at);
@@ -46,7 +47,7 @@ const alternatives = { path: initial.path, months: monthPages.find((o) => o.iata
 
   <noscript>
     <style is:inline>#explorer, [data-broaden]{display:none}</style>
-    <p class="notice mt-md">Os filtros precisam de JavaScript. Esta lista mostra a partida de {originName} sem filtros. Podes consultar os preços mês a mês nas páginas de <a href="/partidas/">partidas</a>.</p>
+    <p class="notice mt-md">Os filtros precisam de JavaScript. Esta lista mostra a partida {atPlace("de", place)} sem filtros. Podes consultar os preços mês a mês nas páginas de <a href="/partidas/">partidas</a>.</p>
   </noscript>
   <form id="explorer" tabindex="-1" class="card mt-lg grid grid-cols-2 items-end gap-x-sm gap-y-md p-md sm:gap-md sm:p-lg lg:grid-cols-4 [&>*]:min-w-0">
     <div class="notice notice-warning col-span-full" data-old-search hidden>

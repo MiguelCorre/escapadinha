@@ -406,7 +406,9 @@ def audit(site: Path, data: Path, conn: sqlite3.Connection | None = None) -> dic
     meta = _read(data, "meta.json")
     files = meta["files"]
     check = SiteAudit(site, meta["base_url"], conn)
-    check.pages((meta.get("run") or {}).get("finished_at"))
+    # The pages carry the collection time only with the hours a price stays current (Base.astro).
+    hours = (meta.get("detector") or {}).get("max_unchecked_hours")
+    check.pages((meta.get("run") or {}).get("finished_at") if hours else None)
     at = datetime.fromisoformat(meta["generated_at"]) if meta.get("generated_at") else None
     airports = _read(data, files["labels"])["airports"] if files.get("labels") else None
     routes = _read(data, files["routes"])["routes"]

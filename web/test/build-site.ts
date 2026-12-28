@@ -158,6 +158,8 @@ export default function setup(project: TestProject) {
   // Mixed group: the direct lead must not hide the next date's partner disclosure.
   Object.assign(lead, { link_kind: "airline", seller: "Companhia de teste",
     booking_link: "https://example.com/companhia/412" });
+  lead.latest = { ...lead.offer, ...lead.latest, airline: "FR" };
+  lead.offer.airline = null;
   Object.assign(member, { id: GROUP_MEMBER_ID, status: "approved", post_url: null, images: null,
     booking_link: GROUP_MEMBER_LINK, also_seen: [] });
   Object.assign(member.offer, { obs: GROUP_MEMBER_OBS, price: GROUP_MEMBER_PRICE,

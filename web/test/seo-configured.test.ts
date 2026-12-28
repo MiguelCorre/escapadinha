@@ -130,6 +130,12 @@ describe("a promotion published on Instagram (D36)", () => {
     expect(buttons.filter((a) => a.getAttribute("href") === "https://example.com/companhia/412")).toHaveLength(3);
   });
 
+  // The offer named no airline; the recheck that gave the price shown, and its baggage, did.
+  it("compares the bag with the limits of the airline of the price shown", () => {
+    const link = doc("/promos/412-porto-milao/").querySelectorAll('a[href="/dicas/bagagem-de-mao/#medidas"]');
+    expect(link.map(text)).toEqual(["Comparar as medidas da mala"]);
+  });
+
   it("an unpublished or expired promotion has no post link", () => {
     const plain = parse(pageSource("/promos/412-porto-milao/", inject("distDir")), { comment: false });
     expect(plain.querySelectorAll("[data-post-link]")).toHaveLength(0);

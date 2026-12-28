@@ -1,4 +1,4 @@
-// Loaded only for the wider calendar view. No discount is inferred here.
+// The wider calendar view. No discount is inferred here.
 import type { CalendarDay, Labels } from "./contract";
 import type { CalendarRoute, IslandConfig } from "./explorer-data";
 import { matches, type Filters, type Order } from "./explorer";

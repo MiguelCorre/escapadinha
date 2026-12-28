@@ -5113,6 +5113,15 @@ even if the user has just switched airports. Allow retry without reloading on a
 network failure. Audit the six assembled files against the public low-price
 rows, route paths and exact calendars, including times and arrival airports.
 
+Found in the review of #127, before the merge:
+- The explorer's script no longer imports any part of itself later. A release replaces the
+  hashed files, so a tab opened before it asked for a file that was gone, again and again. All
+  of the page's scripts travel in under 10 KB (`web/test/explorer-pages.test.ts`).
+- A trip that leaves today, or left, is not a result (`Filters.after`): it no longer takes the
+  place of the destination's next trip. The page searches again when the Lisbon day changes.
+- A link with every price and the discount order keeps that order until the visitor settles
+  which of the two to change.
+
 ## D103. Recheck dormant domestic routes in the daily pass (2026-12-28)
 
 A dormant city can stay out of the cache plan indefinitely. A check of all

@@ -8,10 +8,21 @@ import { pageSource } from "./html";
 export const SITE = "https://site.test";
 export const scrolledTo: Element[] = [];
 
+// Each visit is a new page: what the last one's scripts listened for goes with it.
+const listening: (() => void)[] = [];
+for (const target of [window, document]) {
+  const add = target.addEventListener.bind(target);
+  target.addEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean) => {
+    add(type, listener, options);
+    listening.push(() => target.removeEventListener(type, listener, options));
+  };
+}
+
 /** Open `url` (path, query and anchor) from the pages built into `dir`, at `now`. */
 export function visit(url: string, dir: string, now: string): void {
   vi.useFakeTimers({ now: new Date(now) });
   scrolledTo.length = 0;
+  for (const stop of listening.splice(0)) stop();
   Element.prototype.scrollIntoView = function () { scrolledTo.push(this); };
   document.documentElement.innerHTML = pageSource(url.split(/[?#]/)[0], dir);
   history.replaceState(null, "", url);

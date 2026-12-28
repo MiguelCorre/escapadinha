@@ -50,7 +50,7 @@ const article = it.reviewed
   <div><Breadcrumbs crumbs={[{ name: "Roteiros", path: "/roteiros/" }, { name: it.title, path }]} /></div>
   <ContentArticle title={it.title} description={it.description} reviewed={it.reviewed} headings={headings}
     lastChecked={it.last_checked} sources={it.sources}
-    photo={photoOf(data, it.destination)} photoAlt={hub ? `Fotografia de ${hub.city}` : ""}>
+    photo={photoOf(data, it.destination)} photoAlt={hub ? `Fotografia ${atPlace("de", { name: hub.city, article: hub.article })}` : ""}>
     <dl slot="meta" class="mt-lg flex flex-wrap gap-x-xl gap-y-xs text-small">
       <div><dt class="label text-muted">Duração</dt><dd class="num">{count(it.days, "dia", "dias")}</dd></div>
       {it.best_months.length > 0 && (

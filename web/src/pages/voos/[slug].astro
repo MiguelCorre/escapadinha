@@ -96,7 +96,7 @@ const jumps = [
     { name: route.city, path: destination.path }, { name: `${origin.name} → ${route.city}`, path: route.path }]} />
 
   <DropAlert route={route} />
-  <PlaceHeader photo={photo} alt={`Fotografia de ${route.city}`}>
+  <PlaceHeader photo={photo} alt={`Fotografia ${atPlace("de", there)}`}>
     <header class="max-w-measure">
       <h1 class="page-title">Voos {name}</h1>
       <p class="mt-md text-lead text-muted">{cheapest

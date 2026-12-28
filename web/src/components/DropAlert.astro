@@ -15,7 +15,7 @@ const next = drop ? { href: `${path}#descida`, label: "Ver a descida atual" }
   <p class="mt-xs">{drop
     ? "A comparação mudou. Confirma as datas, os horários e o preço da nova oferta antes de reservares."
     : "A tarifa pode ter mudado ou deixado de aparecer nas últimas pesquisas."}</p>
-  <a class="mt-sm inline-block font-semibold" href={next.href}>{next.label} →</a>
+  <a class="mt-xs inline-flex min-h-11 items-center font-semibold" href={next.href}>{next.label} →</a>
 </aside>
 <style>
   /* A withdrawn fare still has a useful fragment target without JavaScript. */

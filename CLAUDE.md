@@ -130,7 +130,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   flight times). No time of day from a different observation or a cache timestamp.
   D101 validates airport and generation on the build and on a visitor's first
   request per airport. Do not mix the files from successive releases. A refresh
-  preserves all selected filters. Check `web/test/explorer-nav.test.ts` and
+  preserves all selected filters. The explorer's script imports nothing later (no `import()`: a
+  release removes the hashed files) and passes today as `Filters.after`. Check `web/test/explorer-nav.test.ts` and
   `website.verify.SiteAudit.explorer` for the mobile flow and the JSON audit.
   The low-price rules were
   measured and kept (`docs/research/2026-12-04-low-price-tier.md`,

@@ -101,11 +101,21 @@ export function setupBudget(box: HTMLDetailsElement) {
     setTimeout(update, 0);
   });
   form.addEventListener("submit", (event) => { event.preventDefault(); update(); });
+  /** Where the flights were chosen. Their day may have come in the meantime, which hides the
+   * button and clears the date: then the month's next date, or the heading above. */
+  function origin(from: HTMLElement): HTMLElement {
+    const month = from.closest(".calendar-month");
+    const places = [month?.querySelector("input:checked"), from.closest("[data-budget-buttons]")?.querySelector("button"),
+      month?.querySelector("input:enabled"), from.closest("section")?.querySelector("h2")];
+    const place = places.find((x) => x?.isConnected && !x.closest("[hidden]")) as HTMLElement | undefined;
+    if (place && place.tagName !== "H2") return place;
+    const heading = place ?? document.querySelector<HTMLElement>("main h1")!;
+    heading.tabIndex = -1;
+    return heading;
+  }
   back.querySelector("button")!.addEventListener("click", () => {
     if (!trigger) return;
-    const month = trigger.closest(".calendar-month");
-    const target = month?.querySelector<HTMLInputElement>("input:checked")
-      ?? trigger.closest("[data-budget-buttons]")!.querySelector<HTMLButtonElement>("button")!;
+    const target = origin(trigger);
     target.scrollIntoView({ block: "center" });
     target.focus({ preventScroll: true });
   });

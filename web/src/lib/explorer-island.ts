@@ -2,20 +2,24 @@
 // JavaScript is off, in <noscript>, so it takes its place from the first paint: no layout shift),
 // loads the chosen origin's low prices on first use (/explorar/dados/<ORIGIN>.json, cached) and redraws
 // the list with the same rules and HTML as the server (explorer.ts). Without JavaScript the
-// page keeps its server-rendered default list.
+// page keeps its server-rendered default list. Nothing here is imported later: a release
+// replaces the hashed files, and a tab opened before it could never load the missing one.
+import { calendarHtml, calendarSearch } from "./calendar-search";
+import { lisbonDay } from "./dates";
 import type { IslandConfig } from "./explorer-data";
-import type { Filters, Order } from "./explorer";
+import { explore, hasPartner, resultsHtml, statusText, type Filters, type Order } from "./explorer";
 import { ChangedBuild, jumpLabel, originLoader, requestedFields } from "./explorer-nav";
-import { retireDepartures, upgradeFoundAt } from "./found-ago";
+import { upgradeFoundAt } from "./found-ago";
 
 function num(value: FormDataEntryValue | null): number | null {
   const n = Number(value);
   return value === null || value === "" || !Number.isFinite(n) || n <= 0 ? null : n;
 }
 
-function filtersOf(form: HTMLFormElement): Filters {
+function filtersOf(form: HTMLFormElement, today: string): Filters {
   const f = new FormData(form);
   return {
+    after: today,
     maxPrice: num(f.get("orcamento")),
     month: (f.get("mes") as string) || null,
     earliest: (f.get("ida") as string) || null,
@@ -119,17 +123,21 @@ export function start(): void {
   advanced.addEventListener("invalid", () => showMore(true), true);
   let latest = 0;
   let retry: "fetch" | "refresh" | null = null;
+  const today = () => lisbonDay(new Date().toISOString());
+  let day = lisbonDay(config.generatedAt);        // the day the list on the page was made for
 
   const update = async (write = true) => {
     const mine = ++latest;
     retry = null;
     const origin = config.origins.find((o) => o.iata === select("origem").value);
     if (!origin) return;
+    day = first.min = last.min = today();
     const all = wider.checked;
-    order.options[2].disabled = all;
-    if (all && order.value === "desconto") order.value = "preco";
+    // A link can ask for both. Leave its order in place until the visitor settles which one.
+    order.options[2].disabled = all && !missing.has("ordem");
+    if (order.selectedOptions[0].disabled) order.value = "preco";
     const sort = order.value as Order;
-    const filters = filtersOf(form);
+    const filters = filtersOf(form, day);
     const backwards = filters.maxNights && filters.minNights && filters.maxNights < filters.minNights;
     const max = inside<HTMLInputElement>('[name="noites_max"]');
     max.setCustomValidity(backwards ? "O máximo de noites deve ser igual ou superior ao mínimo." : "");
@@ -166,23 +174,18 @@ export function start(): void {
     status.textContent = "A procurar voos…";
     jump.textContent = "A procurar…";
     try {
-      // The first paint already has server-rendered results. Fetch the filtering and
-      // formatting code alongside the chosen file only when a search is requested.
-      const [file, { explore, hasPartner, resultsHtml, statusText }, calendar] = await Promise.all([
-        load(origin), import("./explorer"), all ? import("./calendar-search") : null,
-      ]);
+      const file = await load(origin);
       if (mine !== latest) return;
       let total: number;
-      if (calendar) {
-        const results = calendar.calendarSearch(file.calendar, filters, config, sort);
-        list.innerHTML = calendar.calendarHtml(results, file.places.airports);
+      if (all) {
+        const results = calendarSearch(file.calendar, filters, config, sort);
+        list.innerHTML = calendarHtml(results, file.places.airports);
         total = results.length;
       } else {
         const results = explore(file.rows, filters, config.pontes, file.demand ?? {}, config.ferias ?? [],
           sort, file.places.times);
         list.innerHTML = resultsHtml(results, file.places);
         upgradeFoundAt(list);
-        retireDepartures(list, new Date());
         partner.hidden = !hasPartner(results);
         total = results.length;
       }
@@ -220,6 +223,7 @@ export function start(): void {
   form.addEventListener("input", (event) => {
     const target = event.target as HTMLInputElement;
     missing.delete(target.name);
+    if (target.name === "mostrar" && order.value === "desconto") missing.delete("ordem");
     if (target.name === "ponte" || target.name === "ferias") {
       oneWindow(target.name);
       missing.delete("ponte");
@@ -276,5 +280,10 @@ export function start(): void {
     || form.querySelector('[name="sexta"]:checked')) extra.open = true;
   if (extra.open || advanced.querySelector("[type=checkbox]:checked") || order.value !== "preco"
     || ["diretos", "fim_de_semana", "ordem"].some(k => missing.has(k))) showMore(true);
+  // A day later some of the listed trips have left: show each destination's next one.
+  const refresh = () => { if (day !== today()) void update(false); };
+  window.addEventListener("pageshow", refresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   if (params.size || searchQuery(new FormData(form)) !== `origem=${config.defaultOrigin}`) void update(false);
+  else refresh();
 }
