@@ -9,18 +9,34 @@ export const SEARCH_BUTTON = "Pesquisar voos no Aviasales";
 export const BUTTON = "[data-search-widget-load]";
 export const SLOT = "[data-search-widget-slot]";
 
+/** Set only the public city defaults of the configured Aviasales search form.
+ * The constructor URL has already been checked for the website's project & marker.
+ * Leave all tracking, styling and other forms exactly as supplied. */
+export function widgetCities(src: string, origin: string | null, destination: string): string {
+  const url = new URL(src);
+  if (url.searchParams.get("promo_id") !== "7879") return src;
+  if (!/^[A-Z]{3}$/.test(destination) || (origin && !/^[A-Z]{3}$/.test(origin))) return src;
+  if (origin) url.searchParams.set("origin", origin);
+  else url.searchParams.delete("origin");
+  url.searchParams.set("destination", destination);
+  return url.href;
+}
+
 interface LoaderEnv {
   document: Pick<Document, "createElement">;
+  setTimeout: Window["setTimeout"];
+  clearTimeout: Window["clearTimeout"];
 }
 
 type Button = Pick<HTMLButtonElement, "addEventListener" | "hidden">;
-type Slot = Pick<HTMLElement, "appendChild" | "setAttribute" | "focus">;
+type Slot = Pick<HTMLElement, "appendChild" | "setAttribute" | "focus" | "childElementCount">;
 type Box = Pick<Element, "getAttribute" | "querySelector">;
 
 export function mountSearchWidget(box: Box, env: LoaderEnv = window): void {
   const src = box.getAttribute("data-src");
   const button = box.querySelector(BUTTON) as Button | null;
   const slot = box.querySelector(SLOT) as Slot | null;
+  const status = box.querySelector<HTMLElement>("[data-search-status]");
   if (!src || !button || !slot) return;
   let loaded = false;
   button.addEventListener("click", () => {
@@ -30,6 +46,31 @@ export function mountSearchWidget(box: Box, env: LoaderEnv = window): void {
     script.src = src;
     script.async = true;
     script.charset = "utf-8";
+    if (status) {
+      status.textContent = "A abrir a pesquisa do Aviasales…";
+      slot.setAttribute("aria-busy", "true");
+      const onError = () => {
+        env.clearTimeout(timeout);
+        slot.setAttribute("data-loaded", "false");
+        slot.setAttribute("aria-busy", "false");
+        script.remove();
+        loaded = button.hidden = false;
+        status.textContent = "Não foi possível abrir o formulário. Tenta novamente ou consulta o nosso explorador.";
+      };
+      const timeout = env.setTimeout(() => {
+        if (slot.childElementCount > 1) return;
+        // A slow external script can still execute. Do not start a duplicate.
+        status.textContent = "A pesquisa está a demorar. Podes consultar os preços no nosso explorador.";
+        slot.setAttribute("aria-busy", "false");
+        slot.setAttribute("data-loaded", "false");
+      }, 12000);
+      script.addEventListener("error", onError, { once: true });
+      script.addEventListener("load", () => {
+        slot.setAttribute("aria-busy", "false");
+        status.textContent = "";
+        if (slot.childElementCount > 1) env.clearTimeout(timeout);
+      }, { once: true });
+    }
     slot.setAttribute("data-loaded", "true");
     slot.appendChild(script);
     button.hidden = true;

@@ -12,11 +12,11 @@ expires the page like any other.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from escapadinha import detector
-from escapadinha.config import AutoApproveConfig
-from escapadinha.models import Deal, Observation
+from escapadinha.config import AutoApproveConfig, DetectorConfig
+from escapadinha.models import Deal, Observation, RouteRules
 from escapadinha.review import CONFIDENCE_PT
 
 ACTOR = "auto:regras"                  # the event's actor; `auto:` marks it in every listing
@@ -42,11 +42,16 @@ def disqualified(deal: Deal, obs: Observation, cfg: AutoApproveConfig, *,
         return "não é um novo mínimo"
     if cfg.direct_only and not detector.is_direct(obs):
         return "não é ida e volta com voos diretos"
-    if obs.found_at is not None:
-        age = now - obs.found_at
-        if age > timedelta(hours=cfg.max_found_age_hours):
-            hours = int(age.total_seconds() // 3600)
-            return f"visto há {hours} h (máximo {cfg.max_found_age_hours:g} h)"
+    # With a date but no clock time, only the start of that UTC day sets a
+    # safe upper bound on the age. Re-fetching a cache entry does not renew it.
+    found = obs.found_at or (datetime.combine(obs.found_date, time.min, timezone.utc)
+                             if obs.found_date else obs.fetched_at)
+    age = now - found
+    if age < timedelta():
+        return "a data de observação é futura"
+    if age > timedelta(hours=cfg.max_found_age_hours):
+        hours = int(age.total_seconds() // 3600)
+        return f"visto há {hours} h (máximo {cfg.max_found_age_hours:g} h)"
     return None
 
 
@@ -58,3 +63,23 @@ def summary(deal: Deal, obs: Observation) -> str:
     if detector.is_direct(obs):
         bits.append("voos diretos")
     return ", ".join(bits)
+
+
+def airline_history(obs: Observation, history: list[Observation], cfg: DetectorConfig,
+                    rules: RouteRules, *, at: datetime) -> detector.Baseline:
+    """Coverage of this airline's own airport-month *before* the deal.
+
+    A new calendar can easily beat a sparse cache on day one. Keep the route-wide
+    comparison for discovery, but require an independent sample from this airport
+    and source before an automatic publication. A polling burst counts once.
+    """
+    same = [o for o in history
+            if o.source == obs.source and o.route_key == obs.route_key
+            and o.destination_airport == obs.destination_airport
+            and o.origin_airport == obs.origin_airport and o.airline == obs.airline
+            and detector.month_key(o) == detector.month_key(obs)
+            and o.fetched_at < obs.fetched_at and o.fetched_at <= at and rules.allows(o)]
+    return detector.baseline(
+        same, since=at.date() - timedelta(days=cfg.lookback_days), before=detector.fresh_since(cfg, at),
+        min_dates=cfg.min_dates_per_day, min_lead_days=cfg.baseline_min_lead_days,
+    )

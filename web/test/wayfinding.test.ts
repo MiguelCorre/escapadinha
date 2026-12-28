@@ -115,10 +115,10 @@ describe("the home page's low prices by origin (D67)", () => {
     expect(porto.cheapest.length).toBeGreaterThan(0);
     const card = home().querySelector('[data-origin-lows="OPO"]')!;
     expect(porto.allPromoted).toBe(true);
-    expect(text(card.querySelector("[data-no-lows]")!)).toBe("Os preços baixos desta partida estão nas promoções, acima. Os mais baratos agora:");
+    expect(text(card.querySelector("[data-no-lows]")!)).toBe("Os preços baixos desta partida estão nas promoções, acima. Estes foram os voos mais baratos que encontrámos.");
     // Faro has no low price at all: it says so.
     expect(originHighlights(data).find((h) => h.origin.iata === "FAO")!.allPromoted).toBe(false);
-    expect(text(home().querySelector('[data-origin-lows="FAO"] [data-no-lows]')!)).toBe("Sem preços abaixo do habitual neste momento. Os mais baratos agora:");
+    expect(text(home().querySelector('[data-origin-lows="FAO"] [data-no-lows]')!)).toBe("Sem preços abaixo do habitual neste momento. Estes foram os voos mais baratos que encontrámos.");
     const rows = card.querySelectorAll("li");
     expect(rows.map((r) => r.getAttribute("data-route"))).toEqual(porto.cheapest.map((r) => r.key));
     expect(rows.map((r) => r.getAttribute("data-obs"))).toEqual(porto.cheapest.map((r) => String(r.cheapest!.obs)));
@@ -168,7 +168,7 @@ describe("under a promotion (D67)", () => {
     expect(section.querySelector('a[href="/voos/porto-milao/"]')).not.toBeNull();
     // Its links are tracked ones with the site disclosure in the list's own block.
     const link = section.querySelector('a[rel~="sponsored"]')!;
-    expect(text(link.closest("[data-cta]")!)).toContain("Publicidade: os botões de reserva são links de afiliado.");
+    expect(text(link.closest("[data-cta]")!)).toContain("Publicidade: podemos receber uma comissão se reservares através das ligações de afiliado");
   });
 
   it("an expired one has no low prices with links, only where to look next", () => {
@@ -263,7 +263,7 @@ describe("the destinations index (D67)", () => {
         expect(text(block.querySelector("h3")!)).toBe(`Sem preços recentes (${rest.length})`);
         expect(text(block)).not.toMatch(/€/);
       }
-      expect(text(g.querySelector("p")!)).toContain(`${priced.length} com preço agora`);
+      expect(text(g.querySelector("p")!)).toContain(`${priced.length} com preços recentes`);
       names.push(...priced, ...rest);
       unpriced += rest.length;
     }

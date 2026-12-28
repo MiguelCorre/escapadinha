@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from importlib.resources import files
 from pathlib import Path
@@ -15,7 +16,7 @@ from escapadinha.models import Deal, Observation, Photo, Post, Promotion
 if TYPE_CHECKING:
     from escapadinha.demand import Demand
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 # Tracked links per (observation, Travelpayouts Project) for low prices on the website (D24):
 # created once through the partner links API, kept in the database because it is synced to
@@ -304,6 +305,20 @@ def run_finished_at(conn: sqlite3.Connection, run_id: int) -> datetime | None:
     return datetime.fromisoformat(row["finished_at"]) if row and row["finished_at"] else None
 
 
+def completed_results(conn: sqlite3.Connection, run_ids: Iterable[int | None]) -> dict[int, datetime]:
+    """Runs with usable results. Items and receipts can be written before a crash or a wall."""
+    ids = sorted({run for run in run_ids if run is not None})
+    finished = {}
+    for offset in range(0, len(ids), 800):
+        batch = ids[offset:offset + 800]
+        marks = ",".join("?" for _ in batch)
+        rows = conn.execute(
+            f"""SELECT id, finished_at FROM fetch_runs WHERE id IN ({marks})
+                AND status IN ('ok', 'partial') AND finished_at IS NOT NULL""", batch)
+        finished.update((row["id"], datetime.fromisoformat(row["finished_at"])) for row in rows)
+    return finished
+
+
 def latest_collection_start(conn: sqlite3.Connection) -> tuple[int, datetime] | None:
     """(id, started_at) of the newest collection run (scope `full`), whatever its status."""
     row = conn.execute(
@@ -320,6 +335,7 @@ def run_started_at(conn: sqlite3.Connection, run_id: int) -> datetime | None:
 def latest_completed_run_id(conn: sqlite3.Connection) -> int | None:
     row = conn.execute(
         """SELECT id FROM fetch_runs WHERE status IN ('ok', 'partial') AND scope = 'full'
+           AND finished_at IS NOT NULL
            ORDER BY id DESC LIMIT 1"""
     ).fetchone()
     return row["id"] if row else None
@@ -337,9 +353,21 @@ def insert_observations(conn: sqlite3.Connection, run_id: int,
                         observations: list[Observation]) -> Stored:
     """Store each offer once (by `dedup_key`). A repeat keeps its first run and first
     fetched_at and gets `last_seen_at`, `last_run_id` and `seen_count` (once per run) updated."""
-    new = 0
-    for o in observations:
-        seen = _ts(o.fetched_at)
+    new = sum(_store_offer(conn, run_id, o) for o in observations)
+    conn.commit()
+    return Stored(new=new, repeated=len(observations) - new)
+
+
+def _store_offer(conn: sqlite3.Connection, run_id: int, o: Observation) -> bool:
+    """Keep existing keys and references. A different airport or stop count must
+    never renew the original itinerary. Only a collision needs a qualified key.
+    Baggage enrichment and seller data may arrive later and aren't identifiers.
+    """
+    seen = _ts(o.fetched_at)
+    identity = (o.origin_airport, o.destination_airport, o.transfers, o.return_transfers,
+                o.currency.upper(), float(o.price))
+    key = o.dedup_key
+    for attempt in range(2):
         inserted = conn.execute(
             """INSERT INTO price_observations (
                    run_id, last_run_id, source, origin, destination, origin_airport,
@@ -354,21 +382,24 @@ def insert_observations(conn: sqlite3.Connection, run_id: int,
              o.nights, o.price, o.currency, o.airline, o.flight_number, o.transfers,
              o.return_transfers, o.deep_link, seen, seen,
              o.found_date.isoformat() if o.found_date else None, o.departure_at, o.return_at,
-             o.dedup_key, o.gate, _ts(o.found_at) if o.found_at else None,
+             key, o.gate, _ts(o.found_at) if o.found_at else None,
              None if o.with_baggage is None else int(o.with_baggage)),
         ).rowcount
         if inserted:
-            new += 1
-            continue
-        conn.execute(
+            return True
+        updated = conn.execute(
             """UPDATE price_observations SET
                    last_seen_at = MAX(last_seen_at, ?),
                    seen_count = seen_count + (last_run_id < ?),
                    last_run_id = MAX(last_run_id, ?)
-               WHERE dedup_key = ?""",
-            (seen, run_id, run_id, o.dedup_key))
-    conn.commit()
-    return Stored(new=new, repeated=len(observations) - new)
+               WHERE dedup_key = ? AND origin_airport IS ? AND destination_airport IS ?
+                 AND transfers IS ? AND return_transfers IS ? AND upper(currency) = ? AND price = ?""",
+            (seen, run_id, run_id, key, *identity))
+        if updated.rowcount:
+            return False
+        if not attempt:
+            key += "#trip-" + json.dumps(identity, separators=(",", ":"))
+    raise ValueError("Inconsistent offer identity for the same qualified observation key")
 
 
 def _row_to_observation(row: sqlite3.Row) -> Observation:
@@ -415,6 +446,41 @@ def observations_seen_since(conn: sqlite3.Connection, run_id: int) -> list[Obser
     return [_row_to_observation(r) for r in rows]
 
 
+def airline_only_routes(conn: sqlite3.Connection, airline: str, cache: str, since: datetime) -> set[str]:
+    """Direct source has answered with a fare in the window, cache never did."""
+    rows = conn.execute(
+        """SELECT origin, destination FROM price_observations WHERE source = ? AND last_seen_at >= ?
+             AND last_run_id IN (SELECT id FROM fetch_runs WHERE status IN ('ok', 'partial')
+                                 AND finished_at IS NOT NULL)
+           EXCEPT
+           SELECT origin, destination FROM price_observations WHERE source = ? AND last_seen_at >= ?""",
+        (airline, _ts(since), cache, _ts(since)))
+    return {f"{origin}-{destination}" for origin, destination in rows}
+
+
+def route_found_days(conn: sqlite3.Connection, source: str, *, before: date, months: int,
+                     days: int) -> dict[str, int]:
+    """Distinct dates on which travellers found fares in the regular search window.
+
+    The far pass never rewards itself. Count the day of discovery only once even
+    across many offers and polls. Ignore the current partial day and late arrivals
+    during a historical replay. This is coverage evidence, never a price baseline.
+    """
+    rows = conn.execute(
+        """SELECT origin, destination, count(DISTINCT found_date)
+           FROM price_observations
+           WHERE source = ? AND currency = 'EUR' COLLATE NOCASE AND price > 0
+             AND run_id IN (SELECT id FROM fetch_runs WHERE status IN ('ok', 'partial')
+                            AND finished_at IS NOT NULL)
+             AND found_date >= ? AND found_date < ? AND fetched_at < ?
+             AND departure_date > substr(fetched_at, 1, 10)
+             AND departure_date < date(fetched_at, 'start of month', ?)
+           GROUP BY origin, destination""",
+        (source, (before - timedelta(days=days)).isoformat(), before.isoformat(),
+         before.isoformat(), f"+{months} months"))
+    return {f"{o}-{d}": count for o, d, count in rows}
+
+
 def newest_observations(conn: sqlite3.Connection, run_id: int,
                         far: tuple[int, date] | None = None) -> list[Observation]:
     """The newest prices: the offers of run `run_id` or later (`observations_seen_since`) and,
@@ -453,15 +519,64 @@ def newest_answers(conn: sqlite3.Connection, source: str, *, since: datetime) ->
     return [_row_to_observation(r) for r in rows]
 
 
+def offers_in_runs(conn: sqlite3.Connection, source: str, run_ids: set[int], *,
+                   since: datetime) -> list[Observation]:
+    """Last successful cache responses for a small set of failed requests."""
+    if not run_ids:
+        return []
+    placeholders = ",".join("?" for _ in run_ids)
+    rows = conn.execute(
+        f"""SELECT * FROM price_observations WHERE last_run_id IN ({placeholders})
+            AND source = ? AND last_seen_at >= ? ORDER BY origin, destination, price""",
+        (*sorted(run_ids), source, _ts(since)))
+    return [_row_to_observation(r) for r in rows]
+
+
+# A repeated quote has two witnessed times on one row. Either end can belong
+# to an interrupted run. Read the proven time(s) without rewriting the archive.
+_PROVEN_FROM = """ FROM price_observations o
+               LEFT JOIN fetch_runs first ON first.id = o.run_id
+                 AND first.status IN ('ok', 'partial') AND first.finished_at IS NOT NULL
+               LEFT JOIN fetch_runs last ON last.id = o.last_run_id
+                 AND last.status IN ('ok', 'partial') AND last.finished_at IS NOT NULL
+               WHERE (first.id IS NOT NULL OR last.id IS NOT NULL) """
+_EVIDENCE = "SELECT o.*, first.id AS first_ok, last.id AS last_ok" + _PROVEN_FROM
+
+
+def _evidence(rows: Iterable[sqlite3.Row]) -> Iterator[Observation]:
+    for row in rows:
+        o = _row_to_observation(row)
+        if row["last_ok"] is None:
+            o = replace(o, last_run_id=o.run_id, last_seen_at=o.fetched_at, seen_count=1)
+        elif row["first_ok"] is None:
+            o = replace(o, run_id=o.last_run_id, fetched_at=o.last_seen_at, seen_count=1)
+        yield o
+
+
+def confirmed_history(conn: sqlite3.Connection) -> Iterator[Observation]:
+    """Whole history for the offline replay, with the same evidence as the detector."""
+    return _evidence(conn.execute(_EVIDENCE + "ORDER BY o.run_id, o.id"))
+
+
 def route_history(conn: sqlite3.Connection, origin: str, destination: str, *,
                   since: datetime, exclude_run_id: int | None) -> list[Observation]:
     rows = conn.execute(
-        """SELECT * FROM price_observations
-           WHERE origin = ? AND destination = ? AND fetched_at >= ? AND run_id IS NOT ?
-           ORDER BY fetched_at""",
+        _EVIDENCE + """AND o.origin = ? AND o.destination = ? AND o.last_seen_at >= ?
+                       AND COALESCE(first.id, last.id) IS NOT ? ORDER BY o.fetched_at""",
         (origin, destination, _ts(since), exclude_run_id),
     )
-    return [_row_to_observation(r) for r in rows]
+    return [o for o in _evidence(rows) if o.fetched_at >= since]
+
+
+def earlier_confirmations(conn: sqlite3.Connection, origin: str, destination: str, *,
+                          before: datetime, seen_since: datetime) -> list[Observation]:
+    """Observations outside route_history that have a recent, recorded confirmation."""
+    rows = conn.execute(
+        _EVIDENCE + """AND o.origin = ? AND o.destination = ? AND o.fetched_at < ?
+                       AND o.last_seen_at >= ? AND first.id IS NOT NULL AND last.id IS NOT NULL""",
+        (origin, destination, _ts(before), _ts(seen_since)),
+    )
+    return list(_evidence(rows))
 
 
 def thin_airline_history(conn: sqlite3.Connection, source: str, *, before: datetime) -> int:
@@ -473,10 +588,10 @@ def thin_airline_history(conn: sqlite3.Connection, source: str, *, before: datet
     gone = conn.execute(
         """DELETE FROM price_observations WHERE id IN (
                SELECT id FROM (
-                   SELECT id, ROW_NUMBER() OVER (
-                       PARTITION BY origin, destination, destination_airport, departure_date,
-                                    return_date, found_date ORDER BY price, id) AS place
-                   FROM price_observations WHERE source = ? AND last_seen_at < ?)
+                   SELECT o.id, ROW_NUMBER() OVER (
+                       PARTITION BY o.origin, o.destination, o.destination_airport, o.departure_date,
+                                    o.return_date, o.found_date ORDER BY o.price, o.id) AS place"""
+                    + _PROVEN_FROM + """AND o.source = ? AND o.last_seen_at < ?)
                WHERE place > 1)
            AND id NOT IN (SELECT observation_id FROM deals)
            AND id NOT IN (SELECT baseline_lowest_obs_id FROM deals
@@ -485,6 +600,11 @@ def thin_airline_history(conn: sqlite3.Connection, source: str, *, before: datet
                           WHERE baseline_highest_obs_id IS NOT NULL)
            AND id NOT IN (SELECT rendered_observation_id FROM deals
                           WHERE rendered_observation_id IS NOT NULL)
+           AND id NOT IN (SELECT checked_observation_id FROM deals
+                          WHERE checked_observation_id IS NOT NULL)
+           AND id NOT IN (SELECT json_extract(fare.value, '$[1]')
+                          FROM posting_queue, json_each(quoted_fares) AS fare
+                          WHERE quoted_fares IS NOT NULL AND json_type(fare.value, '$[1]') = 'integer')
            AND id NOT IN (SELECT observation_id FROM partner_links)""",
         (source, _ts(before))).rowcount
     conn.commit()
@@ -496,8 +616,9 @@ def airline_airport_counts(conn: sqlite3.Connection, airline: str, *,
     """(origin, destination city, destination airport, offers) of the airline's offers fetched
     since `since`, any source: the airport pairs an airline source asks for (D47)."""
     rows = conn.execute(
-        """SELECT origin, destination, destination_airport, COUNT(*) AS n FROM price_observations
-           WHERE airline = ? AND fetched_at >= ? AND destination_airport IS NOT NULL
+        """SELECT origin, destination, destination_airport, COUNT(*) AS n""" + _PROVEN_FROM +
+        """AND airline = ? AND fetched_at >= ? AND destination_airport IS NOT NULL
+             AND transfers = 0 AND return_transfers = 0
            GROUP BY origin, destination, destination_airport ORDER BY n DESC""",
         (airline, _ts(since)))
     return [(r["origin"], r["destination"], r["destination_airport"], r["n"]) for r in rows]
@@ -508,12 +629,14 @@ def trip_observations_by_source(conn: sqlite3.Connection,
     """The newest stored observation of `o`'s trip (route and dates) per (source, seller):
     the comparison next to a promotion (D47; a probe source lists several sellers, D48)."""
     rows = conn.execute(
-        """SELECT * FROM price_observations WHERE origin = ? AND destination = ?
-           AND departure_date = ? AND return_date = ? ORDER BY source, last_seen_at DESC, id DESC""",
+        _EVIDENCE + """AND o.origin = ? AND o.destination = ?
+                       AND o.departure_date = ? AND o.return_date = ?
+                       ORDER BY o.source, CASE WHEN last.id IS NULL THEN o.fetched_at
+                                               ELSE o.last_seen_at END DESC, o.id DESC""",
         (o.origin, o.destination, o.departure_date.isoformat(), o.return_date.isoformat()))
     out: dict[tuple[str, str | None], Observation] = {}
-    for row in rows:
-        out.setdefault((row["source"], row["gate"]), _row_to_observation(row))
+    for quote in _evidence(rows):
+        out.setdefault((quote.source, quote.gate), quote)
     return out
 
 
@@ -524,17 +647,39 @@ def trip_observations(conn: sqlite3.Connection, o: Observation,
     if not sources:
         return []
     rows = conn.execute(
-        f"""SELECT * FROM price_observations WHERE origin = ? AND destination = ?
-            AND departure_date = ? AND return_date = ?
-            AND source IN ({','.join('?' * len(sources))}) ORDER BY id""",
+        _EVIDENCE + f"""AND o.origin = ? AND o.destination = ?
+                        AND o.departure_date = ? AND o.return_date = ?
+                        AND o.source IN ({','.join('?' * len(sources))}) ORDER BY o.id""",
         (o.origin, o.destination, o.departure_date.isoformat(), o.return_date.isoformat(),
          *sorted(sources)))
-    return [_row_to_observation(r) for r in rows]
+    return list(_evidence(rows))
 
 
 def deal_observation_ids(conn: sqlite3.Connection) -> set[int]:
     """Observations that already became a deal (any status): never flagged twice."""
     return {r[0] for r in conn.execute("SELECT observation_id FROM deals")}
+
+
+def confirmation_deadlines(conn: sqlite3.Connection, since: datetime) -> dict[int, datetime]:
+    """Unpublished offers withdrawn only because a fresh answer was missing."""
+    rows = conn.execute(
+        """SELECT observation_id, expired_at FROM deals
+           WHERE detected_at >= ? AND status = 'expired' AND confirmation_missing = 1
+                 AND expired_at IS NOT NULL AND published_at IS NULL""", (_ts(since),))
+    return {r[0]: datetime.fromisoformat(r[1]) for r in rows}
+
+
+def missing_cache_fares(conn: sqlite3.Connection, source: str, since: datetime) -> dict[int, datetime]:
+    """Unpublished fares absent in a successful recheck. An actual rise or an
+    old quote has a last_seen_price. Rules, probe verdicts and timeouts are separate."""
+    rows = conn.execute(
+        """SELECT d.observation_id, d.expired_at FROM deals d
+           JOIN price_observations o ON o.id = d.observation_id
+           WHERE o.source = ? AND d.detected_at >= ? AND d.status = 'expired'
+                 AND d.expired_kind = 'gone' AND d.last_seen_price IS NULL
+                 AND d.last_checked_at = d.expired_at AND d.published_at IS NULL""",
+        (source, _ts(since)))
+    return {r[0]: datetime.fromisoformat(r[1]) for r in rows}
 
 
 def observation_counts(conn: sqlite3.Connection) -> dict[str, int]:
@@ -544,15 +689,34 @@ def observation_counts(conn: sqlite3.Connection) -> dict[str, int]:
     return {f"{r['origin']}-{r['destination']}": r["n"] for r in rows}
 
 
-def trip_observation_at(conn: sqlite3.Connection, o: Observation,
-                        price: float) -> Observation | None:
-    """The newest stored observation of `o`'s trip (route, dates) at `price`, if any."""
-    row = conn.execute(
-        """SELECT * FROM price_observations WHERE origin = ? AND destination = ?
-           AND departure_date = ? AND return_date = ? AND price = ? ORDER BY id DESC LIMIT 1""",
+def trip_observation_at(conn: sqlite3.Connection, o: Observation, price: float, *,
+                        checked_id: int | None = None, at: datetime | None = None) -> Observation | None:
+    """Resolve the actual recheck row. Older records can use only evidence already
+    collected at verification, never a later trip, a probe or another source."""
+    # A recorded id is a primary-key lookup even on routes with years of quotes.
+    # Legacy rows can only use observations already fetched at the time.
+    if checked_id is not None:
+        evidence, values = "AND o.id = ?", (checked_id,)
+    elif at is not None:
+        evidence = "AND CASE WHEN first.id IS NULL THEN o.last_seen_at ELSE o.fetched_at END <= ?"
+        values = (_ts(at),)
+    else:
+        evidence, values = "", ()
+    rows = conn.execute(
+        _EVIDENCE + f"""AND o.origin = ? AND o.destination = ?
+           AND o.departure_date = ? AND o.return_date = ? AND o.price = ? AND o.source = ? AND o.currency = ?
+           {evidence}
+           AND (? IS NULL OR origin_airport = ?)
+           AND (? IS NULL OR destination_airport = ?) AND (? IS NULL OR airline = ?)
+           AND (? IS NULL OR transfers = ?) AND (? IS NULL OR return_transfers = ?)
+           AND (? IS NOT 1 OR with_baggage IS NOT 0)      -- as recheck.recheck: only a lost bag
+           ORDER BY CASE WHEN last.id IS NULL THEN o.fetched_at ELSE o.last_seen_at END DESC, o.id DESC LIMIT 1""",
         (o.origin, o.destination, o.departure_date.isoformat(), o.return_date.isoformat(),
-         price)).fetchone()
-    return _row_to_observation(row) if row else None
+         price, o.source, o.currency, *values,
+         o.origin_airport, o.origin_airport, o.destination_airport, o.destination_airport,
+         o.airline, o.airline, o.transfers, o.transfers, o.return_transfers, o.return_transfers,
+         o.with_baggage))
+    return next(_evidence(rows), None)
 
 
 def get_observation(conn: sqlite3.Connection, observation_id: int) -> Observation:
@@ -684,6 +848,7 @@ def _row_to_deal(row: sqlite3.Row) -> Deal:
         promotion_id=row["promotion_id"],
         expired_at=_dt(row["expired_at"]), expired_kind=row["expired_kind"],
         rendered_observation_id=row["rendered_observation_id"],
+        checked_observation_id=row["checked_observation_id"],
     )
 
 
@@ -717,12 +882,11 @@ def month_observations(conn: sqlite3.Connection, o: Observation, *, seen_since: 
     `seen_since`: the dates around a deal at its detection (`outcomes.breadth`, D56)."""
     first = o.departure_date.replace(day=1)
     rows = conn.execute(
-        """SELECT * FROM price_observations
-           WHERE origin = ? AND destination = ? AND source = ? AND departure_date >= ?
-             AND departure_date < ? AND fetched_at <= ? AND last_seen_at >= ?""",
+        _EVIDENCE + """AND o.origin = ? AND o.destination = ? AND o.source = ? AND o.departure_date >= ?
+                       AND o.departure_date < ? AND o.fetched_at <= ? AND o.last_seen_at >= ?""",
         (o.origin, o.destination, o.source, first.isoformat(),
          (first + timedelta(days=32)).replace(day=1).isoformat(), _ts(until), _ts(seen_since)))
-    return [_row_to_observation(r) for r in rows]
+    return [q for q in _evidence(rows) if q.fetched_at <= until and q.last_seen_at >= seen_since]
 
 
 def deal_states(conn: sqlite3.Connection) -> list[tuple[int, str, bool]]:
@@ -832,6 +996,7 @@ def set_deal_affiliate(conn: sqlite3.Connection, deal_id: int, url: str | None,
 
 
 OPEN_STATUSES = ("new", "rendered", "approved")
+RECHECKABLE_STATUSES = (*OPEN_STATUSES, "published")
 AWAITING_REVIEW = ("new", "rendered")     # open, and no human has approved them yet
 
 
@@ -841,24 +1006,30 @@ def open_deals(conn: sqlite3.Connection) -> list[tuple[Deal, Observation]]:
                        OPEN_STATUSES)
 
 
+def recheckable_deals(conn: sqlite3.Connection) -> list[tuple[Deal, Observation]]:
+    """Include already posted deals while the site can still advertise them."""
+    return list(reversed(deals_with_status(conn, *RECHECKABLE_STATUSES)))
+
+
 def record_recheck(conn: sqlite3.Connection, deal_id: int, *, valid: bool,
                    latest_price: float | None, reason: str, kind: str | None = None,
-                   at: datetime | None = None) -> None:
+                   at: datetime | None = None, checked_observation_id: int | None = None) -> None:
     """An invalid verdict expires the deal at `at` with its `kind` (`Recheck.kind`, #77)."""
     at_ts = _ts(at or utcnow())
     conn.execute(
-        """UPDATE deals SET last_checked_at = ?, last_seen_price = ?,
+        """UPDATE deals SET last_checked_at = ?, last_seen_price = ?, checked_observation_id = ?,
                status = CASE WHEN ? THEN status ELSE 'expired' END,
                expired_reason = CASE WHEN ? THEN NULL ELSE ? END,
                expired_at = CASE WHEN ? THEN NULL ELSE ? END,
                expired_kind = CASE WHEN ? THEN NULL ELSE ? END
            WHERE id = ?""",
-        (at_ts, latest_price, valid, valid, reason, valid, at_ts, valid, kind, deal_id))
+        (at_ts, latest_price, checked_observation_id, valid, valid, reason, valid, at_ts, valid,
+         kind, deal_id))
     conn.commit()
 
 
 def expire_deal(conn: sqlite3.Connection, deal_id: int, reason: str, *, kind: str,
-                at: datetime | None = None,
+                at: datetime | None = None, confirmation_missing: bool = False,
                 statuses: tuple[str, ...] = AWAITING_REVIEW) -> None:
     """A pipeline-owned expiry outside the recheck: by default a deal awaiting review that is no
     longer a promotion against its month's current typical low (D40); `statuses=OPEN_STATUSES`
@@ -867,11 +1038,20 @@ def expire_deal(conn: sqlite3.Connection, deal_id: int, reason: str, *, kind: st
     from escapadinha.outcomes import EXPIRY_KINDS
     if kind not in EXPIRY_KINDS:
         raise ValueError(f"unknown expiry kind {kind!r} (one of {', '.join(EXPIRY_KINDS)})")
-    conn.execute(f"""UPDATE deals SET status = 'expired', expired_reason = ?, expired_at = ?,
-                         expired_kind = ?
-                     WHERE id = ? AND status IN ({','.join('?' * len(statuses))})""",
-                 (reason, _ts(at or utcnow()), kind, deal_id, *statuses))
-    conn.commit()
+    with conn:
+        updated = conn.execute(
+            f"""UPDATE deals SET status = 'expired', expired_reason = ?, expired_at = ?,
+                       expired_kind = ?, confirmation_missing = ?
+                WHERE id = ? AND status IN ({','.join('?' * len(statuses))})""",
+            (reason, _ts(at or utcnow()), kind, confirmation_missing, deal_id, *statuses))
+        if updated.rowcount and confirmation_missing:
+            # A fresh reply can have exactly the same dedup key, even within
+            # one day. Keep the old evidence and deal immutable. Only a *new*
+            # insertion can now supply a distinct candidate for this trip.
+            conn.execute(
+                """UPDATE price_observations SET dedup_key = dedup_key || '#expired-' || id
+                   WHERE id = (SELECT observation_id FROM deals
+                               WHERE id = ? AND published_at IS NULL)""", (deal_id,))
 
 
 def set_deal_status(conn: sqlite3.Connection, deal_id: int, status: str) -> None:
@@ -893,7 +1073,8 @@ def _row_to_post(row: sqlite3.Row) -> Post:
         story_container_id=row["story_container_id"], story_media_id=row["story_media_id"],
         story_attempts=row["story_attempts"], story_note=row["story_note"],
         caption=row["caption"], message_id=row["message_id"],
-        promotion_id=row["promotion_id"])
+        promotion_id=row["promotion_id"],
+        quoted_fares=tuple((d, o) for d, o in json.loads(row["quoted_fares"] or "[]")))
 
 
 def posts(conn: sqlite3.Connection, *statuses: str) -> list[Post]:
@@ -962,13 +1143,16 @@ def post_waits(conn: sqlite3.Connection, post_id: int, why: str, *, failed: bool
 # What a publisher records while it works (Instagram D36, Telegram D38): set as soon as known
 # and committed at once, so a retry after a crash or a timeout resumes instead of posting twice.
 POST_PROGRESS = ("container_id", "media_id", "story_status", "story_container_id",
-                 "story_media_id", "story_note", "caption", "message_id")
+                 "story_media_id", "story_note", "caption", "message_id", "quoted_fares")
 
 
-def save_post_progress(conn: sqlite3.Connection, post_id: int, **fields: str | None) -> None:
+def save_post_progress(conn: sqlite3.Connection, post_id: int,
+                       **fields: str | tuple[tuple[int, int], ...] | None) -> None:
     unknown = set(fields) - set(POST_PROGRESS)
     if unknown:
         raise ValueError(f"not a progress column: {sorted(unknown)}")
+    if fields.get("quoted_fares") is not None:
+        fields["quoted_fares"] = json.dumps(fields["quoted_fares"], separators=(",", ":"))
     if fields:
         sets = ", ".join(f"{name} = ?" for name in fields)
         conn.execute(f"UPDATE posting_queue SET {sets} WHERE id = ?", (*fields.values(), post_id))
@@ -1007,6 +1191,11 @@ def upsert_photo(conn: sqlite3.Connection, photo: Photo) -> None:
         (photo.destination, photo.file_path, photo.source, photo.source_url, photo.photographer,
          photo.photographer_url, photo.license, _ts(photo.fetched_at)),
     )
+    conn.commit()
+
+
+def delete_photo(conn: sqlite3.Connection, destination: str) -> None:
+    conn.execute("DELETE FROM photos WHERE destination = ?", (destination,))
     conn.commit()
 
 
@@ -1320,6 +1509,7 @@ MIGRATIONS[18].append(_backfill_promotions)
 # path stores the kind itself.
 _V18_REASON_KINDS = (
     ("o preço subiu", "gone"), ("a viagem já não aparece", "gone"),
+    ("a fonte já não mostra esta tarifa", "gone"),
     ("o preço foi visto pela última vez", "gone"),
     ("já não é um novo mínimo", "superseded"), ("já não é promoção face ao preço habitual", "superseded"),
     ("preço habitual ainda sem dados suficientes", "superseded"),
@@ -1389,6 +1579,12 @@ MIGRATIONS[21] = ["ALTER TABLE deals ADD COLUMN rendered_observation_id INTEGER 
 # the rows stored before the collector said so get the same value.
 MIGRATIONS[22] = ["UPDATE price_observations SET with_baggage = 0 "
                   "WHERE source = 'ryanair' AND with_baggage IS NULL"]
+# D88: the same price can occur again on another flight. Existing rechecks have
+# no unambiguous observation to backfill. All new stored rechecks supply their id.
+MIGRATIONS[23] = ["ALTER TABLE deals ADD COLUMN checked_observation_id INTEGER "
+                  "REFERENCES price_observations(id)",
+                  "ALTER TABLE deals ADD COLUMN confirmation_missing INTEGER NOT NULL DEFAULT 0",
+                  "ALTER TABLE posting_queue ADD COLUMN quoted_fares TEXT"]
 
 
 def expiries_backfilled_before(conn: sqlite3.Connection) -> datetime | None:

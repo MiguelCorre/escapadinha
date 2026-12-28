@@ -78,22 +78,24 @@ def test_source_sends_market_and_uses_booking_base():
 
 
 @respx.mock
-def test_source_retries_after_rate_limit():
-    respx.get(API_URL).mock(side_effect=[httpx.Response(429), httpx.Response(200, json=FIXTURE)])
+def test_source_stops_on_a_rate_limit():
+    route = respx.get(API_URL).mock(side_effect=[httpx.Response(429), httpx.Response(200, json=FIXTURE)])
     sleeps = []
     source = TravelpayoutsSource("tok", currency="eur", limit=50,
                                  now=lambda: FETCHED, sleep=sleeps.append)
-    assert len(source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)) == 2
-    assert sleeps == [60.0]
+    with pytest.raises(TravelpayoutsError, match="429"):
+        source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+    assert not sleeps and route.call_count == 1
 
 
 @respx.mock
 def test_source_gives_up_after_max_attempts():
-    respx.get(API_URL).mock(return_value=httpx.Response(429))
+    route = respx.get(API_URL).mock(return_value=httpx.Response(503))
     source = TravelpayoutsSource("tok", currency="eur", limit=50,
                                  sleep=lambda s: None, max_attempts=2)
-    with pytest.raises(TravelpayoutsError, match="429"):
+    with pytest.raises(TravelpayoutsError, match="503"):
         source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+    assert route.call_count == 2
 
 
 TODAYS_CALL = {"origin": "LIS", "destination": "LON", "departure_at": "2026-11", "one_way": "false",

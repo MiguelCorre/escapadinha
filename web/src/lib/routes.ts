@@ -14,6 +14,8 @@ import { lowPriceView, type LowPriceView } from "./low-prices";
 export const LOW_PRICES_PER_ROUTE = 5;
 /** The destination hub's "best months" per origin. */
 export const BEST_MONTHS = 3;
+/** Days with a price a month needs before its calendar marks the lowest third. */
+const LOW_THIRD_MIN_DAYS = 6;
 /** Order of the groups on an origin page. */
 export const KIND_ORDER: Kind[] = ["europe", "domestic", "long_haul"];
 
@@ -23,16 +25,21 @@ export interface MonthRow {
   typicalLow: string | null;   // null: fewer days than min_baseline_days, say so instead
   average: string | null;
   days: string;                // "6 dias", or "2 de 4 dias" while there are not enough
+  /** The typical low as a share of the route's dearest month (0 to 1), for the bar under the
+   * month's name (D79); null without one. */
+  share: number | null;
 }
 
 /** The typical low per departure month, ascending; `minDays` = meta.detector.min_baseline_days. */
 export function monthRows(route: Route, minDays: number): MonthRow[] {
+  const top = Math.max(0, ...route.months.map((m) => m.typical_low ?? 0));
   return route.months.map((m) => ({
     month: m.month,
     label: monthYear(m.month),
     typicalLow: m.typical_low != null ? eur(m.typical_low) : null,
     average: m.average != null ? eur(m.average) : null,
     days: m.typical_low != null ? count(m.days, "dia", "dias") : `${m.days} de ${count(minDays, "dia", "dias")}`,
+    share: m.typical_low != null && top > 0 ? m.typical_low / top : null,
   }));
 }
 
@@ -50,10 +57,11 @@ export interface BestMonth {
   typicalLow: string;
 }
 
-/** The months with the lowest typical low, cheapest first (ties: the earlier month). */
-export function bestMonths(route: Route, limit = BEST_MONTHS): BestMonth[] {
+/** Upcoming full months with a mature typical low. Keep old months on the historical
+ * route chart only. A partial current month no longer has all its dates to choose from. */
+export function bestMonths(route: Route, afterMonth: string, limit = BEST_MONTHS): BestMonth[] {
   return route.months
-    .filter((m) => m.typical_low != null)
+    .filter((m) => m.month > afterMonth && m.typical_low != null && m.confidence !== "low")
     .sort((a, b) => a.typical_low! - b.typical_low! || a.month.localeCompare(b.month))
     .slice(0, limit)
     .map((m) => ({ month: m.month, label: monthYear(m.month), typicalLow: eur(m.typical_low!) }));
@@ -67,6 +75,9 @@ export interface CalendarCell {
     text: string;           // "51 €"
     title: string;          // "Partida qua, 18 nov, regresso qua, 25 nov"
     cheapest: boolean;      // the month's lowest
+    /** Among the month's lowest third, after the lowest itself (D79): the calendar's light tint.
+     * False in a month with too few prices to have a third. */
+    low: boolean;
   } | null;
 }
 
@@ -88,6 +99,8 @@ export function calendarMonths(route: Route): CalendarMonth[] {
   return [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, days]) => {
     const [y, m] = month.split("-").map(Number);
     const low = Math.min(...days.map((d) => d.price));
+    const sorted = days.map((d) => d.price).sort((a, b) => a - b);
+    const third = days.length >= LOW_THIRD_MIN_DAYS ? sorted[Math.floor(days.length / 3) - 1] : -Infinity;
     const byDate = new Map(days.map((d) => [d.dep, d]));
     const cells: (CalendarCell | null)[] = Array(weekday(`${month}-01`)).fill(null);
     for (let day = 1; day <= daysInMonth(y, m); day++) {
@@ -97,6 +110,7 @@ export function calendarMonths(route: Route): CalendarMonth[] {
         day, date,
         price: found ? {
           obs: found.obs, text: eur(found.price), cheapest: found.price === low,
+          low: found.price !== low && found.price <= third,
           title: `Partida ${shortDate(found.dep)}, regresso ${shortDate(found.ret)}`,
         } : null,
       });

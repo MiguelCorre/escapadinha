@@ -46,6 +46,22 @@ describe("with an analytics token", () => {
 });
 
 describe("with a search widget", () => {
+  it("uses a supplied search link only on its own date and discloses the commission", () => {
+    const paris = doc("/voos/lisboa-paris/");
+    const href = "https://example.com/parceiro/calendario";
+    expect(paris.querySelectorAll("input[data-partner-link]").map((i) => i.getAttribute("data-partner-link"))).toEqual([href]);
+    for (const selector of ["[data-cheapest] [data-cta]", "[data-partner-choice]"]) {
+      const box = paris.querySelector(selector)!;
+      const link = box.querySelector("a")!;
+      expect(link.getAttribute("href")).toBe(href);
+      expect(link.getAttribute("rel")).toBe("sponsored nofollow noopener");
+      expect(text(box)).toContain("Publicidade:");
+      expect(text(link)).toContain("Aviasales");
+    }
+    expect(paris.querySelector("input[data-partner-link][data-airline-link]")).toBeNull();
+    expect(paris.querySelector('[data-calendar-search] a[href="#titulo-pesquisa"]')).not.toBeNull();
+  });
+
   it("is on route and destination pages behind a button: nothing from the partner before a click", () => {
     const withWidget = pages().filter((p) => WIDGET_PAGES.test(p));
     expect(withWidget.length).toBeGreaterThan(10);
@@ -107,7 +123,17 @@ describe("a promotion published on Instagram (D36)", () => {
     // the details), plus one link per date of the promotion's dates list (D53: this build's live
     // promotion has two dates; the member's link is build-site.ts's GROUP_MEMBER_LINK).
     // (Counted in the promotion's own article: the route's other low prices follow it, D67.)
-    expect(page.querySelectorAll('article[data-deal="412"] a[rel~="sponsored"]')).toHaveLength(4);
+    // Three direct links to the airline. Only the other date uses the partner.
+    const buttons = page.querySelectorAll('article[data-deal="412"] a[rel~="nofollow"]');
+    expect(buttons).toHaveLength(4);
+    expect(buttons.filter((a) => a.getAttribute("rel")!.includes("sponsored"))).toHaveLength(1);
+    expect(buttons.filter((a) => a.getAttribute("href") === "https://example.com/companhia/412")).toHaveLength(3);
+  });
+
+  // The offer named no airline; the recheck that gave the price shown, and its baggage, did.
+  it("compares the bag with the limits of the airline of the price shown", () => {
+    const link = doc("/promos/412-porto-milao/").querySelectorAll('a[href="/dicas/bagagem-de-mao/#medidas"]');
+    expect(link.map(text)).toEqual(["Comparar as medidas da mala"]);
   });
 
   it("an unpublished or expired promotion has no post link", () => {

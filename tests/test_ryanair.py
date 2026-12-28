@@ -142,6 +142,7 @@ def landing_at(airport):
     """The fixture's first fare, landing at another airport."""
     fare = json.loads(json.dumps(FIXTURE["fares"][0]))
     fare["outbound"]["arrivalAirport"]["iataCode"] = airport
+    fare["inbound"]["departureAirport"]["iataCode"] = airport
     return fare
 
 
@@ -181,3 +182,24 @@ def test_a_group_answer_cut_in_pages_is_read_to_the_end_or_refused():
     with pytest.raises(RyanairError) as exc:
         source().fetch_group(GROUP, date(2026, 11, 1))
     assert exc.value.kind == "api" and route.call_count == 4
+
+
+@respx.mock
+def test_an_amount_in_another_currency_never_becomes_a_euro_price():
+    pounds = landing_at("STN")
+    pounds["summary"]["price"]["currencyCode"] = "GBP"
+    for ask in (lambda: source().fetch_group(GROUP, date(2026, 11, 1)),
+                lambda: source().fetch_fares("LIS", "LON", "STN", date(2026, 11, 1), rules=RULES)):
+        answers({"fares": [landing_at("STN"), pounds]})
+        with pytest.raises(RyanairError, match="EUR") as exc:
+            ask()
+        assert exc.value.kind == "api"
+
+
+@pytest.mark.parametrize("page", ["1", True, 1.0, -1])
+@respx.mock
+def test_a_next_page_we_cannot_read_is_a_failure_and_asks_nothing_more(page):
+    route = answers({"fares": [landing_at("STN")], "nextPage": page})
+    with pytest.raises(RyanairError, match="page number"):
+        source().fetch_group(GROUP, date(2026, 11, 1))
+    assert route.call_count == 1

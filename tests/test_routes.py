@@ -80,7 +80,7 @@ def test_collect_updates_last_observed_only_for_routes_with_prices(ctx):
     summary = pipeline.run_collect(ctx, conn)
     assert pipeline.route_for(ctx, conn, "LIS-LON").last_observed_at is not None
     assert pipeline.route_for(ctx, conn, "OPO-BER").last_observed_at is None
-    assert summary.n_observations == 6        # 3 months x the two 2-10 night trips
+    assert summary.n_observations == 2        # November only, two 2-10 night trips
 
 
 @respx.mock
@@ -91,7 +91,7 @@ def test_override_widens_one_routes_nights_range(ctx):
     assert (lis_lon.rules.min_nights, lis_lon.rules.max_nights) == (2, 14)
     assert pipeline.route_for(ctx, conn, "OPO-LON").rules.max_nights == 10   # only that route
     mock_api()
-    assert pipeline.run_collect(ctx, conn).n_observations == 9            # + the 14-night trip
+    assert pipeline.run_collect(ctx, conn).n_observations == 3            # + the 14-night trip
 
     # Removing the override restores the kind default.
     ctx = configure(ctx, overrides={})
@@ -116,7 +116,7 @@ def test_a_destination_override_shapes_every_route_there_and_a_route_key_beats_i
     assert routes.resolve_rules(cfg, "europe", "LIS", "PAR").max_nights == 10
     # The 7-night LIS-LON trip of the fixture is no longer collected, only the 3-night one.
     mock_api()
-    assert pipeline.run_collect(ctx, conn).n_observations == 3
+    assert pipeline.run_collect(ctx, conn).n_observations == 1
     assert conn.execute("SELECT MAX(nights) FROM price_observations").fetchone()[0] == 3
 
 
@@ -176,10 +176,11 @@ def test_long_haul_route_uses_its_kind_rules_end_to_end(ctx):
                            (400, "2026-11-12", "2026-11-22", 2, 1),    # two stops out: never
                            (300, "2026-11-14", "2026-11-18", 0, 0))    # 4 nights: not collected
     respx.get(API_URL).mock(side_effect=lambda r: httpx.Response(
-        200, json=payload if r.url.params["destination"] == "TYO" else EMPTY))
+        200, json=payload if r.url.params["destination"] == "TYO"
+        and r.url.params["departure_at"] == "2026-11" else EMPTY))
     summary = pipeline.run_collect(ctx, conn)
     stored = [o.price for o in db.observations_seen_since(conn, summary.run_id)]
-    assert sorted(stored) == [400, 520]     # stored once (3 identical months); 4-night trip dropped
+    assert sorted(stored) == [400, 520]     # November only, 4-night trip dropped
 
     _, results = pipeline.run_detect(ctx, conn)
     tyo_result = {r.route: r for r in results}["LIS-TYO"]

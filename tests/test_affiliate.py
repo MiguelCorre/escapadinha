@@ -69,3 +69,21 @@ def test_config_validation():
         PartnerLinksClient("", marker="1", project_id=1)
     with pytest.raises(AffiliateError, match="MARKER"):
         PartnerLinksClient("t", marker="", project_id=1)
+
+@pytest.mark.parametrize("url", ["http://example.org/", "https://", "https://user@host/",
+                                 "https://host:broken/", "https://ho st", [], 1])
+@respx.mock
+def test_invalid_partner_result_has_no_booking_link(url):
+    respx.post(API_URL).mock(return_value=httpx.Response(200, json={
+        "result": {"links": [{"url": "u", "code": "success", "partner_url": url}]},
+        "code": "success"}))
+    assert client().create([("u", None)])["u"].partner_url is None
+
+
+@pytest.mark.parametrize("payload", [[], {"code": "success"}, {"code": "success", "result": {"links": [
+    {"url": "different", "code": "success", "partner_url": "https://example.org/"}]}}])
+@respx.mock
+def test_malformed_partner_result_is_a_handled_failure(payload):
+    respx.post(API_URL).mock(return_value=httpx.Response(200, json=payload))
+    with pytest.raises(AffiliateError):
+        client().create([("u", None)])

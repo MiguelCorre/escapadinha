@@ -132,7 +132,7 @@ def mock_catalogue(*, popular_status: int = 200, eurostat_status: int = 200):
         if "destination" not in p and p["origin"] == "FAO" and p["direct"] == "true":
             return httpx.Response(200, json=load("prices_for_dates_FAO_direct_2026-11.json"))
         return httpx.Response(200, json=FIXTURE if p.get("destination") == "LON" and p["origin"] == "LIS"
-                              else EMPTY)
+                              and p["departure_at"] == "2026-11" else EMPTY)
 
     respx.get(catalogue.DIRECTIONS_URL).mock(side_effect=directions)
     respx.get(API_URL).mock(side_effect=prices)
@@ -227,7 +227,7 @@ def test_new_destinations_get_a_photo_with_english_query_and_overrides(dctx):
     assert "London skyline" in queries and "Londres" not in queries     # photos.queries override
     photo = db.get_photo(conn, "FMM")
     assert photo.photographer == "ana" and photo.source == "pixabay"
-    assert (dctx.photos_dir / "FMM.jpg").read_bytes() == b"jpeg"
+    assert (dctx.photos_dir / "FMM-1.jpg").read_bytes() == b"jpeg"
     assert result.photos_missing == 0
     # Nothing left to fetch: the next run makes no Pixabay call.
     calls = search.call_count
@@ -315,7 +315,9 @@ def test_repeated_sightings_keep_a_route_observed(ctx):
 
 
 @respx.mock
-def test_dormant_after_30_days_without_prices_then_reactivated_by_discovery(dctx):
+@pytest.mark.parametrize("domestic_checks", [0, 20])
+def test_dormant_after_30_days_without_prices_then_reactivated_by_discovery(dctx, domestic_checks):
+    dctx.config.collector.domestic_recovery_routes = domestic_checks
     t0 = db.utcnow()                  # seeded routes are stamped with the real clock
     conn = pipeline.open_db(dctx)
     mock_catalogue()
@@ -330,9 +332,15 @@ def test_dormant_after_30_days_without_prices_then_reactivated_by_discovery(dctx
     assert {r.key for r in routes.mark_dormant(conn, dctx.config.routes, t0 + timedelta(days=41))} \
         == {"LIS-LON"}
 
-    # The collector skips dormant routes; nothing was deleted.
+    # Only the optional daily check reaches sleeping domestic routes (D103).
+    # Empty responses cannot reactivate one. Discovery still can.
     assert routes.active_routes(conn, dctx.config.routes) == []
-    assert pipeline.run_collect(dctx, conn).n_requests == 0
+    domestic = {r.key for r in routes.included_routes(conn, dctx.config.routes)
+                if r.kind == "domestic" and domestic_checks}
+    empty = pipeline.run_collect(dctx, conn)
+    assert empty.plan.recovery == domestic
+    assert empty.n_requests == 3 * len(domestic)
+    assert empty.reactivated == () and routes.active_routes(conn, dctx.config.routes) == []
     assert len(routes.all_routes(conn, dctx.config.routes)) == total
 
     # The next discovery finds them again: active, and collected by the next run.
@@ -345,7 +353,9 @@ def test_dormant_after_30_days_without_prices_then_reactivated_by_discovery(dctx
     active = routes.active_routes(conn, dctx.config.routes)
     day_pass = datetime.combine(later.astimezone(LISBON).date(), time(7), tzinfo=LISBON)
     summary = pipeline.run_collect(dctx, conn, now=day_pass)   # FAO-FMM was never seen: the
-    assert summary.plan.daily and summary.n_requests == 3 * len(active)   # day's pass asks it
+    remaining = domestic - {r.key for r in active}
+    assert summary.plan.daily and summary.plan.recovery == remaining
+    assert summary.n_requests == 3 * (len(active) + len(remaining))
 
     # That run is the probe: a route that got prices stays, one without goes back to sleep.
     _observe(conn, "LIS", "LON", later + timedelta(minutes=30))

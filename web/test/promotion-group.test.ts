@@ -39,6 +39,12 @@ describe("a promotion with two live dates (D53)", () => {
     expect(text(rows[1])).toContain("sex, 19 fev → seg, 22 fev · 3 noites");
     expect(rows[1].querySelector("a")!.getAttribute("href")).toBe(GROUP_MEMBER_LINK);
     expect(rows[1].querySelector("a")!.getAttribute("rel")).toContain("sponsored");
+    expect(rows[0].querySelector("a")!.getAttribute("rel")).not.toContain("sponsored");
+    expect(text(rows[0])).toContain("Ver na Companhia de teste");
+    expect(text(rows[0])).toContain("não recebemos comissão");
+    expect(text(rows[1])).toContain("Ver no Aviasales");
+    expect(text(rows[1])).toContain("MXP");
+    expect(text(section.querySelector(".notice")!)).toContain("Publicidade");
     // The headline price is still the lead's (the cheapest), on its observation.
     expect(text(d.querySelector("main [data-summary] [data-obs]")!)).toBe("58 €");
   });

@@ -9,6 +9,10 @@ from typing import Protocol
 from escapadinha.models import Observation, RouteRules
 
 
+class NotAttempted(Exception):
+    """The pass was interrupted before this request. Its scope has no new evidence."""
+
+
 @dataclass(frozen=True)
 class Fetched:
     observations: list[Observation]

@@ -5,12 +5,14 @@
 // data's day, 2 November 2026) start with 1 December 2026, and one fixture trip fits one of them
 // (Porto to Milão, 7 to 10 February 2027, in Carnaval 2027).
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
+import { originFile } from "../src/lib/explorer-data";
 import { builtPages, distDir, page, pageSource, text } from "./html";
 
-const SITE_DISCLOSURE = "Publicidade: os botões de reserva são links de afiliado.";
+const SITE_DISCLOSURE = "Publicidade: podemos receber uma comissão se reservares através das ligações de afiliado";
 const PONTE = "/pontes/1-dezembro-2026/porto/";
 const PAST = "/pontes/ano-novo-2026/lisboa/";
 const PRICED = "/pontes/carnaval-2027/porto/";
@@ -19,6 +21,24 @@ const upcoming = data.pontes.pontes.filter((p) => p.window.end >= "2026-11-02");
 
 describe("explorer page", () => {
   const doc = () => page("/explorar/");
+  /** Every script the page loads by itself: its own files and the ones those import. */
+  const scripts = () => {
+    const read = (file: string) => readFileSync(join(distDir(), file), "utf8");
+    const own = doc().querySelectorAll("script[type=module]");
+    const files = new Set(own.map((s) => s.getAttribute("src")).filter((s): s is string => !!s));
+    for (const file of files) {
+      for (const [, name] of read(file).matchAll(/(?:from|import)\s*["'`]\.\/([^"'`]+)/g)) files.add(`/_astro/${name}`);
+    }
+    return [...[...files].map(read), ...own.filter((s) => !s.getAttribute("src")).map((s) => s.textContent)];
+  };
+
+  it("rejects price rows from another airport or export before serving any file", () => {
+    for (const change of [{ origin: "FAO" }, { generated_at: "2026-11-02T18:14:00Z" }]) {
+      const LIS = { ...data.lowPrices.LIS, ...change };
+      expect(() => originFile({ ...data, lowPrices: { ...data.lowPrices, LIS } }, "LIS"))
+        .toThrow("Expected prices from LIS");
+    }
+  });
 
   // The order by price, with several destinations, is tested on explorer.ts (explorer.test.ts).
   it("server-renders Lisboa's destinations at their cheapest, by price, without JavaScript", () => {
@@ -31,6 +51,12 @@ describe("explorer page", () => {
       .toBe("Partida: Lisboa · 1 destino, do mais barato para o mais caro.");
   });
 
+  // A release replaces the hashed files: a tab opened before it could never fetch them again.
+  it("needs no other script file after the first ones", () => {
+    expect(scripts().length).toBeGreaterThan(2);
+    for (const code of scripts()) expect(code).not.toMatch(/\bimport\(/);
+  });
+
   it("links every result to its tracked partner link, with the disclosure", () => {
     const links = doc().querySelectorAll('#explorer-results a[rel~="sponsored"]');
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://example.com/parceiro/site-low-65457"]);
@@ -40,10 +66,17 @@ describe("explorer page", () => {
   it("has the filters for the island: origin, budget, month, nights, direct, weekend, ponte", () => {
     const form = doc().querySelector("form#explorer")!;
     expect(form.hasAttribute("hidden")).toBe(false);         // in place from the first paint
-    expect(pageSource("/explorar/")).toContain("<noscript><style>#explorer{display:none}</style></noscript>");
+    expect(pageSource("/explorar/")).toMatch(/<noscript>\s*<style>#explorer,\s*\[data-broaden\]\{display:none\}<\/style>/);
+    expect(pageSource("/explorar/")).toContain("Os filtros precisam de JavaScript");
+    expect(form.querySelector("[data-old-search][hidden] button")).not.toBeNull();
     const names = form.querySelectorAll("[name]").map((e) => e.getAttribute("name"));
-    expect(names).toEqual(["origem", "orcamento", "mes", "noites_min", "noites_max", "diretos",
-      "fim_de_semana", "ponte", "ferias"]);     // ferias: the reviewed school calendar (D61)
+    // The selects first, then the two switches on one line (D79).
+    expect(names).toEqual(["mostrar", "mostrar", "origem", "orcamento", "mes", "noites_min", "noites_max",
+      "ida", "volta", "ponte", "ferias", "sexta", "diretos", "fim_de_semana", "ordem"]);
+    expect(form.querySelectorAll('details[data-travel-dates] input[type="date"]').map((i) => i.getAttribute("name")))
+      .toEqual(["ida", "volta"]);
+    expect(form.querySelector("[data-reset]")).not.toBeNull();
+    expect(form.querySelector("[data-copy]")).not.toBeNull();
     const origins = form.querySelectorAll("select[name=origem] option").map((o) => o.getAttribute("value"));
     expect(origins).toEqual(["LIS", "OPO", "FAO"]);
     const pontes = form.querySelectorAll("select[name=ponte] option").map((o) => o.getAttribute("value"));
@@ -53,21 +86,29 @@ describe("explorer page", () => {
       .toBe("Só fins de semana (partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)");
     const months = form.querySelectorAll("select[name=mes] option").map((o) => text(o));
     expect(months).toEqual(["Qualquer mês", "novembro de 2026", "dezembro de 2026", "janeiro de 2027",
-      "fevereiro de 2027"]);
+      "fevereiro de 2027", "março de 2027"]);
   });
 
   it("loads each origin's low prices lazily, from its own JSON file", () => {
     const html = pageSource("/explorar/");
+    const config = JSON.parse(doc().querySelector("#explorer-config")!.textContent);
+    expect(config.generatedAt).toBe(data.meta.generated_at);
     expect(html).not.toContain("site-low-52734");              // Porto's row: not in the page
     for (const [origin, file] of Object.entries(data.lowPrices)) {
       const json = JSON.parse(readFileSync(join(distDir(), "explorar", "dados", `${origin}.json`), "utf8"));
       expect(json.rows).toEqual(file.rows);
+      expect(json.generated_at).toBe(config.generatedAt);
       expect(json.places.origin).toBe(origin);
+      for (const route of json.calendar) {
+        const source = data.routes.routes.find((r) => r.key === route.key)!;
+        expect(route.days).toEqual(source.calendar);
+        expect(route.path).toBe(source.path);
+      }
     }
     const porto = JSON.parse(readFileSync(join(distDir(), "explorar", "dados", "OPO.json"), "utf8"));
     expect(porto.places.cities).toEqual({ PAR: "Paris", MIL: "Milão" });
     expect(porto.places.airports).toEqual({ BVA: { name: "Beauvais", remote: true },
-      MXP: { name: "Malpensa", remote: false } });
+      MXP: { name: "Malpensa", remote: true } });
     // Each result links to its route page (D30), at the path the contract gives.
     const path = (key: string) => data.routes.routes.find((r) => r.key === key)!.path;
     expect(porto.places.paths).toEqual({ PAR: path("OPO-PAR"), MIL: path("OPO-MIL") });
@@ -76,38 +117,38 @@ describe("explorer page", () => {
   it("draws a low price exactly like the route page does (one shared row, low-prices.ts)", () => {
     const explorer = doc().querySelector('#explorer-results li[data-obs="65457"]')!;
     const route = page("/voos/lisboa-madeira/").querySelector('[data-low-prices] li[data-obs="65457"]')!;
-    const body = (li: typeof explorer) => li.childNodes
-      .filter((n) => !["h3"].includes((n as typeof li).rawTagName) && !text(n as typeof li).startsWith("Mais "))
-      .map((n) => text(n as typeof li)).join(" | ");
+    // The explorer adds the destination (its photo and name) and how many other dates it has.
+    const body = (li: typeof explorer) => {
+      for (const el of li.querySelectorAll("h3, [data-photo], p")) {
+        if (el.rawTagName !== "p" || text(el).startsWith("Mais ")) el.remove();
+      }
+      return text(li);
+    };
     expect(body(explorer)).toBe(body(route));
     expect(body(route)).toContain("Encontrado por um viajante a 01/11/2026 às 13:10 · visto por nós a");   // D59
     expect(body(route)).toContain("Ver voo e reservar →");
   });
 
   it("keeps the island small", () => {
-    const scripts = doc().querySelectorAll("script[type=module]");
-    const bytes = scripts.reduce((sum, s) => {
-      const src = s.getAttribute("src");
-      return sum + (src ? readFileSync(join(distDir(), src)).length : s.textContent.length);
-    }, 0);
-    expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(10_000);
+    const bytes = scripts().reduce((sum, code) => sum + gzipSync(code).length, 0);
+    expect(bytes).toBeGreaterThan(1_000);
+    expect(bytes).toBeLessThan(10_000);                          // all of it, as it travels
   });
 
   it("lists the upcoming pontes, linking an origin only to a page with prices, titled in pt-PT (D66)", () => {
     const links = doc().querySelectorAll("#pontes a");
-    // In the fixtures one trip fits an upcoming ponte (Porto, Carnaval 2027): its page is the one
-    // link; every other origin of every ponte is its name as plain text, never a link to a page
-    // that says "Ainda não há preços baixos para estas datas".
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([PRICED]);
-    expect(links[0].getAttribute("aria-label")).toBe("Ponte de Carnaval desde o Porto");
+    // Low prices and current calendar alternatives must both be reachable.
+    expect(links.map((a) => a.getAttribute("href"))).toContain(PRICED);
+    expect(doc().querySelector(`#pontes a[href="${PRICED}"]`)!.getAttribute("aria-label")).toBe("Ponte de Carnaval desde o Porto");
     const plain = doc().querySelectorAll("#pontes [data-no-prices]");
     expect(links.length + plain.length).toBe(upcoming.length * data.origins.origins.length);
-    expect(links.map((a) => a.getAttribute("href"))).not.toContain(PONTE);       // empty, still built
     expect(builtPages()).toContain(PONTE);
+    const destinations = upcoming.flatMap((p) => p.origins.map((o) => o.path)).filter((path) =>
+      page(path).querySelector("#explorer-results > li, [data-calendar-options] > li") !== null);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(destinations);
     for (const a of doc().querySelectorAll("#pontes a, #ferias-escolares a")) {
       const target = page(a.getAttribute("href")!);
-      expect(target.querySelectorAll("#explorer-results > li").length, a.getAttribute("href")!).toBeGreaterThan(0);
+      expect(target.querySelectorAll("#explorer-results > li, [data-calendar-options] > li").length, a.getAttribute("href")!).toBeGreaterThan(0);
     }
   });
 
@@ -176,9 +217,10 @@ describe("ponte pages", () => {
     expect(doc.querySelector('meta[name="robots"]')).toBeNull();
   });
 
-  it("link the same ponte from the other origins", () => {
+  it("link the same ponte only from other origins with a fare", () => {
     const links = page(PONTE).querySelectorAll("[data-other-origins] a").map((a) => a.getAttribute("href"));
-    expect(links).toEqual(["/pontes/1-dezembro-2026/lisboa/", "/pontes/1-dezembro-2026/faro/"]);
+    expect(links).toEqual(["/pontes/1-dezembro-2026/lisboa/", "/pontes/1-dezembro-2026/faro/"]
+      .filter((path) => page(path).querySelector("#explorer-results > li, [data-calendar-options] > li") !== null));
   });
 
   it("say when the holiday is optional (Carnaval)", () => {

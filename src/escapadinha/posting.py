@@ -26,7 +26,6 @@ from escapadinha import i18n_pt
 from escapadinha.i18n_pt import LISBON
 from escapadinha.models import Deal, Observation, Post
 from escapadinha.review import STATUS_PT
-from escapadinha.storage.db import OPEN_STATUSES      # the statuses a run rechecks
 
 # The channels a promotion is queued on: the one list (config validation and defaults, the queue
 # planner; the SQL CHECK in schema.sql/db.py is tested against it).
@@ -34,6 +33,13 @@ CHANNELS = ("instagram", "telegram")
 CHANNEL_PT = {"instagram": "Instagram", "telegram": "Telegram"}
 STATUS_PT_POST = {"queued": "agendada", "published": "publicada", "cancelled": "cancelada"}
 _SEARCH_DAYS = 400          # every slot of a day can only be taken by a finite queue
+
+
+def caption_still_valid(post: Post, lead: int, fares: dict[int, int],
+                        same_quote: Callable[[int, int], bool]) -> bool:
+    """Every fare already mentioned must still match. Newly added dates are optional."""
+    return bool(post.quoted_fares and post.quoted_fares[0][0] == lead and all(
+        d in fares and same_quote(previous, fares[d]) for d, previous in post.quoted_fares))
 
 
 def _at(day: date, at: time) -> datetime:
@@ -107,8 +113,8 @@ def verdict(post: Post, deal: Deal, *, now: datetime, max_check_age: timedelta) 
     the post whether or not it is due. A due post goes out only if the price was verified within
     `max_check_age`: the last recheck (`deal.last_checked_at`) or else the approval's live check
     (`post.checked_at`, the event's `live_check.checked_at`, which can be earlier than the
-    approval itself). Unverified, it waits for a recheck while the promotion is still rechecked;
-    one marked published is not rechecked any more, so its post is cancelled instead (D32)."""
+    approval itself). A new lead cannot inherit the original date's check. A missed Telegram
+    slot for an already published promotion is cancelled instead of reviving an old post."""
     cancel = VerdictAction.CANCEL
     if deal.status == "expired":
         why = f": {deal.expired_reason}" if deal.expired_reason else ""
@@ -123,13 +129,14 @@ def verdict(post: Post, deal: Deal, *, now: datetime, max_check_age: timedelta) 
         return Verdict(cancel, "A promoção não tem link de afiliado.")
     if post.due_at > now:
         return Verdict(VerdictAction.LATER)
-    verified = max((t for t in (deal.last_checked_at, post.checked_at) if t), default=None)
+    approval_check = post.checked_at if deal.id == post.deal_id else None
+    verified = max((t for t in (deal.last_checked_at, approval_check) if t and t <= now), default=None)
     if verified is not None and now - verified <= max_check_age:
         return Verdict(VerdictAction.PUBLISH)
     hours = i18n_pt.number(max_check_age.total_seconds() / 3600)
-    if deal.status not in OPEN_STATUSES:        # never rechecked again: waiting would be forever
-        return Verdict(cancel, f"A promoção foi marcada como publicada e já não é verificada: o "
-                               f"preço confirmado tem mais de {hours} h.")
+    if deal.status == "published":
+        return Verdict(cancel, f"A promoção já foi publicada e falta uma confirmação do preço "
+                               f"nas últimas {hours} h. A mensagem já não sai.")
     return Verdict(VerdictAction.WAIT, f"Preço verificado há mais de {hours} h: espera por uma "
                                        "recolha que o confirme.")
 
@@ -163,6 +170,13 @@ class Message:
     price: str              # '58 €'
     text: str               # Instagram: the caption; Telegram: the short text (with the link)
     link: str               # the promotion's stored partner link
+    other_fares: tuple[tuple[int, int], ...] = ()
+    original_fares_valid: bool = False   # revalidated against the stored caption's receipts
+
+    @property
+    def quoted_fares(self) -> tuple[tuple[int, int], ...]:
+        """The deal and observation behind the cover, followed by the other dates."""
+        return ((self.deal.id, self.observation.id), *self.other_fares)
 
 
 @dataclass(frozen=True)

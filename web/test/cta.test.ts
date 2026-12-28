@@ -23,6 +23,7 @@ describe("bookingCta", () => {
     expect(cta.note).toBe(airlineNote("Ryanair"));
     expect(cta.note).toContain("site da Ryanair");
     expect(cta.disclosure).toBe(direct);
+    expect(cta.rel).toBe("nofollow noopener");
     // the partner kind is the default and unchanged
     expect(bookingCta(LINK, true, withDirect)).toMatchObject({ note: CTA_NOTE, disclosure: labels.disclosure.site });
     // an export without the direct label (one made before D47) cannot show an airline button honestly

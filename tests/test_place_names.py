@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from escapadinha import i18n_pt as pt
+from escapadinha import site_data
+from escapadinha.models import Route, RouteRules
 from escapadinha.presentation import PhotoCredit, build_deal_view
 from test_captions import deal, observation
 
@@ -82,6 +84,38 @@ def test_the_slides_and_captions_name_a_single_airport_city_by_its_city():
                         origin_city="Lisboa", destination_city="Praga",
                         photo=PhotoCredit.from_photo(None, None), route_airports=("PRG",))
     assert v.arrival_airport == "Praga (PRG)"
+
+
+def test_calendar_label_map_only_infers_an_unambiguous_single_airport():
+    def route(city, airports, dest="PRG", origin="OPO"):
+        return Route(origin, dest, city, "europe", RouteRules(), destination_airports=airports)
+
+    prague = route("Praga", "PRG")
+    labels = site_data._labels([prague, route("Praga", "PRG", origin="LIS")])["airports"]
+    assert labels["PRG"] == {"name": "Praga", "remote": False}
+    for conflicting in [route("Outra", "PRG"), route("Praga", "PRG,XYZ"), route("Outra", "PRG", "XYZ")]:
+        for routes in [[prague, conflicting], [conflicting, prague]]:
+            labels = site_data._labels(routes)["airports"]
+            assert "PRG" not in labels and "XYZ" not in labels
+    assert "PRG" not in pt.AIRPORTS
+
+
+def test_calendar_names_secondary_airports_and_warns_on_long_transfers():
+    labels = site_data._labels([])["airports"]
+    assert labels["GIG"]["name"] == "Galeão" and labels["SDU"]["name"] == "Santos Dumont"
+    assert labels["EWR"]["name"] != labels["JFK"]["name"]
+    assert all(labels[code]["remote"] for code in ("STN", "LTN", "BVA", "MXP", "NRT"))
+    assert not labels["EIN"]["remote"]
+    assert pt.REMOTE_AIRPORTS <= pt.AIRPORTS.keys()
+
+
+def test_every_airport_with_a_transport_note_has_a_name():
+    """D93: a note's heading is a bare code when the airport's code is not its city's (Haneda)
+    and the map has no name for it."""
+    notes = Path(__file__).resolve().parents[1] / "web" / "src" / "lib" / "airport-transport.json"
+    missing = [n["code"] for n in json.loads(notes.read_text("utf-8"))
+               if n["code"] != n["destination"] and n["code"] not in pt.AIRPORTS]
+    assert missing == []
 
 
 def test_a_route_kinds_label_is_true_for_every_member():

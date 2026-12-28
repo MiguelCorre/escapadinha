@@ -27,4 +27,16 @@ describe("promotionLd", () => {
     expect(promotionLd(data, fresh, view, "x")!.offers).toMatchObject({ price: live.offer.price });
     expect(promotionLd(data, { ...live, live: false }, view, "x")).toBeNull();
   });
+
+  it("uses the checked fare's own details even when the price repeats", () => {
+    const detected = { ...live.offer, baggage: true, found_at: "2026-10-30T12:05:00Z" };
+    const current = { ...detected, obs: 12345, baggage: null,
+      found_at: "2026-11-02T10:43:00Z", found_date: "2026-11-02" };
+    const view = promotionView(data, { ...live, offer: detected, latest: current });
+    expect(view.obs).toBe(current.obs);
+    expect(view.priceEur).toBe(detected.price);
+    expect(view.foundAtUtc).toBe(current.found_at);
+    expect(view.baggage).toBeNull();
+    expect(view.summary.after).not.toContain("mala de porão");
+  });
 });

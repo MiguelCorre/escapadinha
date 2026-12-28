@@ -1,0 +1,73 @@
+---
+import data from "virtual:site-data";
+import type { ListItem } from "../lib/content-list";
+import { count } from "../lib/format";
+import Icon from "./Icon.astro";
+import ContentList from "./ContentList.astro";
+
+interface Props { items: ListItem[]; kind: "roteiros" | "dicas" }
+const { items, kind } = Astro.props;
+const guides = kind === "roteiros";
+const options = [...new Set(items.map((item) => guides ? String(item.days) : item.meta).filter(Boolean))]
+  .sort((a, b) => a!.localeCompare(b!, "pt", { numeric: true }));
+const origins = data.origins.origins.filter((o) => items.some((item) => item.flights?.some((f) => f.origin === o.iata)));
+---
+<div data-reading-search>
+  <form hidden role="search" aria-label={`Pesquisar ${kind}`} class="reader-search card">
+    <label class="min-w-0 flex-1">
+      {guides ? "Destino ou palavra-chave" : "Procurar uma dica"}
+      <span class="relative block">
+        <Icon name="search" size={19} class="absolute left-sm top-1/2 -translate-y-1/2 text-accent" />
+        <input type="search" placeholder={guides ? "Cidade, aeroporto, museu…" : "Bagagem, aeroporto, seguro…"} />
+      </span>
+    </label>
+    <label>{guides ? "Duração" : "Tema"}
+      <select data-category>
+        <option value="">{guides ? "Qualquer duração" : "Todos os temas"}</option>
+        {options.map((v) => <option value={v}>{guides ? count(Number(v), "dia", "dias") : v}</option>)}
+      </select>
+    </label>
+    {guides && origins.length > 0 && (
+      <label>Com voo de
+        <select data-origin>
+          <option value="">Todas as partidas</option>
+          {origins.map((o) => <option value={o.iata}>{o.name}</option>)}
+        </select>
+      </label>
+    )}
+    <button type="button" class="inline-flex min-h-11 items-center gap-xs font-semibold text-accent disabled:text-muted" data-reset>
+      <Icon name="reset" size={18} /> Limpar filtros
+    </button>
+  </form>
+  <div class="my-lg flex flex-wrap items-baseline justify-between gap-xs">
+    <p role="status" class="font-semibold" data-one={guides ? "roteiro" : "dica"} data-many={kind}>{count(items.length, guides ? "roteiro" : "dica", kind)}</p>
+    {guides && origins.length > 0 && <p class="text-small text-muted">Voos de ida e volta por pessoa. Vê as datas e o número de noites em cada cartão.</p>}
+  </div>
+  <ContentList items={items} showFlights={guides} />
+</div>
+<script>
+  import { startReadingSearch } from "../lib/reading-search";
+  document.querySelectorAll<HTMLElement>("[data-reading-search]").forEach(startReadingSearch);
+</script>
+<style>
+  .reader-search { flex-wrap: wrap; align-items: end; gap: 1rem; padding: 1.25rem; }
+  .reader-search:not([hidden]) { display: flex; }
+  /* Keep the first card in place while the search module arrives. Without
+     scripting the list starts immediately, with every article available. */
+  @media (scripting: enabled) {
+    @layer base {
+      .reader-search[hidden] { display: flex !important; visibility: hidden; }
+    }
+  }
+  .reader-search label { display: grid; gap: 0.375rem; font-size: 0.9375rem; font-weight: 600; }
+  .reader-search input, .reader-search select {
+    min-height: 3rem; padding: 0.5rem 0.75rem; background: var(--pn-surface); width: 100%; min-width: 0;
+    color: var(--pn-ink); font-size: 1rem; font-weight: 400; border-radius: var(--radius-md);
+    border: 1px solid color-mix(in srgb, var(--pn-ink) 30%, var(--pn-rule));
+  }
+  .reader-search input { padding-inline-start: 2.5rem; }
+  @media (max-width: 57rem) {
+    .reader-search label:first-child { flex-basis: 100%; }
+    .reader-search label { flex: 1 1 12rem; }
+  }
+</style>

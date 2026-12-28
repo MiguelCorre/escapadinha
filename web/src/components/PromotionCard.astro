@@ -1,10 +1,15 @@
 ---
-// Promotion card (design system §4 "Card"): the cover slide's 4:5 thumbnail, route title, price
-// block, arrival airport line. The whole card is one link to the promotion page. On phones the
-// thumbnail sits beside the text so a card stays within one screen.
+// Promotion card (design system §4 "Card", D79): the destination's photo, the route as the title,
+// the price block and the facts we know. The whole card is one link to the promotion page. Live
+// cards lead with the photo (beside the text on phones, so a card stays within one screen);
+// `wide` is the one live promotion of a list, laid out across the page; an expired promotion is a
+// quiet row with its photo in grey.
+import data from "virtual:site-data";
 import type { Promotion } from "../lib/contract";
 import { count } from "../lib/format";
+import { photoOf } from "../lib/photos";
 import { airportLabel, type PromotionView } from "../lib/promotion";
+import DestinationPhoto from "./DestinationPhoto.astro";
 import PriceBlock from "./PriceBlock.astro";
 
 interface Props {
@@ -13,41 +18,55 @@ interface Props {
   /** D53: how many live dates the promotion lists (1: nothing said). */
   dates?: number;
   eager?: boolean;
+  /** The only live promotion of its list: one card across the page. */
+  wide?: boolean;
+  /** On a page about the destination, which shows its photo already: a live card without it. */
+  bare?: boolean;
   /** D60 (the home page): the route's other expired promotions of the window, as a link to the
    * route page; nothing when there are none. */
   more?: { count: number; path: string; days: number } | null;
 }
 
-const { promotion, view, dates = 1, eager = false, more = null } = Astro.props;
-const thumb = promotion.images?.thumb ?? null;
+const { promotion, view, dates = 1, eager = false, wide = false, bare = false, more = null } = Astro.props;
+const photo = photoOf(data, promotion.route.split("-")[1]);
 const arrival = airportLabel(view);
+const facts = [view.airline, view.baggage].filter(Boolean).join(" · ");
 ---
-<article data-deal={view.id} class="relative grid grid-cols-[6.5rem_1fr] border-t-[3px] border-double border-ink bg-surface sm:flex sm:flex-col">
-  <div class="aspect-[4/5] self-start photo-placeholder">
-    {thumb && (
-      <img src={thumb} alt="" width="540" height="675" loading={eager ? "eager" : "lazy"}
-        decoding="async" class="h-full w-full object-cover" />
-    )}
-  </div>
-  <div class="flex flex-1 flex-col gap-xs p-md sm:p-lg">
-    <h3 class="font-display text-title">
-      <a href={view.path} class="text-ink no-underline after:absolute after:inset-0 hover:underline">{view.headline}</a>
-    </h3>
-    <PriceBlock view={view} />
-    {dates > 1 && (
-      <p class="text-small text-muted" data-dates>{dates} datas a este preço ou perto</p>
-    )}
-    {more && more.count > 0 && (
-      <p class="text-small text-muted" data-more-on-route><a href={more.path} class="relative z-10">+ {count(more.count, "promoção", "promoções")} nesta rota nos últimos {more.days} dias</a></p>
-    )}
-    {(view.airline || view.baggage) && (
-      <p class="text-small text-muted" data-flight>{[view.airline, view.baggage].filter(Boolean).join(" · ")}</p>
-    )}
-    {arrival && (
-      <p class="flex flex-wrap items-center gap-x-xs gap-y-2xs text-small text-muted">
-        <span>Chegada: {arrival}</span>
-        {view.remote && <span class="tag tag-warning">longe do centro</span>}
-      </p>
-    )}
-  </div>
-</article>
+{view.live ? (
+  <article data-deal={view.id} class:list={["card card-hover relative overflow-hidden",
+    bare ? "flex flex-col" : ["grid grid-cols-[7rem_1fr]", wide ? "sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "sm:flex sm:flex-col"]]}>
+    {!bare && <DestinationPhoto photo={photo} eager={eager} class={wide ? "sm:min-h-[20rem]" : "sm:aspect-[3/2]"} />}
+    <div class:list={["flex min-w-0 flex-1 flex-col gap-sm p-md", wide && !bare ? "sm:justify-center sm:p-xl" : "sm:p-lg"]}>
+      <h3 class:list={["font-display", wide && !bare ? "text-title sm:text-headline" : "text-title"]}>
+        <a href={view.path} class="plain-link after:absolute after:inset-0">{view.headline}</a>
+      </h3>
+      <PriceBlock view={view} />
+      {dates > 1 && (
+        <p class="text-small font-semibold text-accent" data-dates>{dates} datas a este preço ou perto</p>
+      )}
+      {(facts || arrival) && (
+        <div class="text-small text-muted">
+          {facts && <p data-flight>{facts}</p>}
+          {arrival && (
+            <p class="flex flex-wrap items-center gap-x-xs gap-y-2xs">
+              <span>Chegada: {arrival}</span>
+              {view.remote && <span class="tag tag-warning">longe do centro</span>}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  </article>
+) : (
+  <article data-deal={view.id} class="card relative flex items-start gap-md p-sm">
+    <DestinationPhoto photo={photo} size="small" class="photo-past" />
+    <div class="min-w-0 flex-1">
+      <h3 class="font-semibold"><a href={view.path} class="plain-link after:absolute after:inset-0">{view.headline}</a></h3>
+      <PriceBlock view={view} size="row" />
+      {facts && <p class="text-small text-muted" data-flight>{facts}</p>}
+      {more && more.count > 0 && (
+        <p class="text-small" data-more-on-route><a href={more.path} class="relative z-10 inline-flex min-h-6 items-center">+ {count(more.count, "promoção", "promoções")} nesta rota nos últimos {more.days} dias</a></p>
+      )}
+    </div>
+  </article>
+)}

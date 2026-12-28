@@ -26,7 +26,7 @@ export function renderTokensCss(tokens) {
   for (const [name, value] of Object.entries(tokens.colors)) theme.push(`  --color-${name}: ${value};`);
   theme.push("  --font-*: initial;");
   // The stacks themselves (family + fallbacks from tokens.json, plus metric-matched fallbacks) are
-  // emitted by Astro's Fonts API as --pn-font-<role> (astro.config.ts).
+  // emitted by Astro's Fonts API as --pn-font-<role> (astro.config.ts); `ui` below.
   for (const name of Object.keys(tokens.fontFamily)) theme.push(`  --font-${name}: var(--pn-font-${name});`);
   theme.push("  --text-*: initial;");
   for (const [name, [size, opts]] of Object.entries(tokens.fontSize)) {
@@ -39,8 +39,11 @@ export function renderTokensCss(tokens) {
   for (const [name, value] of Object.entries(tokens.borderRadius)) theme.push(`  --radius-${name}: ${value};`);
   theme.push("  --shadow-*: initial;");
   for (const [name, value] of Object.entries(tokens.boxShadow)) theme.push(`  --shadow-${name}: ${value};`);
-  theme.push("  --container-page: 70rem;", "  --container-measure: 68ch;");
+  theme.push("  --container-page: 76rem;", "  --container-measure: 64ch;");
 
+  // The interface's stack is the device's own fonts (D79): no file, so Astro's Fonts API has
+  // nothing to emit for it and the variable is written here.
+  const system = `  --pn-font-ui: ${tokens.fontFamily.ui.map((f) => (/^[a-z-]+$/i.test(f) ? f : `"${f}"`)).join(", ")};`;
   const photo = Object.entries(tokens.photo).map(([k, v]) => `  --pn-photo-${kebab(k)}: ${v};`).join("\n");
   // The dark palette under fixed names too, for surfaces that are dark in both schemes (the
   // placeholder behind a photo that hasn't loaded).
@@ -57,6 +60,7 @@ export function renderTokensCss(tokens) {
     palette(tokens.themes.light, "  "),
     photo,
     dark,
+    system,
     "}",
     "",
     "@media (prefers-color-scheme: dark) {",

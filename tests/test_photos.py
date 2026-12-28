@@ -3,7 +3,7 @@ import pytest
 import respx
 
 from escapadinha.photos import (
-    SEARCH_URL, PhotoSourceError, PixabayClient, best_url, fetch_photo, search,
+    SEARCH_URL, PhotoSourceError, PixabayClient, best_url, fetch_photo, photo_number, search,
 )
 
 HIT = {
@@ -21,11 +21,33 @@ def test_fetch_photo_downloads_and_records_credit(tmp_path):
 
     params = search.calls.last.request.url.params
     assert params["orientation"] == "vertical" and params["image_type"] == "photo"
-    assert (tmp_path / "LON.jpg").read_bytes() == b"jpegbytes"
-    assert photo.file_path == "LON.jpg" and photo.source == "pixabay"
+    assert (tmp_path / "LON-1.jpg").read_bytes() == b"jpegbytes"
+    assert photo.file_path == "LON-1.jpg" and photo.source == "pixabay"
     assert photo.photographer == "ana"
     assert photo.photographer_url == "https://pixabay.com/users/ana-42/"
     assert photo.source_url == HIT["pageURL"]
+
+
+@respx.mock
+def test_a_pin_takes_that_photo_without_a_search(tmp_path):
+    hit = HIT | {"id": 77, "pageURL": "https://pixabay.com/photos/tower-bridge-77/"}
+    call = respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"hits": [hit]}))
+    respx.get(HIT["largeImageURL"]).mock(return_value=httpx.Response(200, content=b"pinned"))
+
+    photo = fetch_photo(PixabayClient("k"), "LON", "London skyline", tmp_path, must="London", pin=77)
+
+    assert call.call_count == 1 and dict(call.calls.last.request.url.params) == {"key": "k", "id": "77"}
+    assert photo.file_path == "LON-77.jpg" and photo_number(photo) == 77
+    assert (tmp_path / "LON-77.jpg").read_bytes() == b"pinned"
+
+
+@pytest.mark.parametrize("hits", [[], [HIT]])            # gone, or an answer with another photo
+@respx.mock
+def test_a_pin_never_becomes_another_photo(tmp_path, hits):
+    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"hits": hits}))
+    with pytest.raises(PhotoSourceError, match="no photo 77"):
+        fetch_photo(PixabayClient("k"), "LON", "London skyline", tmp_path, pin=77)
+    assert not list(tmp_path.iterdir())
 
 
 def test_best_url_prefers_full_hd_when_account_has_it():

@@ -71,10 +71,19 @@ def _flag(front: dict, name: str, where: str) -> bool:
     return value
 
 
+def material(path: Path) -> tuple[dict, str]:
+    """Read the article as text. Never evaluate embedded MDX or component code."""
+    raw = path.read_text("utf-8")
+    match = _FRONT.match(raw)
+    front = (yaml.load(match.group(1), Loader=_Yaml12Loader) if match else None) or {}
+    if not isinstance(front, dict):
+        raise ArticleError(f"{path.name}: expected a front matter mapping")
+    return front, raw[match.end():] if match else raw
+
+
 def read(path: Path, kind: str) -> Article:
     where = f"{kind}/{path.stem}"
-    match = _FRONT.match(path.read_text("utf-8"))
-    front = (yaml.load(match.group(1), Loader=_Yaml12Loader) if match else None) or {}
+    front, _ = material(path)
     listed = front.get("affiliates", [])
     if not isinstance(listed, list) or any(p not in PROGRAMMES for p in listed):
         raise ArticleError(f"{where}: affiliates must be a list of {list(PROGRAMMES)}, "

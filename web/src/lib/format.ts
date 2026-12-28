@@ -4,6 +4,21 @@
 // Every pt-PT word for a date, a price or a trip comes from here: pages and components never
 // spell out month or weekday names themselves. Day arithmetic is dates.ts's.
 import { weekday } from "./dates";
+import type { DepartureTimes, Labels } from "./contract";
+
+interface AirportCity { airports: readonly string[]; city: string }
+
+/** D66. Never substitute the city if the actual landing differs from its single airport. */
+export function airportInfo(names: Labels["airports"], code: string, place?: AirportCity) {
+  return names[code] ?? (place?.airports.length === 1 && place.airports[0] === code
+    ? { name: place.city, remote: false } : undefined);
+}
+
+/** For booking decisions use the real airport, even if a route is marketed by city. */
+export function airportLabel(code: string | null | undefined, names: Labels["airports"], place?: AirportCity) {
+  const known = code && airportInfo(names, code, place);
+  return known ? `${known.name} (${code})` : code || "";
+}
 
 export const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
   "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -34,6 +49,11 @@ export function eurParts(amount: number): EurParts {
 /** 49 -> "49 €", 49.5 -> "49,50 €", 1299 -> "1299 €" (no-break space before the sign). */
 export function eur(amount: number): string {
   return eurParts(amount).text;
+}
+
+/** Bag input is exact to hundredths of a centimetre or kilogram. */
+export function measurement(hundredths: number, unit: "cm" | "kg"): string {
+  return String(hundredths / 100).replace(".", ",") + NBSP + unit;
 }
 
 /** i18n_pt.eur with a plain space ("58 €"), as the pipeline writes the recheck's reasons. */
@@ -93,6 +113,11 @@ export function numericDayMonth(iso: string): string {
   return `${d}/${m}`;
 }
 
+/** Time in UTC for the seven-day evidence table. Its calendar days are UTC too. */
+export function utcTime(instant: string): string {
+  return new Date(instant).toISOString().slice(11, 16);
+}
+
 /** "2026-11-06" -> "6 de novembro". */
 export function dayMonth(iso: string): string {
   const { m, d } = parts(iso);
@@ -146,12 +171,13 @@ const LISBON = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-/** "há 20 min", "há 1 h 05", "há 3 dias": how long before `now` a UTC instant was. Never
- * negative (a clock ahead of ours reads "há 0 min"). */
+/** Time elapsed before `now`. Same thresholds as i18n_pt.time_ago, even with clock skew. */
 export function timeAgo(utc: string, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(utc)) / 60_000));
+  if (minutes === 0) return "há menos de 1 min";
   if (minutes < 60) return `há ${minutes} min`;
   const hours = Math.floor(minutes / 60);
+  if (hours < 48 && minutes % 60 === 0) return `há ${hours} h`;
   if (hours < 48) return `há ${hours} h ${String(minutes % 60).padStart(2, "0")}`;
   return `há ${Math.floor(hours / 24)} dias`;
 }
@@ -174,6 +200,12 @@ export function foundBy(own: boolean, airline: string | null): string {
 export function lisbonTimestamp(utc: string): string {
   const p = Object.fromEntries(LISBON.formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
   return `${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute}`;
+}
+
+/** The first whole Lisbon minute at or after a UTC instant: a time to come back at is never too
+ * early (i18n_pt.lisbon_from). */
+export function lisbonFrom(utc: Date): string {
+  return lisbonTimestamp(new Date(utc.getTime() + 59_999).toISOString());
 }
 
 /** The definite article a place name takes in a sentence (origins.json and, D66,
@@ -261,11 +293,11 @@ export function survivalText(sourceLabel: string, confidencePt: string | null, g
 }
 
 /** The live promotion pages' line (#79, D56, `promotions.json` `outcomes`): "Das últimas 36
- * promoções que publicámos, 28% ainda estavam disponíveis 24 horas depois." Honest urgency: a
+ * promoções aprovadas, 28% ainda estavam ativas 24 horas depois." Track expiry, not seat inventory: a
  * rate, a count and hours, never a price, no countdown. */
 export function publishedText(approvedN: number, stillValidPct: number, hours: number): string {
-  return `Das últimas ${integer(approvedN)} promoções que publicámos, ${stillValidPct}% ainda estavam `
-    + `disponíveis ${hours} horas depois.`;
+  return `Das últimas ${integer(approvedN)} promoções aprovadas, ${stillValidPct}% ainda estavam `
+    + `ativas ${hours} horas depois.`;
 }
 
 /** The price verdict's words (D58, src/lib/price-insight.ts): ("baixo", "2026-12") →
@@ -282,6 +314,11 @@ export function count(n: number, singular: string, plural: string): string {
 
 export function nights(n: number): string {
   return count(n, "noite", "noites");
+}
+
+/** Departure times as quoted, distinct from the UTC capture and price update times. */
+export function flightTimes(times?: DepartureTimes): string | null {
+  return times ? `Ida às ${times[0]} · Volta às ${times[1]}` : null;
 }
 
 /** The baggage line (D43): true -> "com mala de porão incluída", false -> "sem mala de porão"

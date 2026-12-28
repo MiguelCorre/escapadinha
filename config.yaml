@@ -19,10 +19,18 @@ collector:
   months_ahead: 3
   daily_months_ahead: 6
   daily_pass_hour: 6
-  # The day's pass asks daily_months_ahead only of the routes ranked up to here by demand
-  # (Eurostat passengers, D45); the rest get months_ahead. With no demand data stored (the
-  # dataset was never fetched) every route gets the far months.
+  # Reserve months 4–6 for these busiest routes (Eurostat, D45). Without demand data
+  # every route still gets the far months. Neither setting changes the 550/minute cap.
   deep_routes: 80
+  # Also include up to this many other active routes with fares found on at least 7 of the
+  # last 30 days in months 1–3. At most 180 additional tasks per daily pass, none on regular runs.
+  extra_deep_routes: 60
+  # On the daily pass only, check dormant domestic routes in the regular months.
+  # At most 20 routes x 3 months a day. Only a fresh eligible answer can reopen one.
+  domestic_recovery_routes: 20
+  # When only the airline has quoted for 30 days, space completed empty cache
+  # checks. A failed request, a pending promotion or the daily pass takes priority.
+  empty_cache_hours: 6
   limit_per_request: 100      # max offers returned per route/month call
   market: pt                  # prices found on the Portuguese Aviasales market
   booking_base: https://www.aviasales.pt   # links open in euros, 24h clock (UI text is English)
@@ -44,12 +52,41 @@ collector:
 airlines:
   ryanair:
     enabled: true
-    max_requests_per_run: 20    # ~960 requests a day at 48 runs, as before D81: every pair-month every hour or two
+    max_requests_per_run: 20    # Includes extra pages. No increase to the request budget.
+    rotation_tasks: 90          # 18 nonstop groups × 5 months in the December audit.
     pairs_per_request: 24       # D81: airports in one request; the answer is cut in pages past some number
     requests_per_minute: 20
     blocked_hours: 24
     lookback_days: 90           # offers this old name the pairs (origin, destination airport)
-    answer_hours: 6             # D69: a pair-month's newest answer stays a price of now this long (a rotation takes 1-2 h, D81)
+    # D96. Airport pairs verified in the airline's fare finder, never prices.
+    # Only while recent, on an existing route, inside a group with spare capacity.
+    # A dormant route waits for a new eligible answer before it can return to the site.
+    checked_on: "2026-12-27"
+    checked_airports:
+      FAO-BCN: BCN
+      FAO-BFS: BFS
+      FAO-CPH: CPH
+      FAO-CWL: CWL
+      FAO-DUS: NRN
+      FAO-EXT: EXT
+      FAO-FKB: FKB
+      FAO-FRA: HHN
+      FAO-GLA: PIK
+      FAO-KIR: KIR
+      FAO-LBA: LBA
+      FAO-LPL: LPL
+      FAO-MAD: MAD
+      FAO-MAN: MAN
+      FAO-MRS: MRS
+      FAO-NOC: NOC
+      FAO-NQT: EMA
+      FAO-RAK: RAK
+      FAO-ROM: FCO
+      FAO-WAW: WMI
+      OPO-BHX: BHX
+      OPO-CCF: CCF
+      OPO-TUF: TUF
+    answer_hours: 6             # D69: maximum age. The D94 model reached all 90 tasks in 150 min.
     every_price_days: 14        # D81: days before this keep each trip's cheapest price of the day only
 
 # The browser probe on Miguel's PC (DECISIONS D48, D49, docs/runbooks/sonda.md): Google Flights
@@ -95,6 +132,7 @@ detector:
   reflag_margin_eur: 2
   max_deals_per_route: 1     # per collection run, cheapest qualifying offers first
   max_offer_age_days: 3      # candidates: prices found in the last N days; older days = baseline
+  max_unchecked_hours: 6     # An outage cannot keep an unverified promotion live indefinitely.
   # Confidence in a typical low (D44): low = below the maturity gate above; high = at least
   # confidence.high_days daily lows spread by at most high_max_cv (coefficient of variation of
   # the daily lows; 0.20 is the median route-month, 0.34 the 90th percentile); medium otherwise.
@@ -422,7 +460,8 @@ site:
   # Aviasales search form on route and destination pages (D34): the script src from Travelpayouts'
   # widget constructor (docs/runbooks/search-widget.md). null: no widget.
   search_widget: "https://tpwgts.com/content?currency=eur&trs=585209&shmarker=789000&show_hotels=false&powered_by=true&locale=pt&searchUrl=www.aviasales.pt%2Fsearch&primary_override=%2332a8dd&color_button=%2332a8dd&color_icons=%2332a8dd&dark=%23262626&light=%23FFFFFF&secondary=%23FFFFFF&special=%23C4C4C4&color_focused=%2332a8dd&border_radius=0&plain=false&origin=LIS&promo_id=7879&campaign_id=100"
-  max_new_links_per_build: 300                # new low-price links per run, export + build (<= 900: API 100 req/min)
+  max_new_links_per_build: 300                # shared per run, export + build (<= 900: API 100 req/min)
+  max_new_calendar_links_per_run: 50          # within the above ceiling, after discounts and destination links
   # Website data contract v1 (DECISIONS D27, contract/site/v1): `export site-data` output and
   # the row cap per origin's low-price file (biggest discounts kept; ~160 bytes per row).
   data_dir: web/src/data                      # read by the Astro build in web/ (D35, git-ignored)
@@ -462,7 +501,8 @@ review:
     min_confidence: medium     # Miguel, 2026-10-26 (D46 addendum): the typical low past the maturity gate (D44); high = confidence.high_days daily lows with CV <= high_max_cv
     require_new_low: true      # below everything seen for the route-month (new_low_margin)
     direct_only: true          # nonstop both ways
-    max_found_age_hours: 48    # when the exact found time is known (GraphQL, D43)
+    require_airline_history: true  # Also require min_baseline_days on the airline's airport-month.
+    max_found_age_hours: 48    # Exact time, else the start of the source's UTC day.
 
 # Posting queue (DECISIONS D32): approving a promotion queues an Instagram post at the next free
 # daily slot (Lisbon time, at most max_per_day a day) and a Telegram post at once; every run
@@ -585,3 +625,81 @@ photos:
     CUN: Cancun beach Mexico
     ALC: Alicante coast harbor
     ANK: Anitkabir Ankara
+  # The photo chosen by hand for a destination (D80): its Pixabay number, the end of the
+  # photo's page URL (https://pixabay.com/photos/<number>/). It wins over the search and
+  # `queries`. To swap a photo, change its number here: the next run fetches it, also for a
+  # destination with dormant routes only. `null` = Pixabay has no true photo of the place, so
+  # it shows none (the site draws its placeholder). Reviewed on 2026-12-21, all 160 of them.
+  pins:
+    # Wrong place, or no recognisable place
+    FNC: 3104494    # Funchal
+    NAP: 5218565    # Naples
+    BUH: 917369     # Bucharest
+    ORK: 2199757    # Cork
+    GDN: 2939799    # Gdansk
+    RMO: 242451     # Chisinau
+    DLE: 230383     # Dole
+    BRS: 2647464    # Bristol
+    DUS: 1021013    # Dusseldorf
+    LPA: 7725783    # Las Palmas
+    LYS: 3598618    # Lyon
+    OVD: 6467851    # Asturias
+    XCR: 5155234    # Chalons-en-Champagne
+    BOD: 2732597    # Bordeaux
+    PDL: 3595382    # Ponta Delgada
+    TER: 3984917    # Terceira
+    HOR: 4365642    # Horta
+    PIX: 6709531    # Pico Island
+    SID: 2850434    # Sal
+    PXO: 3615664    # Porto Santo
+    FKB: 3257296    # Karlsruhe
+    RIO: 809756     # Rio de Janeiro
+    # Too dark, or night only
+    BCN: 4940349    # Barcelona
+    ALC: 4748224    # Alicante
+    ATH: 7836973    # Athens
+    SAO: 2278497    # Sao Paulo
+    TNG: 5887617    # Tangier
+    STR: 2109990    # Stuttgart
+    CUN: 2058564    # Cancun
+    CMN: 108673     # Casablanca
+    MLA: 4034472    # Malta
+    WAW: 934547     # Warsaw
+    YTO: 7432218    # Toronto
+    # Colourless, or badly cropped at 4:5 or 1:1
+    BER: 204772     # Berlin
+    FLR: 2112279    # Florence
+    NTE: 4910942    # Nantes
+    EIN: 1816246    # Eindhoven
+    BRU: 1539513    # Brussels
+    BEG: 4583965    # Belgrade
+    LIS: 8275994    # Lisbon
+    TRN: 6808827    # Turin
+    MIA: 4783309    # Miami
+    # Same faults on destinations with dormant routes only (their pages stay online)
+    AGA: 4440131    # Agadir
+    TUF: 1143657    # Tours
+    LCG: 1240351    # La Coruna
+    LRH: 77193      # La Rochelle
+    SMA: 3296979    # Santa Maria
+    ALG: 5822638    # Algiers
+    BLL: 943494     # Billund
+    NOC: 176256     # Knock
+    CVU: 9725453    # Corvo Island
+    FLW: 10389113   # Flores Island (Azores)
+    DSA: 341532     # Doncaster
+    HAJ: 328994     # Hannover
+    LBA: 4439151    # Leeds
+    SOU: 4526920    # Southampton
+    MAH: 4910753    # Menorca
+    BOH: 3990633    # Bournemouth
+    CCF: 526189     # Carcassonne
+    CWL: 3854143    # Cardiff
+    TUN: 1240602    # Tunis
+    PMO: 686207     # Palermo
+    LDY: 734963     # Derry
+    # No photo of the place on Pixabay: today's shows another city, or another island
+    EBU: null       # St Etienne
+    BVE: null       # Brive-La-Gaillarde
+    RDZ: null       # Rodez
+    GRW: null       # Graciosa Island

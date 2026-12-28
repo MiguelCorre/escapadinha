@@ -1,0 +1,25 @@
+---
+// The wave pavement between two full-width areas (D79): `from` is the colour above, which thins
+// out in waves into `to`, the colour below. An ornament: hidden from assistive technology.
+import { waves } from "../lib/calcada";
+
+interface Props {
+  /** Unique on the page: the SVG pattern's id. */
+  id: string;
+  from: "hero" | "bg";
+  to: "hero" | "bg";
+}
+
+const { id, from, to } = Astro.props;
+const { width, height, paths } = waves();
+const ink = { hero: "text-hero", bg: "text-bg" };
+const paper = { hero: "bg-hero", bg: "bg-bg" };
+---
+<svg class:list={["block w-full", ink[from], paper[to]]} height={height} aria-hidden="true" focusable="false" data-calcada>
+  <defs>
+    <pattern id={id} width={width} height={height} patternUnits="userSpaceOnUse">
+      {paths.map((d) => <path d={d} fill="currentColor" />)}
+    </pattern>
+  </defs>
+  <rect width="100%" height={height} fill={`url(#${id})`} />
+</svg>

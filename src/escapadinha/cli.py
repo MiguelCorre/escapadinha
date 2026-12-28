@@ -98,6 +98,8 @@ def _collect():
                   f"{summary.n_requests} requests · {summary.n_observations} offers "
                   f"({summary.n_new} new, {summary.n_repeated} seen before) · "
                   f"archive {summary.archive_key or '[red]missing[/]'}")
+    if summary.reactivated:
+        console.print(f"  Reactivated from domestic fares: {', '.join(summary.reactivated)}")
     for err in summary.errors:
         console.print(f"  [red]✗[/] {err}")
     dormant = pipeline.run_dormancy(ctx, conn, summary)
@@ -476,7 +478,7 @@ def _print_discovery(ctx, result: pipeline.Discovery, dry_run: bool = False) -> 
     for key, outcome in result.photos:
         console.print(f"  foto {key}: {outcome}")
     if result.photos_missing:
-        console.print(f"  [dim]{result.photos_missing} destinos ainda sem foto "
+        console.print(f"  [dim]{result.photos_missing} destinos com foto ainda por buscar "
                       f"(cada recolha busca até {ctx.config.photos.max_per_run}).[/]")
 
 
@@ -484,7 +486,8 @@ def _print_discovery(ctx, result: pipeline.Discovery, dry_run: bool = False) -> 
 def photos_fetch(
     dest: Annotated[str | None, typer.Option(help="Only this destination key, e.g. LON")] = None,
     force: Annotated[bool, typer.Option(help="Replace an already cached photo")] = False,
-    pick: Annotated[int, typer.Option(help="Use the N-th search result (0 = first)")] = 0,
+    pick: Annotated[int, typer.Option(help="Use the N-th search result (0 = first); "
+                                             "a photo pinned in config wins")] = 0,
 ) -> None:
     """Download and cache one photo per destination with its photographer credit."""
     ctx, conn = _ctx()
@@ -654,14 +657,15 @@ def _site_build(until: float | None):
     pages = ", ".join(f"{n} {kind}" for kind, n in sorted(summary.pages.items()))
     console.print(f"Site built in [bold]{node.dist_dir(ctx)}[/] in {summary.seconds} s"
                   + (" (npm ci ran)" if summary.installed else "") + f": {pages}; "
-                  f"{summary.images} promotion images, {summary.redirects} redirects, "
+                  f"{summary.images} promotion images, {summary.photos} destination photos, "
+                  f"{summary.redirects} redirects, "
                   f"{summary.size_bytes / 1_000_000:.1f} MB")
     for skipped in summary.skipped_redirects:
         console.print(f"  [yellow]![/] redirect left out: {escape(skipped)}")
     for warning in summary.warnings:
         console.print(f"  [yellow]![/] {escape(warning)}")
     for path in summary.missing_images:
-        console.print(f"  [yellow]![/] image missing (slides not rendered or stored): {path}")
+        console.print(f"  [yellow]![/] image missing (slides or photo not made or stored): {path}")
     site = ctx.config.site
     if not site.on_final_domain:
         console.print(f"  [dim]Served at {site.base_url}; final domain {site.domain} not "
@@ -798,7 +802,8 @@ def design_directions(
 
 
 def routes_upkeep() -> None:
-    """Monthly discovery when due, else photos for destinations still without one.
+    """Monthly discovery when due, else photos for destinations still without one or whose photo
+    is not the one pinned in config (D80).
     A failure here (an API, or the object store a new photo is mirrored to) is reported and
     never stops the collection."""
     ctx, conn = _ctx()
@@ -811,7 +816,7 @@ def routes_upkeep() -> None:
         for key, outcome in done:
             console.print(f"  foto {key}: {outcome}")
         if done and missing:
-            console.print(f"  [dim]{missing} destinos ainda sem foto.[/]")
+            console.print(f"  [dim]{missing} destinos com foto ainda por buscar.[/]")
     except (TravelpayoutsError, PhotoSourceError, httpx.HTTPError, ValueError,
             *STORE_ERRORS) as exc:
         console.print(f"[yellow]Descoberta de rotas falhou, a recolha continua:[/] {exc}")
@@ -1119,13 +1124,14 @@ def _rerender_stale() -> str | None:
             f"(deals {', '.join(str(d.id) for _, d in again)})")
 
 
-def _render(report: list[str]) -> bool:
+def _render(report: list[str], *, new_deals: bool = True) -> bool:
     """The full path's render of the new deals, then of the site's deals whose slides show
     another price than their page (D66). A render that raised (no browser on the runner, D64)
     is one red line in the report and False: the deals stay unrendered (so not approved and not
     public) or keep their old slides, and the site is still exported, built and deployed."""
     try:
-        render_deals()
+        if new_deals:
+            render_deals()
         again = _rerender_stale()
         if again:
             console.print(again)
@@ -1147,29 +1153,36 @@ def _pipeline_steps(render: bool, full: bool, report: list[str]) -> None:
                   f"{summary.n_observations} offers ({summary.n_new} new)"
                   + (f", {len(summary.errors)} failed" if summary.errors else ""))
     _warn_if_daily_pass_missed(report)
-    if summary.status == "failed":           # every request failed: the run fails (exit 1)
-        raise typer.Exit(1)
+    degraded = summary.degraded
+    if degraded:
+        report.append("Cache unavailable or interrupted: checking expiry and airline prices only")
     report.append(_airlines())               # the airlines' own fares (D47): never fails the run
     report.append(_probe_import())           # the PC probe's results (D48): never fails the run
     recheck_cmd()
-    detect()
+    # Even during a complete outage an airline can return real prices. The failed
+    # run id is a lower bound, never evidence, including on the very first run.
+    detect(run_id=summary.run_id)
     report.append(_probe_wanted())           # what the PC probe searches next (D48): never fails the run
-    report.append(_enrich())                 # baggage and agency (D43): never fails the run
-    report.append(_special_offers())         # Aviasales' second opinion (D46): never fails the run
-    publish_due()                            # every run: posting never waits for a full path (D32)
+    if not degraded:
+        report.append(_enrich())             # baggage and agency (D43): never fails the run
+        report.append(_special_offers())     # Aviasales' second opinion (D46): never fails the run
+        publish_due()                        # no dependency on the site's full path (D32)
     ctx, conn = _ctx()
-    decision = run_path.decide(ctx, conn, force=full)
+    decision = run_path.decide(ctx, conn, force=full, degraded=degraded)
     console.print(f"Path: {decision.name} ({decision.reason})")
     report.append(f"Path: {decision.name} ({decision.reason})")
     if not decision.full:
+        if degraded:
+            raise typer.Exit(1)
         return
     until = node.deadline()                  # one budget for the full path's Node commands (D35)
     uploaded = pipeline.mirror_local_files(ctx, conn)     # what a runner lacks (D25)
     if uploaded:
         console.print(f"{len(uploaded)} local files uploaded to the object store.")
-    rendered = not render or _render(report)     # a failed render never stops the site (D64)
-    report.extend(_auto_approve())           # D46: what passes the rules goes live in this deploy
-    export = _export_site_data(None, new_links=True)   # → web/src/data (site.data_dir)
+    rendered = not render or _render(report, new_deals=not degraded)
+    if not degraded:
+        report.extend(_auto_approve())       # D46: what passes the rules goes live in this deploy
+    export = _export_site_data(None, new_links=not degraded)
     if _site_build(until).installed:             # the Astro site → web/dist (D35)
         _github_output("npm_ci", "true")         # the workflow saves npm's cache (D35)
     if _site_configured(ctx):
@@ -1178,7 +1191,9 @@ def _pipeline_steps(render: bool, full: bool, report: list[str]) -> None:
         console.print("[dim]Site not deployed: Cloudflare keys not set in .env[/]")
     if not rendered:                         # the run fails and records no full path: the next
         raise typer.Exit(1)                  # run takes it again and renders (D64)
-    run_path.record_full_path(ctx, conn, export)   # what was exported, built and deployed
+    run_path.record_full_path(ctx, conn, export, degraded=degraded)
+    if degraded:                            # still a failed job, after the safety update
+        raise typer.Exit(1)
 
 
 def _duration(seconds: float) -> str:

@@ -491,10 +491,10 @@ def test_the_message_link_shows_wherever_the_promotions_posts_do(ctx, bot, monke
     send(ctx, conn, APPLIED)
     link = "https://t.me/pontonomada_promos/42"
     out = cli(ctx, monkeypatch, "queue", "list")                  # the Instagram post still to go
-    assert (f"Instagram deal {deal_id} Lisboa → Londres 58 € 01/12/2026 às 09:00 · agendada · "
+    assert (f"Instagram deal {deal_id} Lisboa → Londres (Gatwick) 58 € 01/12/2026 às 09:00 · agendada · "
             f"Telegram: {link}") in out
     out = cli(ctx, monkeypatch, "queue", "list", "--all")
-    assert (f"Telegram deal {deal_id} Lisboa → Londres 58 € 01/12/2026 às 07:00 · publicada "
+    assert (f"Telegram deal {deal_id} Lisboa → Londres (Gatwick) 58 € 01/12/2026 às 07:00 · publicada "
             f"(telegram) · {link}") in out
     price_api(58)
     out = cli(ctx, monkeypatch, "deal", "check", str(deal_id))

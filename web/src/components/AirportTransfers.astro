@@ -1,0 +1,36 @@
+---
+import data from "virtual:site-data";
+import { airportLabel } from "../lib/format";
+import { transportId, travelOptions } from "../lib/airport-transport";
+import Icon from "./Icon.astro";
+
+interface Props { destination: string; codes: string[] }
+const { destination, codes } = Astro.props;
+const options = travelOptions(destination, codes);
+const place = data.destinations.destinations.find((d) => d.code === destination);
+---
+{options.length > 0 && (
+  <section class="mt-3xl" aria-labelledby="titulo-transportes" data-transfers>
+    <h2 class="section-title" id="titulo-transportes">Sair do aeroporto</h2>
+    <p class="mt-xs max-w-measure text-muted">Antes de reservar, soma o transporte de ida e volta e confirma se ainda há ligação quando saíres do terminal.</p>
+    <ul class:list={["mt-md grid gap-md", options.length > 1 ? "md:grid-cols-2" : "max-w-measure",
+      options.length === 3 && "lg:grid-cols-3"]}>
+      {options.map((option) => (
+        <li class="card flex flex-col gap-xs p-md sm:p-lg" id={transportId(option)} tabindex="-1" data-transport={option.code}>
+          <h3 class="flex items-center gap-xs font-display text-title">
+            <Icon name="pin" size={22} class="shrink-0 text-accent" />
+            {airportLabel(option.code, data.labels.airports, place)}
+          </h3>
+          <p>{option.tip}</p>
+          <a class="mt-auto inline-flex min-h-11 items-center gap-xs self-start text-small font-semibold"
+            href={option.url} rel="noopener noreferrer" target="_blank">
+            <span>Consultar {option.source} <span aria-hidden="true">↗</span><span class="sr-only"> (abre num novo separador)</span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+<style>
+  [data-transport]:target { outline: 2px solid var(--pn-accent); outline-offset: 3px; }
+</style>

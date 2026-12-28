@@ -3,8 +3,8 @@
 // (traveller) kept apart from our check (D10, D11).
 import type { Offer, Promotion, SiteData } from "./contract";
 import {
-  baggageText, dateRange, discountParts, eur, eurParts, foundAt, foundBy, lisbonTimestamp, monthName, nights, numericDate,
-  shortDate, type DiscountParts, type EurParts,
+  airportInfo, baggageText, dateRange, discountParts, eur, eurParts, foundAt, foundBy, lisbonTimestamp, monthName, nights, numericDate,
+  eurPlain, shortDate, type DiscountParts, type EurParts,
 } from "./format";
 
 export interface Place {
@@ -22,8 +22,7 @@ export interface Place {
  * never a bare code there. Python's twin: `i18n_pt.airport_label(…, sole_of=)`. */
 export function arrivalAirport(data: SiteData, code: string, airports: readonly string[],
   city: string): { name: string; remote: boolean } | undefined {
-  return data.labels.airports[code]
-    ?? (airports.length === 1 && airports[0] === code ? { name: city, remote: false } : undefined);
+  return airportInfo(data.labels.airports, code, { airports, city });
 }
 
 export function place(data: SiteData, offer: Offer): Place {
@@ -79,14 +78,14 @@ export interface PromotionView extends Place {
   datesProse: string;         // "9 a 11 de dezembro"
   nights: string;             // "2 noites"
   airline: string | null;
+  airlineCode: string | null; // of the fare shown, as its baggage: a recheck can name it first
   stops: string | null;
   baggage: string | null;     // "sem mala de porão"; null when unknown (no line, D43)
   foundOn: string | null;     // "12/10/2026 às 13:05" (D59) or "12/10/2026": when a traveller found the price
   foundAtUtc: string | null;  // the exact instant behind it (data-found-at for "há x h"), when known
   foundBy: string;            // "Encontrado por um viajante a", or the airline's own update (D70)
   checkedAt: string;          // ours: last recheck, else first fetch, Lisbon time ("verificado a")
-  expiredReason: string | null;
-  expiredObs: number | null;  // the observation behind the price in the reason
+  expiredReason: { text: string; obs?: number }[] | null;
   /** The one-line summary deals sites lead with (D46): "Voos diretos por 69 € ida e volta, com a
    * Ryanair, sem mala de porão." The price sits between `before` and `after`, so the page can put
    * it on its data-obs. `after` ends with the full stop. */
@@ -156,8 +155,24 @@ export function promotionDates(data: SiteData, lead: Promotion): Promotion[] {
   return lead.promotion.dates.map((id) => byId.get(id)).filter((p): p is Promotion => p !== undefined);
 }
 
+/** Only the checked fare belongs to the last observation. A typical low that
+ * follows it is the deal's historical reference, even if both amounts coincide. */
+export function expiryParts(expired: Promotion["expired"]): PromotionView["expiredReason"] {
+  if (!expired?.reason) return null;
+  const { reason, latest } = expired;
+  const match = /\d+(?:,\d{1,2})?[  ]?€/.exec(reason);
+  if (!latest || !match || match[0].replace(" ", " ") !== eurPlain(latest.price)) return [{ text: reason }];
+  return [
+    { text: reason.slice(0, match.index) },
+    { text: match[0], obs: latest.obs },
+    { text: reason.slice(match.index + match[0].length) },
+  ];
+}
+
 export function promotionView(data: SiteData, p: Promotion): PromotionView {
-  const o = p.offer;
+  // Keep the baggage and the time a price was found tied to that price.
+  // D53 exports carried only the price and id, without this extra evidence.
+  const o = p.live && p.latest && "departure" in p.latest ? p.latest : p.offer;
   const where = place(data, o);
   const airline = o.airline ? data.labels.airlines[o.airline] ?? o.airline : null;
   const baggage = baggageText(o.baggage, p.link_kind === "airline");
@@ -182,14 +197,14 @@ export function promotionView(data: SiteData, p: Promotion): PromotionView {
     datesProse: dateRange(o.departure, o.return),
     nights: nights(o.nights),
     airline,
+    airlineCode: o.airline,
     stops: stops(o),
     baggage,
     foundOn: foundAt(o.found_at, o.found_date),
     foundAtUtc: o.found_at ?? null,
     foundBy: foundBy(p.link_kind === "airline", p.seller ?? airline),
     checkedAt: lisbonTimestamp(p.checked_at),
-    expiredReason: p.expired?.reason ?? null,
-    expiredObs: p.expired?.latest?.obs ?? null,
+    expiredReason: expiryParts(p.expired),
     summary: summaryParts({ ...o, price: shown.price }, airline, baggage),
     routesLine: routesLine(where),
     publishedOn: p.approved_at ? lisbonTimestamp(p.approved_at) : null,

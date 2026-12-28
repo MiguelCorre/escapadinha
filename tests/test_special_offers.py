@@ -98,6 +98,15 @@ def test_a_deal_is_on_the_list_when_city_or_airport_dates_and_price_agree():
     assert graphql.special_offer_for(obs(), []) is None
 
 
+def test_a_special_discount_cannot_cross_carriers_or_airports_in_the_same_city():
+    rows = [special_row(main_airline="TP"), special_row(origin_airport_iata="OPO"),
+            special_row(destination_airport_iata="PXO"), special_row(number_of_changes=1)]
+    offers = graphql.parse_response({"data": {"special_offers_round_trip": rows}},
+                                    graphql.SPECIAL_OFFERS_FIELD)
+    assert len(offers) == 4
+    assert graphql.special_offer_for(obs(), offers) is None
+
+
 # --- the run step -----------------------------------------------------------------------------
 
 def mock_special(rows_by_origin: dict[str, list[dict]]):
@@ -193,8 +202,10 @@ def test_the_local_page_says_how_long_ago_and_what_aviasales_thinks(ctx):
 
 def test_time_ago_in_pt_pt():
     ago = i18n_pt.time_ago
+    assert ago(NOW - timedelta(seconds=59), NOW) == "há menos de 1 min"
+    assert ago(NOW - timedelta(hours=1), NOW) == "há 1 h"
     assert ago(NOW - timedelta(minutes=20), NOW) == "há 20 min"
     assert ago(NOW - timedelta(hours=1, minutes=5), NOW) == "há 1 h 05"
     assert ago(NOW - timedelta(hours=47, minutes=59), NOW) == "há 47 h 59"
     assert ago(NOW - timedelta(days=3, hours=2), NOW) == "há 3 dias"
-    assert ago(NOW + timedelta(minutes=5), NOW) == "há 0 min"
+    assert ago(NOW + timedelta(minutes=5), NOW) == "há menos de 1 min"

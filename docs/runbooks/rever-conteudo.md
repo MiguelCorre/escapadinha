@@ -1,25 +1,27 @@
 # Rever roteiros e dicas antes de publicar
 
 Guia passo a passo para o Miguel (issue #19, decisões D33 e D37). Os roteiros e as dicas são
-ficheiros MDX em `web/src/content/itineraries/` e `web/src/content/tips/`. Os rascunhos do Claude
-chegam sempre com `reviewed: false`: o site não os constrói nem os lista, e só aparecem no
-servidor local, com o aviso "Rascunho". Só tu mudas um ficheiro para `reviewed: true`.
+ficheiros MDX em `web/src/content/itineraries/` e `web/src/content/tips/`. Os rascunhos
+chegam sempre com `reviewed: false` e só aparecem no servidor de desenvolvimento, com o aviso
+"Rascunho". Ficam de fora da pesquisa pública, das partilhas e
+dos PDF. Só tu mudas um ficheiro para `reviewed: true`.
 
-## Rascunhos à espera de revisão (#19)
+## Rascunhos à espera de revisão em 27 de dezembro de 2026
 
-| Ficheiro | Página no servidor local |
-|---|---|
-| `itineraries/barcelona-em-3-dias.mdx` | `/roteiros/barcelona-em-3-dias/` |
-| `itineraries/paris-em-4-dias.mdx` | `/roteiros/paris-em-4-dias/` |
-| `itineraries/roma-em-3-dias.mdx` | `/roteiros/roma-em-3-dias/` |
-| `itineraries/madeira-em-3-dias.mdx` | `/roteiros/madeira-em-3-dias/` |
-| `itineraries/sao-miguel-em-3-dias.mdx` | `/roteiros/sao-miguel-em-3-dias/` |
-| `tips/bagagem-de-mao.mdx` | `/dicas/bagagem-de-mao/` |
-| `tips/esim-ou-roaming.mdx` | `/dicas/esim-ou-roaming/` |
-| `tips/seguro-de-viagem.mdx` | `/dicas/seguro-de-viagem/` |
-| `tips/transportes-aeroportos.mdx` | `/dicas/transportes-aeroportos/` |
-| `tips/direitos-dos-passageiros.mdx` | `/dicas/direitos-dos-passageiros/` |
-| `tips/voos-baratos.mdx` (o antigo "guia rápido", #17, ainda sem fontes) | `/dicas/voos-baratos/` |
+| Artigo | Página local | Ponto a confirmar nas fontes do artigo |
+|---|---|---|
+| [Alicante](../../web/src/content/itineraries/alicante-em-2-dias.mdx) | `/roteiros/alicante-em-2-dias/` | Acesso ao castelo e dias de mercado |
+| [Memmingen](../../web/src/content/itineraries/memmingen-em-2-dias.mdx) | `/roteiros/memmingen-em-2-dias/` | Horários da ligação entre o aeroporto e o centro |
+| [Catânia](../../web/src/content/itineraries/catania-em-2-dias.mdx) | `/roteiros/catania-em-2-dias/` | Visitas ao mosteiro e ligação ao aeroporto |
+| [Breslávia](../../web/src/content/itineraries/breslavia-em-2-dias.mdx) | `/roteiros/breslavia-em-2-dias/` | Percurso do autocarro e condições de visita |
+| [Escala com bilhetes separados](../../web/src/content/tips/escala-com-bilhetes-separados.mdx) | `/dicas/escala-com-bilhetes-separados/` | Distinguir a proteção de uma reserva única e as condições de dois bilhetes |
+| [Terminal 2 de Lisboa](../../web/src/content/tips/terminal-2-lisboa.mdx) | `/dicas/terminal-2-lisboa/` | Percurso e horário do transporte entre terminais |
+| [Dubai](../../web/src/content/itineraries/dubai-em-3-dias.mdx) | `/roteiros/dubai-em-3-dias/` | Mantém a decisão D77. Relê os avisos do Portal das Comunidades antes de decidir |
+
+As notas de dezembro abaixo são o registo histórico de cada revisão. Para uma nova
+revisão, começa pelos [passos para abrir os rascunhos](#1-abrir-os-rascunhos-no-browser).
+A data de verificação de um artigo publicado deve corresponder à revisão dos factos.
+Uma nova capa, uma alteração de texto ou a geração de um PDF não muda essa data.
 
 ## Rascunhos de 4 de dezembro de 2026 (D68)
 

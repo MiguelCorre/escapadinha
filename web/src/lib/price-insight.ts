@@ -31,6 +31,7 @@ export interface PriceInsight {
   verdict: Verdict;
   month: string;        // "2026-12"
   typicalLow: number;   // the typical low it was judged against (on data-route)
+  days: number;         // number of distinct daily lows behind the comparison
 }
 
 /** What a page prints for `price` departing on `departure` on `route`, or null (nothing). */
@@ -39,5 +40,5 @@ export function priceInsight(price: number, route: Pick<Route, "months">, depart
   const month = monthOf(route, departure);
   const v = verdict(price, month, det);
   if (!v || !month || month.typical_low == null) return null;
-  return { verdict: v, month: month.month, typicalLow: month.typical_low };
+  return { verdict: v, month: month.month, typicalLow: month.typical_low, days: month.days };
 }

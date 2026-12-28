@@ -22,20 +22,23 @@ const article = destination?.article ?? null;
 const toCity = atPlace("para", { name: route.city, article });
 const reading = tipsForTrip(route.destination, await tips(), TIPS);
 ---
-<section class="mt-2xl max-w-measure" aria-labelledby="titulo-planear" data-plan>
-  <h2 id="titulo-planear" class="font-display text-headline">Planeia a viagem</h2>
+<section class="mt-3xl" aria-labelledby="titulo-planear" data-plan>
+  <h2 id="titulo-planear" class="section-title">Planeia a viagem</h2>
+  <div class="mt-md grid gap-lg lg:grid-cols-2 lg:gap-2xl">
+  <div>
   <ItineraryLink destination={route.destination} city={route.city} article={article} />
-  <ul class="mt-md grid gap-xs">
-    <li><a href={route.path}>Calendário de preços e mínimo habitual por mês nesta rota</a></li>
-    {destination && <li><a href={destination.path}>Voos {toCity} desde todo o país e os melhores meses</a></li>}
-    {origin && <li><a href={origin.path}>Todos os destinos {fromPlace(origin.name, origin.article)}</a></li>}
+  <ul class="rows mt-xs">
+    <li class="py-sm"><a href={route.path}>Calendário de preços e mínimo habitual por mês nesta rota</a></li>
+    {destination && <li class="py-sm"><a href={destination.path}>Voos {toCity} desde todo o país e os melhores meses</a></li>}
+    {origin && <li class="py-sm"><a href={origin.path}>Todos os destinos {fromPlace(origin.name, origin.article)}</a></li>}
   </ul>
+  </div>
   {reading.length > 0 && (
-    <div class="mt-lg" data-trip-tips>
-      <h3 class="label text-muted">Antes de reservar</h3>
-      <ul class="mt-sm grid gap-md">
+    <div data-trip-tips>
+      <h3 class="font-display text-title">Antes de reservar</h3>
+      <ul class="rows mt-xs">
         {reading.map((t) => (
-          <li class="border-t border-rule pt-sm">
+          <li class="py-sm">
             <a class="font-semibold" href={t.path}>{t.title}</a>
             <p class="mt-2xs text-small text-muted">{t.description}</p>
           </li>
@@ -43,4 +46,5 @@ const reading = tipsForTrip(route.destination, await tips(), TIPS);
       </ul>
     </div>
   )}
+  </div>
 </section>

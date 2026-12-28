@@ -1,0 +1,61 @@
+---
+import type { PriceDrop } from "../lib/contract";
+import { fareWeek } from "../lib/fare-week";
+import { eur, numericDayMonth, utcTime } from "../lib/format";
+interface Props { drop: PriceDrop }
+const rows = fareWeek(Astro.props.drop);
+---
+<figure data-fare-week>
+  <figcaption class="font-display text-title">Quanto custavam estes voos?</figcaption>
+  <p class="mt-2xs text-small text-muted">Mínimo diário de ida e volta por pessoa.</p>
+  <ol class="num mt-sm" role="list">
+    {rows.map(({ day, quote, width }) => (
+      <li class:list={[!day && "current", !quote && "missing"]} data-obs={quote?.obs}>
+        {day ? <time datetime={day}>{numericDayMonth(day)}</time> : <strong>Último</strong>}
+        <span class="meter" aria-hidden="true">
+          {width !== null && <span style={`width: ${width}%`} />}
+        </span>
+        {quote ? (
+          <span>
+            <span class="sr-only">Preço observado </span><strong>{eur(quote.price)}</strong>
+            <time class="clock text-caption" datetime={quote.seen_at}><span class="sr-only"> às </span>{utcTime(quote.seen_at)}</time>
+          </span>
+        ) : <span class="text-caption">Sem registo</span>}
+      </li>
+    ))}
+  </ol>
+  <div class="tools text-caption text-muted">
+    <span>Dias e horas em UTC</span>
+    <button type="button" class="min-h-11 font-semibold text-accent underline" hidden aria-pressed="false">Mostrar horas</button>
+  </div>
+</figure>
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-fare-week] button")) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const on = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(on));
+      button.closest("figure")!.toggleAttribute("data-times", on);
+    });
+  }
+</script>
+<style>
+  figure { background: var(--pn-bg); border-radius: var(--radius-md); padding: clamp(.875rem, 3vw, 1.5rem); }
+  ol { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .125rem .625rem; }
+  li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 2rem; font-size: .9375rem; }
+  li > :last-child { text-align: right; white-space: nowrap; }
+  .meter, .meter span { display: block; border-radius: 2rem; }
+  .meter span { height: .5rem; background: var(--pn-accent); }
+  .missing { color: var(--pn-muted); }
+  .missing .meter { border-top: 1px dashed var(--pn-muted); }
+  .current { border-top: 1px solid var(--pn-rule); margin-top: .375rem; padding-top: .5rem; color: var(--pn-success); }
+  .current .meter span { background: var(--pn-success); }
+  .tools { margin-top: .375rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 .5rem; }
+  .clock { margin-left: .5rem; color: var(--pn-muted); }
+  figure:not([data-times]) .clock { display: none; }
+  button[aria-pressed=true] { text-decoration-thickness: 2px; }
+  @media(max-width: 24rem) {
+    .clock { display: block; }
+    li { font-size: .875rem; }
+  }
+</style>

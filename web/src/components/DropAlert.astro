@@ -1,0 +1,42 @@
+---
+import type { Route } from "../lib/contract";
+
+interface Props { route: Route }
+const { route } = Astro.props;
+const { drop, path } = route;
+const next = drop ? { href: `${path}#descida`, label: "Ver a descida atual" }
+  : route.calendar.length ? { href: `${path}#titulo-calendario`, label: "Ver as datas atuais" }
+  : { href: "/explorar/", label: "Explorar outros voos" };
+---
+<aside id={drop ? undefined : "descida"} data-drop-alert
+  data-current={drop?.current.obs} data-previous={drop?.previous.obs}
+  class="notice notice-warning mb-lg max-w-measure" tabindex="-1" aria-label="Atualização do alerta">
+  <p><strong>A descida do alerta já não está em destaque.</strong></p>
+  <p class="mt-xs">{drop
+    ? "A comparação mudou. Confirma as datas, os horários e o preço da nova oferta antes de reservares."
+    : "A tarifa pode ter mudado ou deixado de aparecer nas últimas pesquisas."}</p>
+  <a class="mt-xs inline-flex min-h-11 items-center font-semibold" href={next.href}>{next.label} →</a>
+</aside>
+<style>
+  /* A withdrawn fare still has a useful fragment target without JavaScript. */
+  [data-drop-alert]:not(:target):not([data-changed]) { display: none; }
+</style>
+<script>
+  import { changedAlert } from "../lib/drop-alert";
+  const notice = document.querySelector<HTMLElement>("[data-drop-alert]")!;
+  const query = new URLSearchParams(location.search);
+  if (changedAlert(query, notice.dataset.current, notice.dataset.previous)) {
+    // Don't present another flight's booking button as the answer to an old alert.
+    document.querySelector("[data-price-drop]")?.remove();
+    document.querySelector("[data-cheapest]")?.remove();
+    const jump = document.querySelector<HTMLAnchorElement>('main a[href="#descida"]');
+    if (jump) {
+      jump.href = notice.querySelector("a")!.href;
+      jump.textContent = "Ver a descida atual";
+    }
+    notice.id = "descida";
+    notice.dataset.changed = "";
+    notice.focus({ preventScroll: true });
+    notice.scrollIntoView({ block: "start" });
+  }
+</script>

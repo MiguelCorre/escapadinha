@@ -24,7 +24,7 @@
   {% if dates %}
   <div class="pb-dates">{{ v.departure_short }} → {{ v.return_short }} <span class="n">· {{ v.nights }}</span></div>
   {% if v.baggage_line %}<div class="pb-bag">{{ v.baggage_line | capitalize }}</div>{% endif %}
-  <div class="pb-found">{% if v.found_on %}Encontrado por um viajante a <b>{{ v.found_on }}</b>{% else %}Verificado a <b>{{ v.checked_at }}</b>{% endif %}</div>
+  <div class="pb-found">{% if v.own_fare %}Visto na {{ v.source_label }} a <b>{{ v.checked_at }}</b>{% elif v.found_on %}Encontrado por um viajante a <b>{{ v.found_on }}</b>{% else %}Verificado a <b>{{ v.checked_at }}</b>{% endif %}</div>
   {% endif %}
 </div>
 {% endmacro %}

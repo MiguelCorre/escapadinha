@@ -44,14 +44,18 @@
           "source": {"type": "string", "description": "Added in v1 (D47): the price source of the offer and its link: travelpayouts (the Aviasales cache) or ryanair (the airline's own fare finder). Absent in older exports."},
           "link_kind": {"type": "string", "enum": ["partner", "airline"], "description": "Added in v1 (D47): partner = a tracked Travelpayouts link (the site disclosure applies); airline = the airline's own page, no commission (labels.disclosure.direct applies). Absent in older exports: partner."},
           "seller": {"type": "string", "description": "Added in v1 (D47): the source as pages name it (Aviasales, Ryanair), for the button's note."},
-          "also_seen": {"type": "array", "description": "Added in v1 (D47): the newest stored price of the same trip at every other source, cheapest first, each on its observation. A comparison the page shows as such; empty when not live.", "items": {"type": "object", "additionalProperties": false, "required": ["source", "label", "obs", "eur"], "properties": {"source": {"type": "string"}, "label": {"type": "string"}, "obs": {"$ref": "defs.schema.json#/$defs/obs_id"}, "eur": {"$ref": "defs.schema.json#/$defs/eur"}}}},
+          "also_seen": {"type": "array", "description": "Comparisons at the same airport within the last day, never a confirmation. Older exports may omit seen_at.",
+            "items": {"type": "object", "additionalProperties": false, "required": ["source", "label", "obs", "eur"],
+              "properties": {"source": {"type": "string"}, "label": {"type": "string"},
+                "obs": {"$ref": "defs.schema.json#/$defs/obs_id"}, "eur": {"$ref": "defs.schema.json#/$defs/eur"},
+                "seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"}}}},
           "post_url": {"type": ["string", "null"], "pattern": "^https://(www\\.)?instagram\\.com/", "description": "The promotion's Instagram post (deals.post_url, from the published event: the Instagram publisher's permalink or a URL given by hand), null when not published there. Added in v1 (D36): an older export may lack it."},
           "expired": {
             "type": ["object", "null"],
             "additionalProperties": false,
             "required": ["reason", "latest"],
             "properties": {
-              "reason": {"type": ["string", "null"], "description": "pt-PT sentence from the recheck; a price in it is `latest.price`."},
+              "reason": {"type": ["string", "null"], "description": "pt-PT sentence. A quoted rise is latest.price. It may be followed by the deal's historical typical_low, which is not the price of latest.obs."},
               "latest": {
                 "type": ["object", "null"],
                 "description": "The price the last recheck saw, with the stored observation it comes from (null when there is none).",
@@ -65,14 +69,19 @@
             }
           },
           "latest": {
-            "type": ["object", "null"],
-            "description": "Added in v1 (D53): while live, the price the last recheck saw (at most the recheck tolerance above `offer.price`, still a promotion) with the stored observation it comes from; the page shows it as the price. Null before the first recheck, when not live, or in older exports.",
-            "additionalProperties": false,
-            "required": ["obs", "price"],
-            "properties": {
-              "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
-              "price": {"$ref": "defs.schema.json#/$defs/eur"}
-            }
+            "description": "D53, D88. The last verified fare while live, with its baggage and found time. Older exports gave only obs and price. Null before a stored recheck or after expiry.",
+            "anyOf": [
+              {"$ref": "defs.schema.json#/$defs/offer"},
+              {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["obs", "price"],
+                "properties": {
+                  "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
+                  "price": {"$ref": "defs.schema.json#/$defs/eur"}
+                }
+              }
+            ]
           },
           "promotion": {
             "type": ["object", "null"],

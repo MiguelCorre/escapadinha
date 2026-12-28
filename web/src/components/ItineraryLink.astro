@@ -3,7 +3,10 @@
 // the itineraries collection, D33); renders nothing otherwise.
 import { itineraries } from "../collections";
 import { itineraryFor } from "../lib/itinerary";
+import data from "virtual:site-data";
 import { atPlace } from "../lib/format";
+import { photoOf } from "../lib/photos";
+import DestinationPhoto from "./DestinationPhoto.astro";
 
 interface Props {
   destination: string;
@@ -16,7 +19,8 @@ const { destination, city, article = null } = Astro.props;
 const itinerary = itineraryFor(destination, await itineraries());
 ---
 {itinerary && (
-  <p class="notice mt-lg max-w-measure text-ink" data-itinerary>
-    O que fazer {atPlace("em", { name: city, article })}: <a href={itinerary.path}>{itinerary.title}</a>
+  <p class="card card-hover relative mt-lg flex max-w-measure items-center gap-md p-sm" data-itinerary>
+    <DestinationPhoto photo={photoOf(data, destination)} size="small" />
+    <span class="min-w-0">O que fazer {atPlace("em", { name: city, article })}: <a class="font-semibold after:absolute after:inset-0" href={itinerary.path}>{itinerary.title}</a></span>
   </p>
 )}

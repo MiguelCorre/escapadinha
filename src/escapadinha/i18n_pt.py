@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Collection
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 LISBON = ZoneInfo("Europe/Lisbon")
@@ -55,9 +55,30 @@ AIRPORTS = {
     "RYG": "Rygge", "KIV": "Chisinau", "RMO": "Chisinau", "GRU": "Guarulhos",
     "VCP": "Viracopos", "ARN": "Arlanda", "TFN": "Tenerife Norte", "TFS": "Tenerife Sul",
     "VCE": "Marco Polo", "WAW": "Chopin",
+    # Actual arrivals can differ from the route catalogue (e.g. SDU on a GIG route).
+    # Codes and names checked against the provider's airports.json on 2026-12-27.
+    "JFK": "John F. Kennedy", "EWR": "Newark Liberty", "IAD": "Washington Dulles",
+    "GIG": "Galeão", "SDU": "Santos Dumont", "PUJ": "Punta Cana", "CPT": "Cidade do Cabo",
+    "BKK": "Suvarnabhumi", "NRT": "Narita", "HND": "Haneda", "KEF": "Keflavík",
+    "BSL": "Basileia-Mulhouse", "ADB": "Adnan Menderes", "OTP": "Henri Coandă",
+    "ALC": "Alicante-Elche", "MAD": "Madrid-Barajas", "CGN": "Colónia-Bona",
+    "FKB": "Karlsruhe/Baden-Baden", "KRK": "Cracóvia-Balice", "CTA": "Catânia-Fontanarossa",
+    "FNC": "Madeira", "PDL": "Ponta Delgada", "TER": "Lajes", "PXO": "Porto Santo",
+    "OPO": "Porto", "LIS": "Lisboa", "FAO": "Faro", "EMA": "East Midlands",
+    "NOC": "Ireland West · Knock", "BFS": "Belfast International", "LBA": "Leeds Bradford",
+    # Other confirmed landings in the two sources' history. The name follows
+    # the scheduled airport even where a city search returned a neighbour.
+    "SAW": "Sabiha Gökçen", "ESB": "Esenboğa", "SHJ": "Sharjah", "MLE": "Malé · Velana",
+    "CUN": "Cancún", "YYZ": "Toronto Pearson", "YTZ": "Billy Bishop", "YUL": "Montréal-Trudeau",
+    "LGA": "LaGuardia", "DMK": "Don Mueang", "CGH": "Congonhas",
+    "BOS": "Boston Logan", "BEG": "Nikola Tesla", "BVC": "Boa Vista · Aristides Pereira",
+    "BOD": "Bordéus-Mérignac", "HEL": "Helsínquia-Vantaa", "KTW": "Katowice-Pyrzowice",
 }
-REMOTE_AIRPORTS = {"BVA", "BGY", "GRO", "REU", "EIN", "CRL", "NYO", "TSF", "HHN", "WMI", "TRF", "SEN",
-                   "NRN", "PIK", "RYG", "VCP"}
+# Warn about outlying airports and secondary airports sold under a different city's name.
+# EIN here serves Eindhoven itself, not Amsterdam.
+REMOTE_AIRPORTS = {"BVA", "BGY", "GRO", "REU", "CRL", "NYO", "TSF", "HHN", "WMI", "TRF", "SEN",
+                   "NRN", "PIK", "RYG", "VCP", "STN", "LTN", "LGW", "MXP", "NRT", "KEF", "OSL",
+                   "ARN", "IAD", "SAW", "SHJ"}
 
 
 def airport_label(code: str | None, *, sole_of: str | None = None) -> str | None:
@@ -77,11 +98,17 @@ def sole_city(code: str | None, route_airports: Collection[str], city: str) -> s
     return None
 
 
+def euro_cents(amount: float) -> int:
+    """Round once, in cents. A mean or a median can land on half a cent."""
+    return round(amount * 100)
+
+
 def eur(amount: float) -> str:
     """49 -> '49 €', 49.5 -> '49,50 €', 1299 -> '1299 €' (pt-PT: comma decimals)."""
-    if float(amount).is_integer():
-        return f"{int(amount)} €"
-    return f"{amount:.2f}".replace(".", ",") + " €"
+    cents = euro_cents(amount)
+    if cents % 100 == 0:
+        return f"{cents // 100} €"
+    return f"{cents / 100:.2f}".replace(".", ",") + " €"
 
 
 def eur_compact(amount: float) -> str:
@@ -118,14 +145,24 @@ def lisbon_timestamp(dt: datetime) -> str:
     return f"{local:%d/%m/%Y} às {local:%H:%M}"
 
 
+def lisbon_from(dt: datetime) -> str:
+    """The first whole minute at or after `dt`: a time to come back at is never too early (the
+    same as the site's `format.lisbonFrom`)."""
+    return lisbon_timestamp(dt + timedelta(seconds=59, microseconds=999_999))
+
+
 def time_ago(dt: datetime, now: datetime) -> str:
-    """'há 20 min', 'há 1 h 05', 'há 3 dias' (the same rule as the site's `format.timeAgo`);
+    """'há 20 min', 'há 1 h', 'há 1 h 05', 'há 3 dias' (same as the site's `format.timeAgo`);
     never negative."""
     minutes = max(0, int((now - dt).total_seconds() // 60))
+    if not minutes:
+        return "há menos de 1 min"
     if minutes < 60:
         return f"há {minutes} min"
     hours = minutes // 60
     if hours < 48:
+        if minutes % 60 == 0:
+            return f"há {hours} h"
         return f"há {hours} h {minutes % 60:02d}"
     return f"há {hours // 24} dias"
 

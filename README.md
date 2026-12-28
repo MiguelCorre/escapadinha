@@ -1,14 +1,28 @@
 # Escapadinha
 
-Travel-deals automation for the Portuguese market (placeholder brand). It collects round-trip
-flight prices for every direct route from Lisbon, Porto, Faro, Madeira, Ponta Delgada and
-Terceira (discovered automatically) plus ~20 long-haul destinations, keeps a price history, lists low prices on the website and flags promotions well below each
-route's own historical median, and renders Instagram carousel slides (1080×1350 PNG) with
-pt-PT captions into `./output/<date>/` **for manual review.** Approved promotions go into a
-posting queue (Instagram daily slots, Telegram at once, D32). Instagram posts go out through the
-Graph API as a carousel plus a story once its secrets are set (D36); until then due Instagram
-posts wait (they keep their slot). Telegram posts go out through the Bot API as a photo message
-in the public channel once its secrets are set (D38); until then they wait too.
+**Ponto Nómada** helps travellers in Portugal compare round trips from Lisbon, Porto, Faro,
+Madeira, Ponta Delgada and Terceira. Escapadinha is the project and CLI name. The pipeline
+keeps fare history and produces the static site at [pontonomada.pt](https://pontonomada.pt/).
+The site combines calendar dates, measured price drops, promotions, destination guides and
+practical travel advice in European Portuguese. Coverage varies by origin and source.
+
+The [December audit](docs/research/2026-12-27-auditoria-ponto-nomada.md) records the data
+sample, benchmark, changes, uncertainties and release checks. **Both social publishers are
+paused in config.**
+
+## Local checks and exports
+
+These commands use a database copy or a complete local build. They do not publish anything,
+request new tracking links or change the remote database.
+
+```bash
+uv run python scripts/audit_flights.py <copy.db> --days 30
+uv run python scripts/backtest_drops.py <copy.db> --days 14
+uv run python scripts/export_reading.py --site web/dist --output output/pdf/guias-de-bolso.zip
+```
+
+The A5 reading archive uses the same article print styles as the website. It requires a
+non-fixture build with its photos and the Playwright Chromium browser.
 
 **Integrity rule:** every price shown comes from a stored API observation (`price_observations`)
 with its source, first `fetched_at` timestamp and the day a traveller found it (`found_date`).
@@ -52,7 +66,7 @@ Travelpayouts API ──collect──▶ SQLite (price_observations, one row per
 | `storage/` | `schema.sql` + plain-SQL repository functions in `db.py`; `objects.py`/`s3.py` (object store: local dir or R2); `sync.py` (database pull/push, run lock, daily backups); `mirror.py` (photos and rendered slides in the store) |
 | `run_path.py` | Fast or full path for a run: fingerprint of what the site shows, stored after each full path (D25) |
 | `detector.py` | Pure functions: `baseline`, `confidence`, `evaluate` (threshold, euro floor, new low, D44), `low_prices`, `detect_route`, `detect` (both tiers) |
-| `backtest.py` | The detector backtest (D44): replay of the stored runs on a read-only copy with several rule sets; `scripts/backtest_detector.py` runs it |
+| `backtest.py` | The detector backtest (D44): replay of the stored runs on a read-only copy with several rule sets, failed cycles and re-entries included (D112); `scripts/backtest_detector.py` runs it |
 | `outcomes.py` | Pure: promotion outcomes (D56): the expiry kinds, and the survival report (share gone within 2/6/24/48 h of detection and of approval, censored, by source, confidence, approver, lead time, found age, route kind and date breadth); `escapadinha outcomes` runs it |
 | `photos.py` | Pixabay search + download, credit stored in `photos` |
 | `renderer/` | Jinja HTML/CSS → Playwright Chromium → PNG; `tokens.py` = design-system tokens |
@@ -105,8 +119,8 @@ docker compose -f docker/probe/compose.yaml run --rm probe run    # the same pro
 uv run escapadinha detect                  # latest run: low prices + promotion candidates per route; expires queued deals that aren't candidates today (D40)
 uv run escapadinha enrich                  # latest run: baggage, selling agency and exact found time for its low prices and candidates (GraphQL, D43)
 uv run escapadinha stats LIS-LON           # history size, min/max, current median
-uv run escapadinha photos fetch            # one Pixabay photo per destination (cached)
-uv run escapadinha photos fetch --dest LON --force --pick 2   # swap a photo you don't like
+uv run escapadinha photos fetch            # one Pixabay photo per destination (cached); the pinned one when config has a pin
+                                           # to swap a photo you don't like: its number in config.yaml `photos.pins` (D80)
 uv run escapadinha render deals            # renders deals with status 'new' → 'rendered'
 uv run escapadinha render deals --deal-id 12
 uv run escapadinha render guide voos-baratos-dicas
@@ -167,28 +181,48 @@ preços aparecem raramente" when a route has no recent price and fewer than
 passenger count is never a price: it has no "€" and no `data-obs`.
 
 **Photos:** every destination of an active route gets a Pixabay photo automatically (query:
-`photos.queries` override, else the English city name), at most `photos.max_per_run` (40) per
-discovery or run, so ~160 destinations take four runs. Failures are retried next time.
+`photos.queries` override, else the English city name), at most `photos.max_per_run` (20) per
+discovery or run, so ~160 destinations take eight runs. Failures are retried next time.
+**To choose a photo by hand (D80)**, put its Pixabay number (the end of the photo's page URL,
+`https://pixabay.com/photos/…-<number>/`) in `photos.pins`, for example `BCN: 4940349`; `null`
+means that Pixabay has no true photo of the place, so it shows none. The next run after the merge
+fetches the pinned photo, stores its credit and publishes it, for destinations with dormant routes
+too; while a pinned photo can't be fetched, the photo there was stays and the run says so.
+`photos fetch --force` on a PC is not a way to swap one: it writes that PC's database, not the
+one the pipeline publishes from.
+The slides and the site use the selected photo. The site keeps a 720 × 900 WebP portrait in
+`photos-web/`. Each build also makes a 360 × 450 card, a 720 × 360 mobile cover and a 192 × 192
+thumbnail in `website/images.py` (D79, D98). The published image and credit must agree.
+A missing, unreadable or mismatched photo gets a cobalt placeholder and a line in the report.
 
 ### What a run collects: the day's pass (DECISIONS D42)
 Every run asks the routes that have returned a price for the next 3 departure months
 (`collector.months_ahead`). Once a Lisbon day, the first run at or after 06:00 Lisbon
 (`collector.daily_pass_hour`; the very first run too, when no pass was ever recorded) is **the
-day's pass**: it asks every active route for 6 months (`collector.daily_months_ahead`):
+day's pass**. It covers every active route and goes up to 6 months (`collector.daily_months_ahead`).
 - **months 4–6** build typical lows months before departure (Christmas, Carnaval, Easter), so a
   month enters the 3-month window with 30–45 days of history instead of ~7. The cache keeps a
-  found day for about 7 days, so once a day misses little. Since D45 only the
-  `collector.deep_routes` (80) busiest routes by Eurostat demand get them (`demand.rank_routes`;
-  the rest of the pass asks `months_ahead` like a regular run, and an open promotion's far month
-  is still asked); with no demand data stored, every route gets them as before;
+  found day for about 7 days. The busiest 80 routes by Eurostat passengers keep these months.
+  Up to `collector.extra_deep_routes` (60) other routes also get them, ranked by distinct
+  discovery days in the regular search window (at least 7 of the previous 30 days, D84).
+  Without any demand data, every active route gets them.
 - **routes that never returned a price** (no `last_observed_at`; 121 of 360 on 2026-10-15) are
-  asked only by the pass, until their first price; then every run asks them.
+  asked only by the pass until their first price. Open promotions always get checked.
+- **airline-only routes** (D96) can wait up to `collector.empty_cache_hours` between
+  complete empty checks of all near months if the airline supplied prices and the cache
+  supplied none in the last 30 days. A failed month, a promotion, a new price in the
+  cache or the daily pass restores the normal checks. This never delays the airline.
+- **dormant domestic routes** (D103) get a separate check at the end of the daily
+  pass. Up to `collector.domestic_recovery_routes` included routes (20) rotate by
+  Lisbon day, near months only. The regular plan changes only after reactivation.
+  A successful or partial run needs an eligible return with known source date,
+  correct airports and fresh evidence. Invalid options stay in the archive.
 
 The far month of an open promotion is asked on every run, so its recheck never waits for the pass.
 The site shows each route-month's newest prices: for months 4–6, those of the latest pass (or
 newer), so a run between two passes changes nothing on the site. The pass is kept in the `meta`
-table (`collector.daily_pass`: Lisbon day and run id); a pass where every request failed doesn't
-count, and the next run tries again. `collect` and the Actions summary say which pass ran:
+table (`collector.daily_pass`, Lisbon day and run id). If more than 10% of its requests failed
+the next run tries again. `collect` and the Actions summary say which pass ran. Historical examples include
 `daily pass: months 1–6 of 360 routes · 2160 requests` (with demand data: `daily pass: months
 1–6 of 80 routes, months 1–3 of 280 routes · 1320 requests`) or `regular pass: months 1–3 of 239
 routes; 121 never-seen routes wait for the daily pass · 717 requests`. When the last recorded
@@ -198,7 +232,13 @@ pass started more than 30 h ago, `run` warns after the collection, in the log an
 **Budget:** one request per asked route and departure month. On 2026-10-13 a run was 360
 routes × 3 = 1080 requests in 5 min 40 s one at a time (≈190/min, latency-bound); with
 `collector.workers: 8` in flight they take ~2 min, bound by the limit. The source allows 600/min;
-`collector.requests_per_minute: 550` caps it client-side and a 429 still waits and retries.
+`collector.requests_per_minute: 550` caps it client-side. A 403 or 429 ends the pass.
+Open promotions go first. On interrupted passes the next run prioritises the
+least recently answered missing months. A refusal, skipped scopes or more
+than 10% missing answers puts the release in degraded mode. It can still
+withdraw expired fares and show valid airline evidence. It defers approvals,
+new affiliate links and publishing, then marks the job failed. The first
+healthy pass refreshes the site (D108, D111).
 Per day at 12 runs (D42): before the daily pass 360 × 3 × 12 = 12,960 requests; with it, one pass
 of 360 × 6 = 2,160 and 11 runs of 239 × 3 = 717: 10,047. It saves requests from 4 runs a day up
 (4,320 → 4,311 at 4, the fallback's cadence if the scheduler Worker is down, D41). Once the
@@ -237,22 +277,38 @@ The cache reaches us a median 12.5 h after a traveller found a fare (research 20
 Ryanair's own fare finder (`farfnd/v4/roundTripFares`, the JSON behind ryanair.com's Fare
 Finder) answers in under half a second with the cheapest round trip per departure day, live, so
 right after every collection `run_airlines` asks it for a **hot list**: the months of the open
-promotions on Ryanair flights first, then a rotation over every airport pair the cache has shown a
-Ryanair fare for, at most `airlines.ryanair.max_requests_per_run` requests in all. One request asks
+promotions on Ryanair flights first. Published drops due for a check can use a fifth
+of the remaining slots by advancing their group in the ordinary rotation (D94).
+The rotation covers airport pairs with direct Ryanair offers. There are at most
+`airlines.ryanair.max_requests_per_run` requests in all,
+including extra pages. The rotation extends from three to at most six months when whole
+months fit in `rotation_tasks` (90 group-months, D84). One request asks
 up to `pairs_per_request` (24) airports from one origin, with one nights range, for one month
 (D81): the fares are the ones a request per airport gives. Its offers are stored like any other (`source` `ryanair`, `gate`
 `Ryanair`, `found_at` = Ryanair's own `priceUpdated`, the link to ryanair.com for the dates) under
 their own run row (scope `airlines`), and detection reads them with the collection's.
 
+Separately verified airport codes in `airlines.ryanair.checked_airports` fill spare
+slots in existing groups while `checked_on` is within `lookback_days` (D96).
+Keep the actual arrival code, e.g. NRN for FAO-DUS. This requires a matching route
+and airport in the catalogue. It never supplies a price. A fresh eligible reply
+on a successful or partial run can reactivate a dormant route. The airline step
+lists such routes in its summary.
+
 The site reads every pair-month's **newest answer**, not only the latest run's (D69): the
-rotation takes several runs (about 2 hours expected since D81, 15.5 measured before), so a
+rotation takes several runs (roughly 2–3 hours for 90 tasks at two runs an hour, longer
+with rechecks or extra pages), so a
 route's cheapest price and calendar use the answer each pair-month last gave, for `airlines.ryanair.answer_hours` (6) at most
 (`pipeline.latest_offers`, `db.newest_answers`). `uv run python scripts/airline_answers.py
 <copy.db>` measures both readings on a database copy, read-only
 (`docs/research/2026-12-04-airline-answers.md`).
 
-`/alertas/` (D72) explains how to follow the promotions: the Atom feed, its address to copy
-and three steps for a feed reader. No account, no form, no script; every footer links it.
+`/alertas/` (D72, D99) lists two independent Atom subscriptions for the whole country
+and for each departure airport. `/promos/feed.xml` carries active approved promotions.
+`/alertas/descidas.xml` carries automatic price comparisons on identical flights. Airport
+feeds use `/partidas/<origem>/feed.xml` and `/partidas/<origem>/descidas.xml`. A drop link
+includes the observations for both prices, so a saved entry can be distinguished from a
+later offer on the same route. No account or email address is involved.
 
 The home page has a route finder under its heading (D71): a departure airport and a
 destination open that route's page (`web/src/lib/route-finder.ts`, `RouteFinder.astro`). It is
@@ -321,6 +377,9 @@ on the review pages. Since D81 it also asks about each route's cheapest price of
 the cache's (after the candidates and the low prices, at most once a day per offer), and the
 route page prints its baggage. Prices never change. Answers are archived like the REST ones, under their
 own `enrich` run (`escapadinha enrich` prints "N GraphQL requests, M of K offers matched").
+Both GraphQL steps follow the price client's rules (D112): a 403 or 429 ends the queries without
+a retry and pauses this API alone (the prices go on; a `Retry-After` over a week is ignored), 16 timeouts in a row or three minutes end
+them too, and the offers left are asked on a later run ("N left for the next run").
 `paging.limit` is capped at 400 by the API; the cheapest rows come first.
 
 ## Configuration (`config.yaml`)
@@ -362,7 +421,8 @@ own `enrich` run (`escapadinha enrich` prints "N GraphQL requests, M of K offers
 - `demand` (D45): `since_months` (36: how much of Eurostat's monthly series to ask for; it lags
   about two years) and `thin_pax_month` (5000: below it a route without a recent price says
   "rota com pouca procura"; exported as `meta.demand.thin_pax_month`).
-- `photos`: `queries` (Pixabay search per destination code) and `max_per_run` (40).
+- `photos`: `queries` (Pixabay search per destination code), `pins` (the photo chosen by hand per
+  destination code: its Pixabay number, or `null` for none, D80) and `max_per_run` (20).
 - `posting` (D32): `instagram_slots` (Lisbon time, default `09:00`, `13:00`, `19:00`),
   `max_per_day` (3 Instagram posts per Lisbon day), `max_check_age_hours` (6: a due post waits
   until a recheck or the approval verified the price this recently), `max_attempts` (5 publisher
@@ -429,13 +489,15 @@ own `enrich` run (`escapadinha enrich` prints "N GraphQL requests, M of K offers
   the Portuguese market, and links open in euros with a 24h clock. Aviasales' UI is English/Russian only.
 
 ### Deals expire
-The source is a cache and prices move. On the first real day a 60 € deal was 70 € two hours
-later. Every run rechecks open deals (`new`, `rendered`, `approved`) against the newest prices.
-A deal stays valid only while the same trip is still offered at or below the deal price,
-found within `max_offer_age_days`, and within the route's rules (nonstop where `direct_only`,
-at most `max_transfers` stops per direction, nights range). Otherwise it becomes
-`expired`, gets an `expired_reason`, and its output folder gets `EXPIRADO.txt` ("NÃO PUBLICAR").
-A route with no data in a run is skipped, so an API hiccup expires nothing.
+Every run rechecks `new`, `rendered`, `approved` and `published` deals against their source.
+Compare the same dates, airports, airline and known product conditions, within the current
+route rules, freshness window and D53 price tolerance. The site only recommends departures
+after today in Lisbon. An answered route-month with no matching fare withdraws it. A failed
+request or a rotation that skipped that airport does not constitute a check. After
+`detector.max_unchecked_hours` (6) without confirmation the deal expires. A timeout never
+records a verification or a new price. A standalone export applies the same deadline even
+when the stored status has not yet been updated. Expired deals have a reason and the run
+marks their output folders with `EXPIRADO.txt` ("NÃO PUBLICAR").
 The collection, the live check and the review Function ask the same query
 (`collector.travelpayouts.request_params` from the route's rules, D39), so on a direct-only
 route a deal's nonstop fare no longer "disappears" when a cheaper fare with a stop shows up
@@ -484,6 +546,29 @@ when at least `reflag_margin_pct` (5 %) and `reflag_margin_eur` (2 €) cheaper 
 deal, open or expired within `dedupe_days` (before: any cheaper price, and expired deals were
 ignored, so a fare bouncing 55 → 61 → 55 made three deals). Measured on the copy of 28/10 with
 `scripts/backtest_detector.py --preset churn` (`docs/research/2026-10-28-one-promotion-per-route-proposal.md`).
+
+### Observed fare drops (D85)
+
+The home and route pages can show a fall in the **same return fare**. Both observations
+come from the airline and identify the same airports, dates, departures and baggage terms.
+The quoted fare must beat the lowest price in the seven days before yesterday (at least
+three distinct days observed) by both 10% and 5 euros. It must also be no dearer than the
+mature monthly typical low, be seen within six hours, and have no cheaper sighting today
+or yesterday. This display creates no deal, automatic approval or social post.
+
+The seven-day chart leaves missing days blank. Independent observations must span
+three discovery dates and three collection dates. A later sighting of an older
+observation may lower the comparison price but cannot supply that history (D91).
+Successful full paths remember the displayed evidence in `site.drop_checks`.
+Between 90 minutes and six hours after that check, a published drop can move
+forward in the existing rotation. A fresh reply resets eligibility. This does
+not raise the request ceiling or override the pause on a challenge.
+
+`collector.coverage.Receipts` (D100) separates a price stored during collection
+from one proved by a completed run. It distinguishes a complete empty response,
+an incomplete page and a failed request per source, route, month and airline
+airport. The check applies to history, the current listings and rechecks.
+An interrupted repeat cannot move the last confirmed time forward.
 
 ### What counts as a deal: two tiers (DECISIONS D24)
 Every price is measured against the route's **typical lowest price for the same departure
@@ -549,7 +634,10 @@ deal's airport and the found-time guard are decided by the shipped rule's own co
 (`recheck.contradicting`), so the grid measures what the pipeline does.
 
 Read-only: the database file is opened read-only and copied into memory. The script replays every
-completed collection run of the window with one rule set per column, judges each candidate with
+finished collection cycle of the window, a failed one too, with one rule set per column. It rechecks
+the simulated deals before each detection, so a trip can leave and return as in production (D91,
+D109; `returned` counts the same dates within `dedupe_days`, D112). The queue's re-evaluation, the
+probe's expiry, rejections and posts are not simulated. It judges each candidate with
 the pipeline's own recheck over the next 24 h and against today's typical low, counts low prices
 and new lows per route kind, and (`--state`) lists every route-month's typical low with and
 without the lead-time filter. `--json out.json` writes the same figures as data. The first preset
@@ -648,7 +736,10 @@ without waiting for a tap. In the full path, right after rendering, `escapadinha
 (`config.yaml`): rule `median`, at least `medium` confidence in the typical low (D44; `high`
 until 2026-10-26, when every one of the 43 waiting candidates was a direct Ryanair new low at
 medium confidence), a new low, nonstop both ways and a known found time at most 48 h old (no
-cap on how many a day since 2026-10-28, D51). It then
+cap on how many a day since 2026-10-28, D51). If the source only has a day, age starts at
+midnight UTC. With `require_airline_history` enabled, an airline's own fare must also have
+enough prior coverage on that carrier and airport pair for the same departure month. A
+candidate short of history stays available for human review. The pipeline then
 approves it exactly as you would: the **live price check is the gate** (a moved price writes
 nothing; the next recheck expires the deal), the approval is an ordinary review event (actor
 `auto:regras`, note *aprovação automática (D46)*), applied in the same run, so the deploy that
@@ -675,9 +766,11 @@ cheap date later opens a new promotion (the old page stays, D35).
   datas a este preço ou perto"). The contract stays v1: every item of `promotions.json` keeps its
   fields and gains an optional `promotion {id, path, lead, dates}`; a member item's `path` is
   the promotion's, so its old URL gets a 301 from the path history (`website/routing.py`).
-  A live item also carries `latest {obs, price}`, the last recheck's price on its own
-  observation: the page shows that price, not the detected one, with the discount
-  recomputed. A trip two deals share (both open, the dearer one outlives a bounce) is listed
+  A live item's `latest` is the last verified offer, including its price, observation id,
+  found date and baggage. D88 stores that id in `deals.checked_observation_id` (schema v23)
+  even when the amount is unchanged. Earlier exports with just `{obs, price}` still load.
+  The page and the social material share the observation. The discount uses the original
+  baseline. A trip two deals share (both open, the dearer one outlives a bounce) is listed
   once, by its cheapest deal, and dates are ordered by their current price.
 - **Review pages** (local and phone): the dates of one promotion grouped, cheapest first, under
   a header with *Aprovar todas* / *Rejeitar todas* (one decision per date, in turn: an approval
@@ -900,7 +993,7 @@ uv run escapadinha site crawl --sitemap https://pontonomada.pt/sitemap.xml   # e
 | Pages | |
 |---|---|
 | `/` | Live promotions, then recently expired ones, latest itineraries and tips |
-| `/promos/<id>-<origem>-<destino>/` | A promotion: slides, details, booking button (live only), expiry notice (expired: `noindex`) |
+| `/promos/<id>-<origem>-<destino>/` | A promotion: the destination's photo, price, booking button (live only), details, expiry notice (expired: `noindex`) |
 | `/voos/<origem>-<destino>/` | A route: promotions, recent low prices, calendar, typical low per month (D30); with none of these, `noindex` (D55) |
 | `/partidas/<origem>/`, `/destinos/<destino>/` | Origin pages and destination hubs (+ index pages); routes with nothing to show are plain links after the others, and a hub with no such route and no itinerary is `noindex` (D55) |
 | `/explorar/`, `/pontes/<feriado>-<ano>/<origem>/` | Explorer and long weekends (D31) |
@@ -921,12 +1014,39 @@ uv run escapadinha site crawl --sitemap https://pontonomada.pt/sitemap.xml   # e
   `promotions.json` names; on a CI runner the slides come from the object store (each once).
   Each slide is also written as `slide_NN.jpg` (not in the contract, no page shows it): the
   Instagram publisher hands those public URLs to Meta, whose API takes JPEG only (D36).
+  When a verified price changes, slides move under `obs-<observation_id>/`. The website
+  omits stale images and the queue waits for this version to be deployed. A story keeps
+  the carousel's actual cover even if another date first queued the promotion (D90).
+  Preserve every quoted fare across retries. A changed observation id with identical
+  terms and cents is harmless. A change to a fare or withdrawal of a live promotion
+  bypasses the website's usual delay for data-only changes (D91).
+- **Travel tools** (D92–D95). Links to a trip preserve the return date. An unavailable
+  pair clears calendar buttons until the visitor chooses again. Routes without a
+  quote can offer different departure airports with actual prices and dates.
+  The current selection links to the arrival airport's transport note in
+  `web/src/lib/airport-transport.json`. Check the operator when editing a note.
+  The personal-item calculator runs locally in the hand luggage tip. Its three
+  limits and source links live in `web/src/lib/luggage.ts`.
+- **Flexible dates and total cost** (D105, D107). A selected departure can have
+  an alternative a week earlier or later with the same duration, local hours,
+  airline, arrival and baggage. Both are direct quotes. Show the cheaper week
+  only if it saves at least 10% and 5 EUR. This is separate from historical
+  price drops. The local calculator accepts both fares, or two individual
+  choices from the calendar or a guide. Compare group totals in cents, including
+  optional extras, transport and accommodation. It stores and transmits nothing.
+- **Offline site audit** after a build, with the same data and optional database copy.
+  `uv run python scripts/audit_site.py --site web/dist --data web/src/data --db <copy.db>`
+  checks the static links and fragments, selected dates, booking data, prices,
+  observations, seven-day histories, feeds and the six explorer files. In `web/`,
+  run `npm run audit:prices -- <site-dir> <data-dir>` on the same pair of directories
+  to check the actual price text, attributes and JSON-LD (D104). Both checks run
+  locally without opening outbound links.
 - **`site build`** (`website/astro.py`) runs `npm ci` only when `web/node_modules` is missing or
   was installed from another `package-lock.json` or by another Node version, platform or
   architecture (a stamp in node_modules), then `npm run build` with `SITE_DATA_DIR`
   = the export, and refuses to go on without an export. It prints pages per type, images,
   redirects and the size (real data, 2026-10-14: 627 pages, 31 MB, ~8 s, ~18 s with `npm ci`).
-  Node 22+ is required (on Windows `npm.cmd` is found on the PATH or in `C:\Program Files\nodejs`,
+  Node 22.23.4 or newer is required (on Windows `npm.cmd` is found on the PATH or in `C:\Program Files\nodejs`,
   `website/node.py`). On `run`'s full path npm ci, the build and the deploy share one 20-minute
   budget (`node.FULL_PATH_SECONDS`): a command that hangs fails the run with the end of its
   output, leaving time to push the database inside the job (D35).
@@ -988,7 +1108,7 @@ uv run escapadinha export fixtures --db data/escapadinha.db    # regenerate the 
 | `labels.json` | pt-PT names from `i18n_pt.py` (airlines, airports + remote flag, route kinds, months, disclosures: `site`, `post` and, since D37, `affiliate` for the affiliate blocks) |
 | `origins.json` | The Portuguese origins (name, slug, origin page path `/partidas/<slug>/`, active/dormant routes, low prices, live promotions) |
 | `routes.json` | Every route: kind, status, rules, page path, typical low and plain average per departure month (null while the month has too few days), cheapest fresh offer, calendar (cheapest fresh offer per departure date, D30), counts |
-| `destinations.json` | Destination hubs: city, hub path `/destinos/<slug>/` (stable once exported: a same-name city found later takes its code; paths remembered in `site.paths` for 301s), airports, routes from Portugal, photo credit |
+| `destinations.json` | Destination hubs, city, stable hub path `/destinos/<slug>/` (a later same-name city takes its code, history in `site.paths` for 301s), airports, routes from Portugal, photo credit, image sizes and optional vertical focus (`photo.images`, `photo.focus_y`, D79, D98) |
 | `promotions.json` | Approved deals, live and expired after approval (for `site.expired_promotions_days`, 30, after expiring): offer, typical low, paths, slide/thumb/OG image paths, tracked link (live only), expiry reason with the recheck price's observation |
 | `low-prices/<ORIGIN>.json` | One origin's low prices for the explorer: compact rows `[obs, dest, price, dep, ret, found, fetched, airline, stops, airport, typical, link, baggage, found_at, link_kind]`; `link_kind` `airline` (D70) = the airline's own offer, `link` its own page, no commission |
 | `pontes.json` | Every long weekend ("pontes", D31) of `content/holidays.yaml`, past ones too: holiday, days off, bridge day, travel window, one page path per origin. No prices, no display text (added within v1: older exports lack it) |
@@ -1026,7 +1146,7 @@ expired), route pages, origin pages and destination hubs (D30), the explorer and
 
 ```bash
 cd web
-npm ci                     # Node 22+ (CI uses 22)
+npm ci                     # Node >=22.23.4 (CI uses 22)
 npm run typecheck          # tsc, strict: functions/ without Node types, then src/lib + test
 npm test                   # vitest: builds the site from the fixtures and checks the HTML
 npm run build:fixtures     # → web/dist from contract/site/v1/fixtures (test data, never deployed)
@@ -1049,13 +1169,16 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   build reads `web/src/data` and stops with a clear message when it is missing. Every file is
   validated against `contract/site/v1/*.schema.json` (ajv) before any page renders; a mismatch
   fails the build naming the file and the field. A fixture build carries `<html data-fixture>`.
-- **Pages:** `/` (live promotions; then, D67, "Preços baixos por partida": one card per origin
+- **Pages:** `/` (trip search, observed drops or calendar fares, current promotions,
+  Friday-to-Sunday choices when both departure times qualify, and one card per origin
   with its three biggest discounts among the low prices, or its cheapest routes when it has
   none, as links to route pages, never a booking link; the next three pontes; then the
   recently expired promotions as one card per route, the
   most recent, at most `site.home_expired_max` (6) with "+ N promoções nesta rota nos últimos
   30 dias" to the route page, D60), `/promos/feed.xml` (D67: an Atom feed of the live
-  promotions, linked from every page), `/promos/` (the record: every live promotion, then every
+  promotions, linked from every page), `/partidas/<origem>/feed.xml` for one airport,
+  `/alertas/` and its separate drop feeds (D99),
+  `/promos/` (the record: every live promotion, then every
   expired one of the last `site.expired_promotions_days` grouped by route, newest first;
   indexed only while a promotion is live; JSON-LD `ItemList` of the live ones, no Offer),
   `/promos/<id>-<origem>-<destino>/`
@@ -1214,13 +1337,20 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   destination at its cheapest, by price; with it, a small island (`src/lib/explorer-island.ts`,
   ~5 KB, no framework) adds the filters: origin, maximum budget, departure month, nights range,
   direct only, weekends only (out Friday/Saturday, back Sunday/Monday of the same weekend: 1–3
-  nights), pontes. It fetches an
-  origin's low prices only when picked, from `/explorar/dados/<ORIGIN>.json` (the contract's rows
-  plus the names they need). Server and island share `src/lib/explorer.ts` (rules and result HTML).
+  nights), Friday evening to Sunday (both departure times known), departure and return dates,
+  pontes and school breaks. "Todos os preços" searches the route calendars instead of the low
+  prices (`src/lib/calendar-search.ts`): no discount, no booking link, each result opens its
+  route's calendar on the exact dates. The address keeps the filters, so a search can be shared; a
+  filter that no longer exists stops the search until it is corrected (D86, D92). It fetches an
+  origin's prices only when picked, from `/explorar/dados/<ORIGIN>.json` (the contract's low-price
+  rows and calendar days, plus the names they need). Server and island share `src/lib/explorer.ts` (rules and result HTML).
+  Check both the origin and the export timestamp before using a new file (D101).
+  A site update offers a reload with the current filters. On small screens show
+  the number of active extra filters and a shortcut to the matching destinations.
   Each result's headline links to its route page (the contract's route `path`).
 - **Pontes** `/pontes/<feriado>-<ano>/<origem>/` (paths from `pontes.json`): one page per long
   weekend and origin with the low prices whose departure and return both fall inside the window;
-  `noindex` while there are none. A ponte that has passed keeps its page, `noindex`, saying "Esta
+  `noindex` while there are none (it then shows up to three calendar fares for those dates, D92). A ponte that has passed keeps its page, `noindex`, saying "Esta
   ponte já passou."; titles ("desde o Porto") use the article from config `origins_article`. The calendar is `content/holidays.yaml` (national
   holidays 2026–2027, Código do Trabalho art. 234.º/235.º; add the next year's dates before 2028).
 - **Férias escolares** `/ferias-escolares/<férias>-<rede>/<origem>/` (paths from
@@ -1252,8 +1382,10 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   Tailwind's default colours, fonts, sizes, radii and shadows (`src/lib/tokens.ts` is the same data
   for code: theme-color, the OG image, the review page; no other colour is allowed, a test checks
   it); fonts come from `assets/fonts/`
-  through Astro's Fonts API (metric-matched fallbacks, `font-display: optional`, the two roman
-  files preloaded on every page, D66), the logo from `assets/logo-light.svg`.
+  through Astro's Fonts API (metric-matched fallbacks, `font-display: optional`): Fraunces' roman
+  file preloaded on every page, the italic [title subset](docs/design/costa.md) only on the
+  home page, Source Serif 4 at optical size 18 on itineraries and tips. Prices, labels
+  and forms use the device's own sans (`font-ui`, D79). The logo comes from `assets/logo-light.svg`.
 - **CI:** `.github/workflows/web.yml` runs on pull requests touching `web/`, `contract/`, the
   tokens, fonts or logo: `npm ci`, `npm run typecheck`, `npm test`, fixture build, Lighthouse CI (reports kept as an
   artifact). Measured locally on 2026-10-13: performance 0.94, accessibility 1, SEO 1 on all
@@ -1266,7 +1398,7 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
 ## Visual directions (M2, issue #11)
 
 Three candidate looks for Ponto Nómada, each as a home page and a promotion page built from
-the real database and the cached photos. Miguel chose **A · Caderno de Viagem** (DECISIONS D20); the pages stay as the reference for #12.
+the real database and the cached photos. Miguel chose **A · Caderno de Viagem** (DECISIONS D20); the pages stay as the reference for #12. The look of today is "Calçada" (D79), described in the design system.
 
 ```bash
 uv run escapadinha design directions               # writes output/directions/ (7 pages + photos)
@@ -1315,6 +1447,14 @@ prices without a stored link, biggest discounts first, within one budget per col
 `site.max_new_links_per_build` (300 = 30 requests; the API allows 100 requests/min, 10 links
 each) for the run's site data export. The rest, and failures, wait for the next full path and
 are shown meanwhile without a booking button ("Ligação de reserva disponível em breve.").
+
+**Calendar searches** for the same observation reuse those Project links. The export can
+ask for up to `site.max_new_calendar_links_per_run` further links (50 within the shared
+300), after low prices and destination links. A complete matching original Aviasales
+search with the expected EUR price is required. Start with route minima, then month
+minima. New sub-ids use `site-calendar-<observation id>`. The partner may offer another
+airport or price. A missing conversion leaves a local link to the click-only form,
+when configured. `new_links=False` never requests a conversion.
 
 **Affiliate blocks** in itineraries and tips (D37) link other Travelpayouts programmes the website
 Project is connected to, configured in `config.yaml` (never in code):
@@ -1380,7 +1520,8 @@ nothing changes: the database is `data/escapadinha.db` and objects live under `d
 | `locks/run` | The run lock: `{owner, expires_at}` |
 | `review/events/pending/`, `review/events/archive/<YYYY-MM>/` | Review decisions waiting / applied or refused (D26) |
 | `review/snapshot.json`, `review/slides/<id>/` | The review queue for any UI, written by every run (D26) |
-| `photos/<destination>.jpg` | The Pixabay photo cache (`assets/photos/`), uploaded when fetched (D25) |
+| `photos/<destination>-<number>.jpg` | The Pixabay photo cache (`assets/photos/`), uploaded when fetched (D25); the number is the photo's on Pixabay (D80; `<destination>.jpg` before it) |
+| `photos-web/<destination>-<hash>.webp` | The site's 720 × 900 source portrait. The other sizes are created at build time (D79, D98) |
 | `output/<date>/<deal or guide folder>/…` | Rendered slides, caption, meta (`output/`), uploaded when rendered (D25) |
 
 A runner downloads a photo or a rendered folder the first time it needs it (rendering a slide,
@@ -1456,8 +1597,10 @@ only when needed** → push → unlock.
   promotion whose page moved to a recheck's price, D66: `Render: 1 rendered again at their page's
   price (deals 412)` → approve by the
   rules (D46) → export the site data → `site build` (Astro) → deploy when the content changed); otherwise it ends there.
-  One exception (D46): a live promotion's "verificado a" moves on every recheck, so when the site
-  data is the *only* change the site is rebuilt at most every `site.refresh_min_gap_minutes`
+  A live promotion's "verificado a" moves on recheck. The last general collection's
+  `meta.run.finished_at` drives the warning for stale data and is included even if the
+  fares stay the same. When the site data is the *only* change the site is rebuilt at most
+  every `site.refresh_min_gap_minutes`
   (120). The log says which and why:
   `Path: fast (nothing the site shows changed)`, `Path: fast (site data changed, rebuilt at most
   every 120 min (last full path 40 min ago))`, `Path: full (changed: promotions, site data)`,
@@ -1469,8 +1612,9 @@ only when needed** → push → unlock.
   "Atualizado a" are at most a day old.
 - **Duration and status.** Every run ends with `Run ok in 1 min 52 s.` and writes the same to the
   run's summary page (status, duration, collection counts, path and reason). A failing route or
-  month is listed and the run goes on (`partial`); only a collection where every request failed
-  fails the job (exit 1). The database is pushed in every case.
+  month is listed and the run goes on (`partial`). A degraded collection (D108: every request
+  failed, a refusal, skipped scopes or more than 10% missing) fails the job at the end (exit 1).
+  The database is pushed in every case.
 - **No overlap.** `concurrency: pipeline` queues a run behind the one in progress (never cancels
   it); the R2 lock also keeps the PC out. Job timeout 45 min, below the lock's 60 min.
 - **Caches.** uv's cache (setup-uv) and the Chromium download (`~/.cache/ms-playwright`, keyed on
@@ -1579,24 +1723,25 @@ the YAML guides below only feed the Instagram carousel (`render guide`); the old
 `/guias/<slug>/` URLs 301 to the tip naming them in `legacy_path`. Add `content/guides/<slug>.yaml` with a title, 3–8 tips, CTA, caption and hashtags (see the
 sample). Guides are hand-written. Set `reviewed: true` after checking the facts; the CLI
 warns until then. `photo_destination` picks a cached photo (for example `LIS`; add its
-query under `photos.queries` and run `photos fetch --dest LIS`).
+number under `photos.pins`, or a query under `photos.queries`, and run `photos fetch --dest LIS`).
 
 ## Fonts and branding
 
 The look is the **design system** in [docs/design/design-system.md](docs/design/design-system.md)
-(direction A "Caderno de Viagem", DECISIONS D20/D22): type, colour tokens (light/dark, contrast table),
-spacing, components (price block, card, tag, notice, …), photo treatment and tone of voice.
+("Calçada", DECISIONS D79, D22): type, colour tokens (light/dark, contrast table), spacing,
+components (price block, cards, place rows, the waves, tag, notice, …), photo treatment and tone of
+voice.
 
 - **Tokens:** values live in `src/escapadinha/renderer/tokens.py`; `docs/design/tokens.json` is the
   Tailwind-ready copy for the website. After changing a token, regenerate it:
   `uv run python -c "from escapadinha.renderer import tokens; tokens.write_json()"` (a test fails
   if it is stale or a colour pair drops below WCAG AA), then `npm run tokens` in `web/` for the
   Astro site's Tailwind theme and `TOKENS` module (`test_web_tokens.py` fails until you do).
-- **Fonts:** Fraunces (headlines, prices) and Source Serif 4 (text), SIL OFL 1.1, self-hosted as
+- **Fonts:** Fraunces (places, headlines) and Source Serif 4 (articles, slides), SIL OFL 1.1, self-hosted as
   WOFF2 in `assets/fonts/` with their licences. The slides inline them, so rendering works offline.
 - **Logo (provisional):** `assets/logo-light.svg` (on paper) and `assets/logo-dark.svg` (on photos
   and dark slides). The designer's logo (M6) replaces both files.
-- **Slides:** deal = cover (photo + paper card with price, dates, "encontrado a"), ficha (details,
+- **Slides:** deal = cover (photo + white panel with price, dates, "encontrado a"), ficha (details,
   found vs checked), CTA (dark, disclosure). Guides: photo cover, paper tip pages, dark CTA.
 - The `brand` block in `config.yaml` sets the name, tagline and handle.
 
@@ -1626,8 +1771,8 @@ uv run pytest -m "not browser"
 - `fixtures/discovery/` holds real catalogue and supplement payloads recorded on 2026-10-13,
   trimmed to the rows the tests need (`RECORDED.txt` lists the URLs and what was kept).
 - `fixtures/schema_v5.sql` and `schema_v7.sql` are older schemas, to test the upgrades.
-- `test_graphql.py` (D43): the GraphQL client (token, trip window, a 429 waits, the 60/min limiter
-  under 8 workers) and the pure offer match on the probe's real row shape; `test_enrich.py`: a run
+- `test_graphql.py` (D43): the GraphQL client (token, trip window, a refusal or a silent API ends
+  the queries (D112), the 60/min limiter under 8 workers) and the pure offer match on the probe's real row shape; `test_enrich.py`: a run
   enriches only its matched low prices and candidates, never a price, archives the answers under
   an `enrich` run, keeps unmatched offers unknown, and the v13 → v14 upgrade.
 - `test_demand.py` (D45): the JSON-stat parser on the real Eurostat answer saved in
@@ -1641,8 +1786,8 @@ uv run pytest -m "not browser"
   empty groups, the Markdown (dashes, the cache caveat) and JSON, breadth, the database seam, and
   the `outcomes` command, which leaves the file untouched.
 - `test_backtest.py` (D44): the detector backtest on a synthetic database: the copy is
-  read-only, run selection by id or by day, one flag per candidate, the 24 h recheck and the
-  hindsight check, the new-low rule, the presets, the Markdown and JSON, `--state` and the script.
+  read-only, run selection by id or by day, one flag per candidate, failed cycles and
+  re-entries (D112), the 24 h recheck and the hindsight check, the new-low rule, the presets, the Markdown and JSON, `--state` and the script.
 - `test_traceability.py` (normal run, no browser) builds a database with promotions (live,
   expired, new), low prices and typical lows, renders every caption, and fails
   on any price string that isn't a referenced observation's price, a referenced deal's stored

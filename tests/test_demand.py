@@ -273,6 +273,60 @@ def test_the_daily_pass_asks_the_far_months_only_of_the_busiest_routes():
     assert regular.describe() == "regular pass: months 1–3 of 5 routes"
 
 
+def test_extension_preserves_the_busiest_routes_and_only_spends_the_remaining_budget():
+    fleet = [route("FAO-MIL", 20), route("OPO-TYO"), route("LIS-TYO"), route("LIS-BCN", 1),
+             route("LIS-FNC", 10)]
+    options = dict(today=date(2026, 12, 27), months_ahead=3, daily_months_ahead=6, deep_routes=1,
+                   found_days={"FAO-MIL": 29, "LIS-BCN": 6, "OPO-TYO": 7, "LIS-TYO": 7,
+                               "LIS-FNC": 12, "OTHER": 30})
+    daily = collector_plan.plan(fleet, **options, daily=True, extra_deep_routes=2)
+    assert daily.extra_deep == {"LIS-FNC", "LIS-TYO"}  # tied, alphabetical
+    assert daily.deep == {"FAO-MIL", "LIS-FNC", "LIS-TYO"}
+    assert len(daily.tasks) == 5 * 3 + 3 * 3
+    assert len(set((r.key, m) for r, m in daily.tasks)) == len(daily.tasks)
+    # Six days don't qualify even if the quota doesn't fill. No early polling or opt-in by default.
+    assert collector_plan.plan(fleet, **options, daily=True, extra_deep_routes=8).extra_deep == {
+        "LIS-FNC", "LIS-TYO", "OPO-TYO"}
+    assert collector_plan.plan(fleet, **options, daily=True).deep == {"FAO-MIL"}
+    assert not collector_plan.plan(fleet, **options, daily=False, extra_deep_routes=2).deep
+
+
+def test_collection_plan_uses_independent_cache_days_without_far_pass_feedback(ctx):  # noqa: F811
+    from test_auto_review import offer
+
+    ctx = configure(ctx, months_ahead=3, daily_months_ahead=6, deep_routes=1, extra_deep_routes=2)
+    conn = pipeline.open_db(ctx)
+    db.set_route_demand(conn, {"OPO-PAR": demand.Demand(100., "2024-12", ())})
+    run = db.start_run(conn, "travelpayouts")
+    today = date(2026, 10, 28)
+
+    def store(day, **fields):
+        opts = dict(source="travelpayouts", found_date=date(2026, 10, day),
+                    fetched_at=utc(10, day, 9), flight_number=str(day))
+        db.insert_observations(conn, run, [offer(**(opts | fields))])
+
+    for day in range(1, 7):
+        store(day)
+    store(6, flight_number="9")  # repeated finding on one day
+    store(7, source="ryanair")
+    store(8, currency="USD")
+    store(9, found_date=None)
+    store(10, departure_date=date(2027, 1, 2), return_date=date(2027, 1, 5))
+    store(11, departure_date=date(2026, 10, 11))
+    store(12, fetched_at=utc(10, 28, 12))  # learned later
+    store(28)
+    assert not db.route_found_days(conn, "travelpayouts", before=today, months=3, days=30)
+    db.finish_run(conn, run, status="ok", n_requests=1, n_observations=14, error=None)
+    assert db.route_found_days(conn, "travelpayouts", before=today,
+                               months=3, days=30) == {"LIS-LON": 6}
+    assert not pipeline.collection_plan(ctx, conn, today, daily=True).extra_deep
+    run = db.start_run(conn, "travelpayouts")
+    store(14, currency="eur")
+    db.finish_run(conn, run, status="partial", n_requests=2, n_observations=1, error="other month")
+    assert pipeline.collection_plan(ctx, conn, today, daily=True).extra_deep == {"LIS-LON"}
+    assert not pipeline.collection_plan(ctx, conn, today, daily=False).extra_deep
+
+
 @respx.mock
 def test_run_collect_narrows_the_daily_pass_by_demand_rank(ctx):  # noqa: F811
     """Through the pipeline seam: `collector.deep_routes` and the stored figures decide the
@@ -316,7 +370,7 @@ def test_upgrade_from_a_v15_database_adds_the_demand_columns_and_keeps_the_route
     v15_database(ctx.db_path)
 
     conn = pipeline.open_db(ctx)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 23
     columns = {r[1] for r in conn.execute("PRAGMA table_info(routes)")}
     assert {"demand_pax_month", "demand_period"} <= columns
     fresh = db.connect(ctx.root / "fresh.db")

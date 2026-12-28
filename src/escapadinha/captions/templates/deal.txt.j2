@@ -11,11 +11,11 @@
 {% endfor %}
 {% endif %}
 
-{% if v.found_on %}Preço por pessoa encontrado a {{ v.found_on }} via {{ v.source_label }} e verificado a {{ v.checked_at }} (hora de Lisboa).{% else %}Preço por pessoa verificado a {{ v.checked_at }} (hora de Lisboa) via {{ v.source_label }}.{% endif %} Os preços mudam rapidamente e podem já não estar disponíveis.
+{% if v.own_fare %}Preço por pessoa publicado pela {{ v.source_label }} e visto por nós a {{ v.checked_at }} (hora de Lisboa).{% elif v.found_on %}Preço por pessoa encontrado a {{ v.found_on }} via {{ v.source_label }} e verificado a {{ v.checked_at }} (hora de Lisboa).{% else %}Preço por pessoa verificado a {{ v.checked_at }} (hora de Lisboa) via {{ v.source_label }}.{% endif %} Os preços mudam rapidamente e podem já não estar disponíveis.
 
-🔗 Link na bio para ver as datas e reservar.
+Confirma as datas e o valor final antes de pagar.
 
-{{ v.disclosure }}
+{{ v.caption_disclosure }}
 {% if v.photo.caption_line %}
 
 {{ v.photo.caption_line }}

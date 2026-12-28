@@ -17,8 +17,8 @@ if ("warning" in result) console.warn(`[affiliates] ${result.warning}`);
 const block = "block" in result ? result.block : null;
 ---
 {block && (
-  <aside data-affiliate={block.programme} class="border-t-2 border-rule bg-surface p-md">
-    <p class="label text-accent">{block.title}</p>
+  <aside data-affiliate={block.programme} class="card p-md font-ui text-body sm:p-lg">
+    <p class="font-semibold">{block.title}</p>
     <p class="mt-xs">{block.text}</p>
     <p class="mt-sm"><a href={block.href} rel={block.rel} target="_blank" class="font-semibold">{block.cta} →</a></p>
     <p class="mt-xs text-small text-muted">{block.disclosure}</p>

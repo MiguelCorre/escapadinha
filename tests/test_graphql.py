@@ -1,6 +1,6 @@
 """The Aviasales GraphQL client and the offer match (D43): parsing and matching are pure, the
 request carries the token and the trip window, the per-minute limiter holds under concurrent
-callers, a 429 waits. HTTP only through respx: never a real call."""
+callers, a refusal ends the queries. HTTP only through respx: never a real call."""
 
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +11,7 @@ import pytest
 import respx
 
 from escapadinha.collector import graphql
+from escapadinha.collector.base import NotAttempted
 from escapadinha.collector.graphql import (
     API_URL, NO_MATCH, GraphQLClient, GraphQLError, match, parse_response, price_matches,
     ticket_token, variables,
@@ -140,6 +141,34 @@ def test_no_row_means_no_match():
     assert match(observation(), parse_response(payload(row(ticket_link="/x?t=other", value=80)))) == NO_MATCH
 
 
+@pytest.mark.parametrize("changes", [
+    {"origin_airport_iata": "OPO"}, {"destination_airport_iata": "ORY", "destination_city_iata": "PAR"},
+    {"number_of_changes": 1}, {"value": 89.95}, {"currency": "USD"},
+    {"return_at": "2026-11-18T16:00:00Z"}, {"return_at": None},
+])
+def test_enrichment_needs_the_same_journey_even_when_a_token_or_price_matches(changes):
+    rows = parse_response(payload(row(**changes)))
+    assert match(observation(airline="FR"), rows) == NO_MATCH
+    assert match(observation(airline="FR", deep_link=None), rows) == NO_MATCH
+
+
+def test_a_different_ticket_cannot_supply_baggage_by_price_alone():
+    rows = parse_response(payload(row(ticket_link="/LIS1011PAR12111?t=other", with_baggage=True)))
+    assert match(observation(airline="FR"), rows) == NO_MATCH
+
+
+@pytest.mark.parametrize("changes", [
+    {"with_baggage": "false"}, {"with_baggage": None}, {"value": float("inf")}, {"value": True},
+    {"value": "NaN"}, {"number_of_changes": -1}, {"number_of_changes": True}, {"main_airline": None},
+    {"gate": None}, {"found_at": 10**80}, {"found_at": False}, {"departure_at": "bad date"},
+    {"found_at": float("nan")}, {"currency": None}, {"origin_airport_iata": ""},
+])
+def test_invalid_metadata_cannot_claim_a_bag_or_a_finding_time(changes):
+    assert parse_response(payload(row(**changes))) == []
+    with pytest.raises(GraphQLError):
+        parse_response({"data": {"prices_round_trip": {"unreadable": True}}})
+
+
 # --- the client ----------------------------------------------------------------------------
 
 @respx.mock
@@ -158,26 +187,55 @@ def test_client_posts_the_query_with_the_token_and_keeps_the_answer_for_the_arch
     assert "tok" not in json.dumps(answer.response)
 
 
+def ask(client):
+    return client.prices_round_trip("LIS", "PAR", date(2026, 11, 10), date(2026, 11, 12), direct=True)
+
+
+@pytest.mark.parametrize("wall", [403, 429])
 @respx.mock
-def test_a_429_waits_for_the_limits_reset_then_retry_after_then_a_minute():
+def test_a_refusal_ends_the_queries_without_a_retry(wall):
+    """D13, D112: the same rule as the price cache. One refusal, no second request."""
+    route = respx.post(API_URL).mock(return_value=httpx.Response(
+        wall, headers={"Retry-After": "3"}))
+    sleeps = []
+    client = GraphQLClient("tok", currency="eur", sleep=sleeps.append)
+    with pytest.raises(GraphQLError, match=str(wall)) as info:
+        ask(client)
+    assert (info.value.kind, info.value.status, info.value.retry_after) == ("http", wall, "3")
+    with pytest.raises(NotAttempted, match=str(wall)):
+        ask(client)
+    assert route.call_count == 1 and not sleeps
+
+
+@respx.mock
+def test_a_server_error_waits_as_asked_and_gives_up_after_max_attempts():
     respx.post(API_URL).mock(side_effect=[
-        httpx.Response(429, headers={"X-Rate-Limit-Reset": "19"}),
-        httpx.Response(429, headers={"Retry-After": "3"}),
-        httpx.Response(429),
+        httpx.Response(503, headers={"Retry-After": "3"}), httpx.ConnectError("down"),
         httpx.Response(200, json=payload(row()))])
     sleeps = []
-    client = GraphQLClient("tok", currency="eur", sleep=sleeps.append, max_attempts=4)
-    answer = client.prices_round_trip("LIS", "PAR", date(2026, 11, 10), date(2026, 11, 12), direct=True)
-    assert len(answer.offers) == 1 and sleeps == [19.0, 3.0, 60.0]
+    client = GraphQLClient("tok", currency="eur", sleep=sleeps.append)
+    assert len(ask(client).offers) == 1 and sleeps == [3.0, 2.0]
+    route = respx.post(API_URL).mock(return_value=httpx.Response(500))
+    with pytest.raises(GraphQLError, match="500 after 3 attempts") as info:
+        ask(client)
+    assert (info.value.kind, info.value.status) == ("http", 500)
+    respx.post(API_URL).mock(return_value=httpx.Response(503, headers={"Retry-After": "600"}))
+    sleeps.clear()
+    with pytest.raises(GraphQLError, match="503 after 1 attempt"):
+        ask(client)
+    assert not sleeps
 
 
 @respx.mock
-def test_gives_up_after_max_attempts_with_an_http_error():
-    respx.post(API_URL).mock(return_value=httpx.Response(429))
-    client = GraphQLClient("tok", currency="eur", sleep=lambda s: None, max_attempts=2)
-    with pytest.raises(GraphQLError, match="429") as info:
-        client.prices_round_trip("LIS", "PAR", date(2026, 11, 10), date(2026, 11, 12), direct=True)
-    assert (info.value.kind, info.value.status) == ("http", 429)
+def test_a_silent_api_stops_after_the_last_allowed_timeout():
+    route = respx.post(API_URL).mock(side_effect=httpx.ReadTimeout("hung"))
+    client = GraphQLClient("tok", currency="eur", sleep=lambda s: pytest.fail("no retry"))
+    for _ in range(16):
+        with pytest.raises(httpx.ReadTimeout):
+            ask(client)
+    with pytest.raises(NotAttempted, match="timeouts"):
+        ask(client)
+    assert route.call_count == 16
 
 
 @respx.mock

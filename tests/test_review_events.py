@@ -368,7 +368,7 @@ def test_snapshot_follows_a_deal_from_queue_to_published(remote):
     [d] = snap["queue"]
     assert snap["approved"] == snap["published"] == snap["closed"] == []
     assert (d["id"], d["status"], d["price_eur"], d["price"]) == (deal_id, "rendered", 58, "58 €")
-    assert d["headline"] == "Lisboa → Londres" and d["caption"] == "legenda de teste"
+    assert d["headline"] == "Lisboa → Londres (Gatwick)" and d["caption"] == "legenda de teste"
     assert d["whatsapp_text"] is None and d["page_url"] is None
     # Not public yet: slides only in the store, for the review page behind Access.
     assert [s["key"] for s in d["slides"]] == [f"review/slides/{deal_id}/slide_0{n}.webp"
@@ -403,7 +403,7 @@ def test_snapshot_follows_a_deal_from_queue_to_published(remote):
     assert d["page_url"] == f"{base}/promos/{deal_id}-lisboa-londres/"
     # Approved: the WhatsApp text to paste, with the deal's stored partner link (D32).
     deal = db.get_deal(conn, deal_id)[0]
-    assert d["whatsapp_text"].startswith("✈️ Lisboa → Londres desde 58 € ida e volta")
+    assert d["whatsapp_text"].startswith("✈️ Lisboa → Londres (Gatwick) desde 58 € ida e volta")
     assert f"👉 {deal.affiliate_url}" in d["whatsapp_text"]
     assert DISCLOSURE in d["whatsapp_text"]
     assert [s["url"] for s in d["slides"]] == [f"{base}/img/promos/{deal_id}/slide_0{n}.webp"

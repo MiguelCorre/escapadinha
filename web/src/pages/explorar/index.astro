@@ -7,16 +7,22 @@
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import ExplorerResults from "../../components/ExplorerResults.astro";
+import Icon from "../../components/Icon.astro";
 import TravelWindows from "../../components/TravelWindows.astro";
 import { BRAND } from "../../lib/brand";
 import { NO_FILTERS, explore, statusText } from "../../lib/explorer";
 import { breakItems, defaultOrigin, demandFor, islandConfig, months, placesFor, ponteItems } from "../../lib/explorer-data";
-import { monthYear } from "../../lib/format";
+import { jumpLabel } from "../../lib/explorer-nav";
+import { atPlace, monthYear } from "../../lib/format";
+import { lisbonDay } from "../../lib/dates";
+import { hasMonthPrices } from "../../lib/months";
 
 const origin = defaultOrigin(data);
-const originName = data.origins.origins.find((o) => o.iata === origin)?.name ?? origin;
+const place = data.origins.origins.find((o) => o.iata === origin) ?? { name: origin };
+const originName = place.name;
 const results = explore(data.lowPrices[origin]?.rows ?? [], NO_FILTERS, [], demandFor(data, origin));
 const config = islandConfig(data);
+const today = lisbonDay(data.meta.generated_at);
 // D66: one date range per ponte and break everywhere on the page, the days off (the filter's
 // window, a day wider on each side, is explained once under the form); an origin links to its
 // ponte or break page only when that page has prices (explorer-data.ponteItems / breakItems,
@@ -24,28 +30,48 @@ const config = islandConfig(data);
 const pontes = ponteItems(data);
 // D61: the reviewed calendar's upcoming school breaks, each named with its network.
 const ferias = breakItems(data);
-// D68: the explorer lists only the low-price tier; each origin's prices-by-month page has the rest.
-const monthPages = data.origins.origins.filter((o) => o.months_path);
+// The monthly pages show all dates without scripts.
+const monthPages = data.origins.origins.filter((o) => o.months_path && hasMonthPrices(data, o.iata));
+const initial = config.origins.find((o) => o.iata === origin)!;
+const alternatives = { path: initial.path, months: monthPages.find((o) => o.iata === origin)?.months_path ?? undefined };
 ---
 <Base
   title={`Explorador de voos baratos desde Portugal · ${BRAND}`}
-  description="Escolhe o aeroporto de partida, o orçamento, o mês, as noites, só voos diretos, fins de semana ou pontes e feriados, e vê para onde há voos abaixo do preço habitual."
+  description="Filtra voos de ida e volta desde Portugal por orçamento, datas, noites e escalas. Encontra opções para fins de semana, pontes e férias escolares."
   path="/explorar/"
 >
   <section class="max-w-measure">
-    <p class="label text-accent">Explorador</p>
-    <h1 class="mt-xs font-display text-[clamp(2.25rem,8vw,3.5rem)] leading-none font-medium">Para onde posso ir?</h1>
-    <p class="mt-md text-lead text-muted">Preços baixos dos últimos dias, encontrados por viajantes ou publicados pela companhia aérea, abaixo do habitual de cada rota. Cada destino aparece pelo preço mais baixo; confirma sempre antes de pagar.</p>
+    <h1 class="page-title">Para onde posso ir?</h1>
+    <p class="mt-sm text-lead text-muted">Escolhe quanto queres gastar na ida e volta. Mostramos o preço mais baixo que encontrámos para cada destino.</p>
   </section>
 
-  <noscript><style is:inline>#explorer{display:none}</style></noscript>
-  <form id="explorer" class="mt-xl grid gap-md border-t-[3px] border-double border-ink pt-md sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
+  <noscript>
+    <style is:inline>#explorer, [data-broaden]{display:none}</style>
+    <p class="notice mt-md">Os filtros precisam de JavaScript. Esta lista mostra a partida {atPlace("de", place)} sem filtros. Podes consultar os preços mês a mês nas páginas de <a href="/partidas/">partidas</a>.</p>
+  </noscript>
+  <form id="explorer" tabindex="-1" class="card mt-lg grid grid-cols-2 items-end gap-x-sm gap-y-md p-md sm:gap-md sm:p-lg lg:grid-cols-4 [&>*]:min-w-0">
+    <div class="notice notice-warning col-span-full" data-old-search hidden>
+      <p role="status"></p>
+      <button type="button" class="btn mt-sm">Usar os filtros disponíveis</button>
+    </div>
+    <div class="tools col-span-2 lg:col-span-4">
+      <fieldset class="scope">
+        <legend class="sr-only">Preços a incluir</legend>
+        <label><input class="sr-only" type="radio" name="mostrar" value="baixos" checked /> Abaixo do habitual</label>
+        <label><input class="sr-only" type="radio" name="mostrar" value="todos" /> Todos os preços</label>
+      </fieldset>
+      <div class="flex flex-wrap gap-x-md">
+        <button type="button" class="action" data-reset><Icon name="reset" size={17} /> Limpar filtros</button>
+        <button type="button" class="action" data-copy><Icon name="share" size={17} /> Copiar pesquisa</button>
+      </div>
+    </div>
+    <p hidden role="status" id="copy-status" class="col-span-2 text-small text-muted lg:col-span-4"></p>
     <label class="flex flex-col gap-2xs text-small font-semibold">Partida
       <select name="origem" class="field">
         {data.origins.origins.map((o) => <option value={o.iata} selected={o.iata === origin}>{o.name}</option>)}
       </select>
     </label>
-    <label class="flex flex-col gap-2xs text-small font-semibold">Orçamento máximo, em euros
+    <label class="flex flex-col gap-2xs text-small font-semibold">Orçamento (€)
       <input name="orcamento" type="number" min="1" step="1" inputmode="numeric" placeholder="sem limite" class="field" />
     </label>
     <label class="flex flex-col gap-2xs text-small font-semibold">Mês de partida
@@ -54,54 +80,87 @@ const monthPages = data.origins.origins.filter((o) => o.months_path);
         {months(data).map((m) => <option value={m}>{monthYear(m)}</option>)}
       </select>
     </label>
-    <fieldset class="flex min-w-0 flex-col gap-2xs text-small font-semibold">
-      <legend>Noites</legend>
+    <fieldset class="min-w-0 text-small font-semibold">
+      <legend class="mb-2xs">Noites</legend>
       <div class="flex items-center gap-xs">
-        <input name="noites_min" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no mínimo" placeholder="mín." class="field flex-1" />
+        <input name="noites_min" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no mínimo" placeholder="mín." class="field min-w-0 flex-1" />
         <span aria-hidden="true">a</span>
-        <input name="noites_max" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no máximo" placeholder="máx." class="field flex-1" />
+        <input name="noites_max" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no máximo" placeholder="máx." class="field min-w-0 flex-1" />
       </div>
     </fieldset>
-    <label class="flex items-center gap-xs text-small"><input name="diretos" type="checkbox" class="size-5 accent-accent" /> Só voos diretos</label>
-    <label class="flex items-center gap-xs text-small"><input name="fim_de_semana" type="checkbox" class="size-5 accent-accent" /> Só fins de semana (partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)</label>
-    <label class="flex flex-col gap-2xs text-small font-semibold sm:col-span-2">Pontes e feriados
-      <select name="ponte" class="field">
-        <option value="">Todas as datas</option>
-        {pontes.map((p) => <option value={p.slug}>{p.label} ({p.range})</option>)}
-      </select>
-    </label>
-    {ferias.length > 0 && (
-      <label class="flex flex-col gap-2xs text-small font-semibold sm:col-span-2">Férias escolares
-        <select name="ferias" class="field">
-          <option value="">Todas as datas</option>
-          {ferias.map((b) => <option value={b.slug}>{b.label} ({b.range})</option>)}
+    <button type="button" class="more" data-more-filters aria-controls="mais-filtros" aria-expanded="false">
+      <Icon name="down" size={16} /><span>Mais filtros</span>
+    </button>
+    <div id="mais-filtros">
+      <details class="col-span-2 border-y border-rule py-2xs lg:col-span-4" data-travel-dates>
+        <summary class="cursor-pointer py-xs text-small font-semibold text-accent">Datas, horários, pontes{ferias.length > 0 ? " e férias escolares" : " e feriados"}</summary>
+        <div class="my-sm grid gap-sm sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
+          <label class="flex flex-col gap-2xs text-small font-semibold">Partida a partir de
+            <input class="field w-full min-w-0" name="ida" type="date" min={today} />
+          </label>
+          <label class="flex flex-col gap-2xs text-small font-semibold">Regresso até
+            <input class="field w-full min-w-0" name="volta" type="date" min={today} />
+          </label>
+          <label class="flex flex-col gap-2xs text-small font-semibold">Pontes e feriados
+            <select name="ponte" class="field">
+              <option value="">Todas as datas</option>
+              {pontes.map((p) => <option value={p.slug}>{p.label} ({p.range})</option>)}
+            </select>
+          </label>
+          {ferias.length > 0 && (
+            <label class="flex flex-col gap-2xs text-small font-semibold">Férias escolares
+              <select name="ferias" class="field">
+                <option value="">Todas as datas</option>
+                {ferias.map((b) => <option value={b.slug}>{b.label} ({b.range})</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        <p class="mb-sm text-caption text-muted"><span data-window-rule>Nas pontes e nas férias escolares contam as viagens com partida a partir da véspera do primeiro dia livre e regresso até ao dia seguinte ao último.</span> Se também indicares datas, a ida e a volta têm de caber nos dois intervalos.</p>
+        <label class="check mb-sm">
+          <input name="sexta" type="checkbox" class="size-5 flex-none accent-accent" />
+          <span><strong>De sexta a domingo</strong> <span class="text-muted">· Duas noites. Partida na sexta a partir das 17h e voo de volta no domingo a partir das 16h. Só voos com as duas horas indicadas.</span></span>
+        </label>
+      </details>
+      <div class="col-span-2 flex flex-wrap gap-x-xl lg:col-span-3">
+        <label class="check"><input name="diretos" type="checkbox" class="size-5 flex-none accent-accent" /> Só voos diretos</label>
+        <label class="check"><input name="fim_de_semana" type="checkbox" class="size-5 flex-none accent-accent" /> <span>Só fins de semana <span class="text-muted">(partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)</span></span></label>
+      </div>
+      <label class="col-span-2 flex flex-col gap-2xs text-small font-semibold lg:col-span-1">Ordenar por
+        <select class="field" name="ordem">
+          <option value="preco">Preço mais baixo</option>
+          <option value="data">Data de partida</option>
+          <option value="desconto">Maior desconto</option>
         </select>
       </label>
-    )}
-    <p class="text-small text-muted sm:col-span-2 lg:col-span-4" data-window-rule>Nas pontes e nas férias escolares contam as viagens com partida a partir da véspera do primeiro dia livre e regresso até ao dia seguinte ao último.</p>
+    </div>
+    <button class="btn results-jump" type="submit" data-results-jump aria-controls="explorer-results">
+      {jumpLabel(results.length)}
+    </button>
   </form>
 
   <ExplorerResults heading="Destinos" results={results} places={placesFor(data, origin)} disclosure={data.labels.disclosure.site}
-    status={statusText(results.length, originName)} />
+    alternatives={alternatives} status={results.length ? statusText(results.length, originName)
+      : `Ainda não há preços abaixo do habitual para esta partida (${originName}).`} />
 
   {monthPages.length > 0 && (
-    <p class="mt-xl flex max-w-measure flex-wrap gap-x-md gap-y-xs text-small" data-month-pages><span class="font-semibold">Todos os preços de agora, mês a mês (não só os baixos):</span>
+    <p class="mt-xl flex max-w-measure flex-wrap gap-x-md gap-y-xs text-small" data-month-pages><span class="font-semibold">Todos os preços recentes, mês a mês</span>
       {monthPages.map((o) => <a class="inline-flex min-h-[44px] items-center md:min-h-6" href={o.months_path}>{o.name}</a>)}
     </p>
   )}
 
   {pontes.length > 0 && (
-    <section id="pontes" class="mt-2xl" aria-labelledby="titulo-pontes">
-      <h2 id="titulo-pontes" class="font-display text-headline">Pontes e feriados</h2>
-      <p class="mt-xs max-w-measure text-small text-muted">Fins de semana prolongados com os feriados nacionais. Cada página mostra os preços baixos com ida e volta dentro da ponte; as partidas sem preços para essas datas aparecem sem ligação.</p>
+    <section id="pontes" class="mt-3xl" aria-labelledby="titulo-pontes">
+      <h2 id="titulo-pontes" class="section-title">Pontes e feriados</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">Fins de semana prolongados com os feriados nacionais. Cada ligação mostra voos de ida e volta dentro da ponte. As partidas sem preços aparecem sem ligação.</p>
       <TravelWindows items={pontes} />
     </section>
   )}
 
   {ferias.length > 0 && (
-    <section id="ferias-escolares" class="mt-2xl" aria-labelledby="titulo-ferias">
-      <h2 id="titulo-ferias" class="font-display text-headline">Férias escolares</h2>
-      <p class="mt-xs max-w-measure text-small text-muted">As interrupções letivas do continente, da Madeira e dos Açores, segundo os calendários oficiais. Cada página mostra os preços baixos com ida e volta dentro das férias; as partidas sem preços para essas datas aparecem sem ligação.</p>
+    <section id="ferias-escolares" class="mt-3xl" aria-labelledby="titulo-ferias">
+      <h2 id="titulo-ferias" class="section-title">Férias escolares</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">As interrupções letivas do continente, da Madeira e dos Açores, segundo os calendários oficiais. Cada ligação mostra voos de ida e volta dentro das férias. As partidas sem preços aparecem sem ligação.</p>
       <TravelWindows items={ferias} />
     </section>
   )}
@@ -113,3 +172,37 @@ const monthPages = data.origins.origins.filter((o) => o.months_path);
   import { start } from "../../lib/explorer-island";
   start();
 </script>
+
+<style>
+  #mais-filtros { display: contents; }
+  .more, .results-jump { display: none; }
+  @media (width < 48rem) {
+    .more, .results-jump {
+      display: flex; align-items: center; justify-content: center; min-height: 2.875rem;
+      padding: 0.5rem 0.375rem; gap: 0.375rem; line-height: 1.25; font-weight: 650;
+      font-size: 0.9375rem; border-radius: var(--radius-md);
+    }
+    .more { color: var(--pn-accent); border: 1px solid var(--pn-rule); }
+    .more[aria-expanded="false"] + #mais-filtros { display: none; }
+    .more[aria-expanded="true"], .more[aria-expanded="true"] ~ .results-jump { grid-column: 1 / -1; }
+    .more[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
+    /* Switch foreground and background together when results arrive. */
+    .results-jump { transition: none; }
+    .results-jump:disabled { background: var(--pn-bg); color: var(--pn-muted); cursor: default; }
+  }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--pn-rule); padding-bottom: 1rem; }
+  .scope { display: flex; margin: 0; padding: 0.25rem; background: var(--pn-bg); border-radius: var(--radius-md); }
+  .scope label, .action { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+  .scope label { padding: 0.5rem 1rem; border-radius: var(--radius-sm); text-align: center; line-height: 1.2; }
+  .scope label:has(:checked) { background: var(--pn-accent); color: var(--pn-on-accent); }
+  .scope label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
+  .action { color: var(--pn-accent); }
+  .action:disabled { color: var(--pn-muted); opacity: .7; cursor: not-allowed; }
+  .action:enabled:hover { text-decoration: underline; }
+  #copy-status { overflow-wrap: anywhere; user-select: all; }
+  @media (max-width: 35rem) {
+    .scope, .tools > div { width: 100%; justify-content: space-between; }
+    .scope label { flex: 1; padding-inline: 0.5rem; }
+    .action { font-size: 0.875rem; }
+  }
+</style>

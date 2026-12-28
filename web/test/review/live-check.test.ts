@@ -15,7 +15,9 @@ function target(c: any) {
     // Only when the case has them: a deal without them is an older snapshot (`direct` only).
     ...("transfers" in d ? { transfers: d.transfers, return_transfers: d.return_transfers } : {}),
     ...("typical_low_eur" in d ? { typical_low_eur: d.typical_low_eur } : {}),
-    live_check: { query: {}, rules: d.rules,
+    live_check: { query: { origin: d.origin, destination: d.destination,
+      departure_at: d.departure_date.slice(0, 7) }, rules: d.rules,
+      arrival_iata: d.arrival_iata, airline_code: d.airline_code,
       ...("tolerance_pct" in d ? { tolerance_pct: d.tolerance_pct, threshold: d.threshold, min_saving: d.min_saving } : {}) },
   };
 }
@@ -37,7 +39,8 @@ describe("live check: shared cases with the pipeline", () => {
   it.each(named(CASES.failures.cases))("provider failure: %s", async (_, c: any) => {
     const net = new FakeNet().on(PRICES, () => {
       if (c.network_error) throw new TypeError("network down");
-      if (c.http_status) return new Response(c.body, { status: c.http_status });
+      if (c.http_status) return new Response(c.body, { status: c.http_status,
+        headers: c.retry_after ? { "Retry-After": c.retry_after } : {} });
       return Response.json(c.payload);
     });
     const run = liveCheck(deal(7) as any, { token: c.token ?? "tp-token", fetch: net.fetch, now: () => NOW });

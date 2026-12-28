@@ -1,0 +1,20 @@
+---
+// These point to the airlines' own route pages. No price, affiliation,
+// request or prefetch. A page may include connections or be out of season.
+import { carrierSearch } from "../lib/carrier-search";
+
+interface Props { routeKey: string; expanded?: boolean; }
+const { routeKey, expanded } = Astro.props;
+const links = carrierSearch(routeKey);
+---
+{links.length > 0 && (
+  <details data-carrier-search open={expanded} class="card mt-lg max-w-measure px-md py-sm sm:px-lg">
+    <summary class="py-xs font-semibold text-accent">Pesquisar esta rota {links.length === 1 ? "na companhia aérea" : "nas companhias aéreas"}</summary>
+    <p class="mt-2xs text-small text-muted">Escolhe as datas no site oficial e confirma as escalas, a bagagem e o preço final. Estas ligações não dão comissão.</p>
+    <ul class="mt-sm flex flex-wrap gap-xs pb-xs">
+      {links.map(({ name, href }) => (
+        <li><a class="chip" href={href} target="_blank" rel="noopener noreferrer nofollow">{name} <span aria-hidden="true">↗</span></a></li>
+      ))}
+    </ul>
+  </details>
+)}

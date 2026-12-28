@@ -63,7 +63,10 @@ describe("the home page's route finder (D71)", () => {
     expect(lists.map((s) => s.getAttribute("data-finder-destinations"))).toEqual(expected.map((o) => o.iata));
     lists.forEach((list, i) => {
       const options = list.querySelectorAll("option").map((o) => ({ name: text(o), path: o.getAttribute("value")! }));
-      expect(options).toEqual(expected[i].destinations);
+      const airport = data.origins.origins.find((o) => o.iata === expected[i].iata)!;
+      const dated = data.routes.routes.some((r) => r.origin === airport.iata && r.status === "active" && r.calendar.length);
+      expect(options).toEqual([{ name: "Qualquer destino", path: dated && airport.months_path || airport.path }, ...expected[i].destinations]);
+      expect(form.querySelectorAll(`label[for="${list.getAttribute("id")}"]`)).toHaveLength(1);
       for (const o of options) expect(builtPages(), o.path).toContain(o.path);
       // Only the first origin's list is shown and enabled before the script runs.
       expect(list.hasAttribute("hidden")).toBe(i > 0);
@@ -71,7 +74,9 @@ describe("the home page's route finder (D71)", () => {
       expect(list.getAttribute("aria-label")).toMatch(/^Destino desde /);
     });
     const active = data.routes.routes.filter((r) => r.status === "active").length;
-    expect(lists.reduce((n, l) => n + l.querySelectorAll("option").length, 0)).toBe(active);
+    expect(lists.reduce((n, l) => n + l.querySelectorAll("option").length - 1, 0)).toBe(active);
+    expect(form.querySelector("label select")).toBeNull();
+    expect(form.querySelector("select[data-finder-month]")).not.toBeNull();
   });
 
   it("keeps, without JavaScript, a link to every origin page with its count of destinations", () => {

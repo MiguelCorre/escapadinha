@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import os
-from datetime import time
+from datetime import date, time
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 from urllib.parse import parse_qs, quote_plus, urlsplit
 
 import yaml
@@ -83,10 +83,12 @@ class CollectorConfig(BaseModel):
     # GraphQL enrichment (D43): baggage and agency for the run's low prices and candidates.
     graphql_requests_per_minute: int = Field(55, ge=1, le=60)   # the API allows 60/min
     enrich_per_run: int = Field(60, ge=0)         # GraphQL queries per run (one per trip); 0 = off
-    # The day's pass (D42) asks `daily_months_ahead` only of the routes ranked up to here by
-    # demand (Eurostat passengers, D45); the rest get `months_ahead`. Without any demand data
-    # every route gets the far months.
+    # Reserve far months for the busiest routes (D45), then up to extra_deep_routes others
+    # with recurring cache evidence. Without any demand data every route gets the far months.
     deep_routes: int = Field(80, ge=0)
+    extra_deep_routes: int = Field(0, ge=0)
+    domestic_recovery_routes: int = Field(0, ge=0, le=20)
+    empty_cache_hours: int = Field(0, ge=0, le=24)
 
     @model_validator(mode="after")
     def _daily_pass_asks_more(self):
@@ -106,9 +108,14 @@ class AirlineSourceConfig(BaseModel):
     enabled: bool = True
     max_requests_per_run: int = Field(20, ge=0, le=200)   # tasks per run, promotions' months first
     pairs_per_request: int = Field(24, ge=1, le=24)       # D81: measured up to 24 airports in one page
+    rotation_tasks: int = Field(0, ge=0)                 # 0: keep the collector's near months
     requests_per_minute: int = Field(20, ge=1, le=60)     # one plain request at a time, paced
     blocked_hours: int = Field(24, ge=1, le=24 * 14)
     lookback_days: int = Field(90, ge=1)                  # offers this old name the airport pairs
+    # D96. Dated airport evidence only fills unused space in existing groups.
+    checked_on: date | None = None
+    checked_airports: dict[Annotated[str, Field(pattern=r"^[A-Z]{3}-[A-Z]{3}$")],
+                           Annotated[str, Field(pattern=r"^[A-Z]{3}$")]] = {}
     # D69: how long a pair-month's newest answer stays one of the site's prices of now. The
     # rotation asks every pair-month every hour or two; a paused source's prices leave after it.
     answer_hours: int = Field(6, ge=1, le=72)
@@ -212,6 +219,7 @@ class DetectorConfig(BaseModel):
     reflag_margin_pct: float = Field(0.05, ge=0, lt=1)
     reflag_margin_eur: float = Field(2, ge=0)
     baseline_min_lead_days: int = Field(7, ge=0)
+    max_unchecked_hours: int = Field(6, ge=1, le=48)
     probe_expiry: ProbeExpiryConfig = ProbeExpiryConfig()
 
     @model_validator(mode="after")
@@ -373,6 +381,8 @@ class SiteConfig(BaseModel):
     # site build (the export first), biggest discounts first; the rest wait for the next run.
     # <= 900 keeps one build under the API's 100 requests/min (10 links per request).
     max_new_links_per_build: int = Field(300, ge=0, le=900)
+    # Optional subset of that same budget, after low prices and destination links.
+    max_new_calendar_links_per_run: int = Field(0, ge=0, le=900)
     # Website data contract v1 (D27): where `export site-data` writes (relative to the
     # project root; the Astro build in web/ reads it, D35) and the row cap of each per-origin
     # low-price file (size budget).
@@ -588,7 +598,11 @@ class DemandConfig(BaseModel):
 
 class PhotosConfig(BaseModel):
     queries: dict[str, str] = {}
-    # Photos fetched automatically per discovery/run for destinations still without one.
+    # The photo a person chose for a destination (D80): its Pixabay number, or null when Pixabay
+    # has no true photo of the place (it then shows none). Wins over the search and the query.
+    pins: dict[str, Annotated[int, Field(gt=0)] | None] = {}
+    # Photos fetched automatically per discovery/run: destinations still without one, then
+    # those whose photo is not their pin.
     # Each costs 2 Pixabay requests (search + download); the API allows 100 per minute.
     max_per_run: int = Field(40, ge=0, le=45)
 
@@ -607,8 +621,8 @@ class AutoApproveConfig(BaseModel):
     min_confidence: Confidence = "high"      # trust in the typical low at detection (D44)
     require_new_low: bool = True             # cheaper than everything seen for the route-month
     direct_only: bool = True                 # nonstop both ways, whatever the route's rules allow
-    # A fare whose exact found time is known (GraphQL, D43) must be at most this old; without
-    # it the detector's own freshness window (max_offer_age_days) is the only age rule.
+    require_airline_history: bool = True      # an airline's new airport-month needs its own history
+    # Exact time when known, else the start of the source's date (UTC).
     max_found_age_hours: float = Field(48, gt=0)
 
 
@@ -827,6 +841,11 @@ class Context:
     @property
     def photos_dir(self) -> Path:
         return self.root / "assets" / "photos"
+
+    @property
+    def web_photos_dir(self) -> Path:
+        """The site's versions of the destination photos (`pipeline.web_photo`, D79)."""
+        return self.root / "data" / "photos-web"
 
     @property
     def assets_dir(self) -> Path:

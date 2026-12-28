@@ -1,0 +1,111 @@
+---
+import Icon from "./Icon.astro";
+
+const fields = [
+  ["fare", "Voo de ida e volta por pessoa"],
+  ["extras", "Bagagem e lugar por pessoa, nos dois sentidos"],
+  ["transfers", "Transportes por pessoa, no total"],
+  ["accommodation", "Alojamento do grupo por noite"],
+  ["other", "Outras despesas do grupo, no total"],
+];
+---
+<details class="budget card" id="orcamento" data-budget>
+  <summary>
+    <Icon name="check" size={23} class="text-accent" />
+    <span>Quanto custa a viagem?</span>
+    <Icon name="down" size={20} class="text-accent" />
+  </summary>
+  <div class="budget-body">
+    <noscript><p>Compara duas opções em euros. Soma ao voo os extras e os transportes, junta o alojamento de todas as noites e divide a despesa pelo grupo. Para fazeres o cálculo aqui, ativa o JavaScript.</p></noscript>
+    <form hidden novalidate autocomplete="off">
+      <div class="controls">
+        <label>Pessoas <input name="people" type="number" min="1" max="99" inputmode="numeric" value="1" required /></label>
+        <label class="compare"><input type="checkbox" name="compare" /> Comparar outra opção</label>
+        <button type="reset" class="inline-flex min-h-11 items-center gap-xs font-semibold text-accent"><Icon name="reset" size={17} /> Limpar</button>
+      </div>
+      <div class="totals" data-totals hidden>
+        {["A", "B"].map((id) => (
+          <button type="button" class="num" data-total={id} hidden>
+            <span>Opção {id} · Total</span>
+            <strong></strong>
+            <small></small>
+            <span class="underline">Editar custos</span>
+          </button>
+        ))}
+      </div>
+      <p class="mb-sm font-semibold text-accent" data-difference role="status" hidden></p>
+      <p class="mb-sm text-small text-muted">Indica o voo e as noites. Os outros campos em branco contam como zero. Os valores ficam só nesta página.</p>
+      <div class="mb-md text-small" data-return hidden>
+        <span>Ao escolheres outro voo, só mudam o preço e as noites. </span>
+        <button type="button" class="min-h-11 font-semibold text-accent underline">Voltar aos voos</button>
+      </div>
+      <div class="choices">
+        {["A", "B"].map((id) => (
+          <fieldset hidden={id === "B"} data-option={id} disabled={id === "B"}>
+            <legend>Opção {id}</legend>
+            <p class="mt-sm text-small font-semibold" data-flight-label hidden></p>
+            <label>Noites<input name={id + "-nights"} type="number" min="0" max="365" inputmode="numeric" required /></label>
+            {fields.map(([name, label]) => (
+              <label>
+                {label}
+                <span class="relative">
+                  <input name={id + "-" + name} type="text" inputmode="decimal" maxlength="9" required={name === "fare"} aria-label={`${label} em euros`} />
+                  <span class="unit" aria-hidden="true">€</span>
+                </span>
+              </label>
+            ))}
+            <output class="block" aria-live="polite"></output>
+          </fieldset>
+        ))}
+      </div>
+    </form>
+  </div>
+</details>
+<script>
+  import { setupBudget } from "../lib/budget-form";
+  for (const box of document.querySelectorAll<HTMLDetailsElement>("[data-budget]")) setupBudget(box);
+</script>
+<style>
+  .budget { scroll-margin-block-start: 6rem; }
+  .budget summary {
+    display: flex; align-items: center; gap: 0.75rem; list-style: none;
+    padding: 1.25rem; font-family: var(--font-display); font-size: clamp(1.25rem, 3vw, 1.625rem);
+  }
+  .budget summary::-webkit-details-marker { display: none; }
+  .budget summary span { flex: 1; }
+  .budget[open] summary :global(svg:last-child) { transform: rotate(180deg); }
+  .budget-body { padding: 0 1.25rem 1.25rem; }
+  .budget-body > p { max-width: 70ch; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-block: 1rem; }
+  .controls label, .budget fieldset label { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; }
+  .compare { cursor: pointer; }
+  .totals { display: flex; flex-wrap: wrap; gap: .625rem; margin-bottom: .75rem; }
+  .totals[hidden], .totals button[hidden] { display: none; }
+  .totals button {
+    display: flex; flex-direction: column; flex: 1 1 6rem; min-width: 0; gap: .25rem;
+    padding: .75rem; text-align: left; font-size: .875rem; overflow-wrap: anywhere;
+    border: 1px solid var(--pn-rule); border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--pn-accent) 6%, var(--pn-surface));
+  }
+  .totals strong { font-size: clamp(1.125rem, 3vw, 1.5rem); letter-spacing: -.025em; }
+  .totals small { color: var(--pn-muted); font-size: .875rem; }
+  .totals small:empty { display: none; }
+  .totals .underline { padding-top: .25rem; margin-top: auto; font-weight: 600; color: var(--pn-accent); }
+  .choices { display: grid; gap: 1.25rem; }
+  .budget fieldset { min-width: 0; border-top: 1px solid var(--pn-rule); }
+  .budget legend { font-weight: 650; color: var(--pn-accent); padding-right: 1rem; }
+  .budget fieldset label { justify-content: space-between; margin-block: 0.625rem; font-size: 0.9375rem; }
+  .budget input:not([type="checkbox"]) {
+    width: 7.5rem; border: 1px solid color-mix(in srgb, var(--pn-ink) 35%, var(--pn-rule)); border-radius: var(--radius-sm);
+    background-color: var(--pn-surface); padding: 0.5rem; text-align: right; min-height: 2.75rem; font-size: 1rem;
+  }
+  .budget input[type="checkbox"] { width: 1.125rem; height: 1.125rem; accent-color: var(--pn-accent); }
+  .budget input[type="text"] { padding-right: 1.875rem; }
+  .unit { position: absolute; right: 0.625rem; top: 50%; transform: translateY(-50%); color: var(--pn-muted); pointer-events: none; }
+  .budget output { padding: 1rem; font-weight: 600; background-color: color-mix(in srgb, var(--pn-accent) 7%, var(--pn-surface)); border-radius: var(--radius-md); }
+  @media (min-width: 55rem) { .choices { grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); } }
+  @media (max-width: 25rem) {
+    .budget fieldset label { display: grid; justify-content: stretch; gap: 0.25rem; }
+    .budget fieldset input:not([type="checkbox"]) { width: 100%; }
+  }
+</style>

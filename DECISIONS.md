@@ -275,6 +275,9 @@ so nothing has to be hosted.
   its own Project (step 9) moved to #27, so `brand.handle` and `affiliate.projects.instagram` (584711) stay.
 
 ## D20: Visual direction A "Caderno de Viagem" (2026-10-13, #11)
+*Replaced by D79 (2026-12-21) on the site: palette, type roles, components. The slides keep this
+composition in the new colours.*
+
 - **Decided by Miguel (2026-10-13): direction A, as is** (no mix, no further notes). Three
   directions were built as real pages (`uv run escapadinha design directions`, then open
   `output/directions/index.html`); B and C below are kept for the record.
@@ -4590,6 +4593,107 @@ long-haul ones among them.
   (`web/test/pt-lint.test.ts`, `content.test.ts`, `content-pages.test.ts`, the internal links);
   `tests/test_affiliate_blocks.py` reads the same front matter.
 
+## D79: Visual overhaul: "Calçada" replaces "Caderno de Viagem" (2026-12-21)
+- **Context.** Miguel asked for a visual and UX overhaul of the site. D20's look (cream paper,
+  terracotta, double rules, serif for everything) had three problems on the pages of today: it
+  showed almost no photographs, so a page about a place looked like a page of text; prices in a
+  high-contrast serif were slow to compare in a list; and long pages (route, origin, destinations)
+  gave every section the same weight. This decision replaces D20's palette and components and
+  amends D22 (fonts), D28 (tokens), D60 and D67 (home page), D66 (preloads, early button).
+- **The direction.** Azulejo cobalt, limestone and basalt neutrals, the wave pavement ("mar
+  largo") as the one ornament (`src/lib/calcada.ts`, `Calcada.astro`: one SVG pattern, no file),
+  and the logo's dot in vermilion as the mark of what is live. The contract is
+  `docs/design/design-system.md`; values only in `renderer/tokens.py`, as before, with new
+  tokens `hero`, `on-hero`, `on-hero-muted`, `spot`, the type size `figure` and the family `ui`.
+  Every text pair passes WCAG AA in light and dark (lowest 5.48:1, tested).
+- **Type.** Fraunces for places and headlines; the device's own sans (`font-ui`) for prices,
+  dates, labels, forms and short text; Source Serif 4 only in the body of itineraries and tips and
+  on the slides. So a page outside the articles preloads one font file (87 kB) instead of two
+  (311 kB); `web/test/fonts.test.ts` pins which page has which.
+- **The destination photos are on the site.** The pipeline already had one Pixabay photo per
+  destination for the slides. The build now writes it twice, `/img/destinos/<slug>.webp`
+  (720 x 900) and `<slug>-mini.webp` (192 x 192, about 6 kB), at the hub's slug
+  (`website.destination_image_paths`), and the contract names them:
+  `destinations.json` `photo.images {large, small}`, an additive v1 field (the committed fixture
+  was hand-edited for it, on its 8 destinations with a photo, with the values an export writes).
+  `pipeline.web_photo` converts a photo once and keeps the result under `photos-web/` in the
+  object store, named after its source and the crop; so only the first full path downloads the
+  originals (about 160). A photo that is missing or unreadable never stops the build: the pages'
+  own cobalt placeholder is written at its path and the build's report names it. A page credits
+  its large photo, with a link (D5); a card or a row leads to a page that does.
+- **What changed for the visitor.**
+  - *Home page:* a cobalt top with the "De, Para" finder as its one control, the live promotions as
+    photo cards (one alone takes the width, two share it: `PromotionGrid.astro`), the low prices per
+    origin with thumbnails, the next pontes, itineraries and tips, and the expired promotions last.
+  - *Promotion page:* the destination's photo instead of the slide carousel (it repeated the page's
+    text as an image, and the slides stay as the page's OG image and for the posts), a price panel
+    with the booking button on every screen (`[data-cta-early]`, D66's phone-only button), then the
+    details. The button under the details repeats it on phones only.
+  - *Route page and destination hub:* the answer first ("Mais barato agora", in a panel beside the
+    photo), a jump list "Nesta página", a calendar of two months side by side whose lowest third is
+    tinted (months with at least six priced days, `routes.LOW_THIRD_MIN_DAYS`), and a bar per month
+    against the route's dearest typical low (`MonthRow.share`); the number is always beside it.
+  - *Lists of places* (origin pages, prices by month, `/destinos/`): photo, name, price, in up to
+    three columns, the whole row one link. The school holidays of an origin sit in a `<details>`.
+  - *Explorer:* the filters two by two on a phone (half the height), the switches on one line.
+  - *Articles:* the photo and the article's sections beside the text, in view while reading.
+  - *Header:* slim, in view from `md` up; on phones one row that scrolls sideways, started where the
+    page's own section shows (`Base.astro`'s script: it reads the page, stores nothing).
+  - *Everywhere:* a line of dates breaks between the two dates, never inside one
+    (`src/lib/trip-dates.ts`), and a price never parts from its "€".
+- **What did not change.** Every rule about prices: `data-obs` / `data-deal` / `data-route`, the
+  booking button only through `cta.ts` with its disclosure, low-price rows only through
+  `low-prices.ts`, nothing said that the contract does not say. No URL, no copy rule, no cookie, no
+  storage, no third-party request, no new dependency, no new font file.
+- **The slides** take the new colours and keep D20's composition (double rules, square corners,
+  serif prices): Instagram and Telegram stay paused (D46), so a redesign there waits. Slides already
+  rendered keep their old look until their promotion is rendered again; only a shared link's
+  preview image shows it.
+- **Not chosen.** A webfont sans (Inter and the like): one more download for what the device already
+  has. Photos of each slide's size on lists: 192 px is enough at 56 px on a 3x screen. A map: no
+  third party (D34). A "Menu" button on phones: it hides six links behind a seventh.
+- **Tests:** `web/test/calcada.test.ts`, `photos.test.ts` (views, credit, sizes, `trip-dates`),
+  `pages.test.ts` (button on every screen, photo stand-ins of a fixture build),
+  `routes.test.ts` (the bar), `fonts.test.ts`, `tokens.test.ts`; `tests/test_destination_photos.py`
+  (converted once, taken from the store on a runner, missing and broken photos),
+  `tests/test_actions.py` (a fresh runner builds the same photos), `tests/test_design_system.py`.
+
+## D80: The photo of a destination can be chosen by hand (2026-12-21)
+
+- **Why.** D79 puts the destination photos on the site, large and on every list. They were chosen by
+  a search (D23), for the slides. All 160 were looked at, as the site cuts them (4:5 and 1:1): 67
+  were weak. 22 showed another place or no recognisable one (Naples was a beach in Florida, Bucharest a
+  bird), 11 were too dark, 9 had no colour or lost their subject in the crop, and 25 had one of
+  these faults on destinations with dormant routes only, whose pages stay online. Six Azores
+  islands showed the same photo of a seventh, São Jorge.
+- **Why not better queries.** A better `photos.queries` entry alone changes nothing: a run fetches a
+  photo only for a destination that has none. And a query does not stay put: Pixabay orders by
+  popularity, so the query for Châlons-en-Champagne already returns another photo than in October.
+  The search also sees vertical photos only, and most of the good ones are horizontal.
+- **`photos.pins` (Miguel, 2026-12-21).** Destination code → the photo's Pixabay number. The run
+  fetches exactly that photo and stores its credit when the stored photo is another one, at most
+  `photos.max_per_run` a run, after the destinations that have no photo. It holds for destinations
+  with dormant routes too. A pinned photo that Pixabay no longer has is reported and retried, and the
+  photo there was stays: a pin never falls back to a search.
+- **`null` = no photo.** Pixabay has no true photo of Saint-Étienne (the site showed Moscow),
+  Brive, Rodez or Graciosa. They show the cobalt placeholder of D79: no picture is better than a
+  picture of another place (the same rule as for prices: nothing invented).
+- **The file carries the number** (`BCN-4940349.jpg`, once `BCN.jpg`), for every photo fetched from now
+  on. Before, a swap overwrote the file while the credit sat in the database: a `photos fetch
+  --force` on a PC replaced the picture in the bucket and left the published credit naming another
+  photographer. Now the old file stays with the old credit until the new row is stored.
+- **Compromises.** Dole (trees by the canal), Sal (houses in a village, not the beach: the prettier
+  photos name no island), Eindhoven (a cyclist passes in front of the Blob), Billund (a Lego dragon
+  in Legoland). A better photo is one number away.
+- **Measured** on a copy of the production database of 2026-12-21: 63 photos fetched, 4 removed, the
+  other 93 untouched, and a second run asked Pixabay nothing.
+- **When it shows.** The first run after the merge fetches 20 photos and rebuilds the site (config
+  is part of the run path); the next ones fetch the rest, 20 at a time, and the site takes them at
+  its next rebuild, at most every `site.refresh_min_gap_minutes` (120) for data alone (D46).
+- **What stays.** Slides already rendered keep their old photo until their promotion is rendered
+  again, as in D79; the site's pages do not use the slides' photo.
+- **Tests:** `tests/test_photo_pins.py`, `tests/test_photos.py`.
+
 ## D81: Ryanair by groups of airports, and the baggage of every Ryanair price (2026-12-25)
 
 **Context.** Miguel, 2026-12-25: the prices must be right and say whether baggage is included,
@@ -4649,3 +4753,542 @@ survival (`escapadinha outcomes`) after two weeks. The other airlines still come
 
 **Tests:** `tests/test_hotlist.py`, `tests/test_ryanair.py`, `tests/test_airlines.py` (thinning),
 `tests/test_enrich.py` (v22, the cheapest offer), `web/test/format.test.ts`.
+
+## D84. Response coverage, expiry and the collection budget (2026-12-27)
+
+The [audit on generation 3146](docs/research/2026-12-27-auditoria-ponto-nomada.md)
+found witnessed prices conflated with requests. A deduplicated observation cannot record
+that a route returned nothing. One metadata document per source now stores the last successful
+run for each route-month (airport-month for Ryanair), including empty results, and the scopes
+that failed on the latest pass. Old months roll off. No database migration or raw payloads
+in metadata. The first run after upgrade starts with the existing observations.
+
+- Validate amounts, currency, route, departure month, stops and booking journey at ingress.
+  An entirely unreadable payload is a failure. The collector and the approval Function agree
+  on the shared cache cases. Airport, stop and currency differences cannot refresh a legacy
+  observation through a deduplication collision.
+- Enrichment must match the priced journey, not just the two dates. A missing or
+  ambiguous result leaves the detail unknown. Report usable comparisons per engine
+  and per search, independently of the number of sellers. A series of at least ten
+  empty searches is visible even if another engine still returns options.
+- Check published deals too. A missing matching fare in a successful response can expire a
+  deal. On a failure or rotation gap allow six hours from the last successful verification
+  (or detection) before expiring, without inventing a verification or price. A standalone
+  export uses the same expiry rules on a copy. No current fare departing today in Lisbon.
+  Keep the latest comparison only at the same airport and within 24 hours. Probes remain
+  comparison sources. D53 tolerance and D65 probe thresholds stand.
+- Keep all 80 D45 routes. Add up to 60 active routes with at least seven discovery days in
+  the preceding 30 days in the regular cache window. Rank by independent days, ties by route
+  key. Excluding far-month evidence avoids self-selection. On this copy it costs 174 extra
+  tasks on the daily pass, zero on regular runs. A pass with over 10% failed scopes is
+  retried. Set `extra_deep_routes: 0` for the previous demand-only selection.
+- D81 grouping uses airport pairs observed nonstop in both directions. Fit whole months in
+  a 90-task rotation, between the configured near and far horizons. On this copy 18 groups
+  fit five months. Extra pages and rechecks share the hard 20-request cap. Prioritize deals
+  checked longest ago. Keep identification, sequential access, no retry and the 24-hour
+  pause on a wall or 403/429. A partial page sequence is never authoritative.
+
+## D85. A fall in an observed fare and the price tiers (2026-12-27)
+
+Keep the D24 thresholds and D44 monthly low. Separate the question "did this flight get
+cheaper?" from "is this cheap for this route and month?". `price_drops.find` compares the
+calendar winner with the minimum observed on at least three distinct days in the seven days
+before yesterday. Require identical airline product, airports, both departures, flight number,
+nonstop legs and known baggage terms. Currently only the airline's own basic fare qualifies.
+Require at least 5 euros and 10% off that minimum, rounded down in cents, a current price
+no higher than the mature monthly typical low and a sighting in the past six hours. Suppress
+rebounds after a cheaper sighting today or yesterday. Both prices and dates remain traceable.
+This editorial signal never creates a deal or dispatches an alert.
+
+Extending a calendar can produce a spurious new low on its first day. With
+`review.auto_approve.require_airline_history` on, an airline deal needs independent history
+of its own source, airport pair and departure month before the normal automatic approval.
+Thin samples remain reviewable. The replay now includes airline run endpoints, excludes
+comparison sources and treats an unchecked trip separately from an answered one. Missing
+intermediate polls cannot be reconstructed from deduplication. The optional
+`scripts/backtest_drops.py --archives` checks the reconstructed signals against original
+responses, distinguishing missing fare, missed search and truncated follow-up. Use the
+14-day study as a diagnostic and measure post-release outcomes independently.
+
+## D86. Flight selection and reading on the same site (2026-12-27)
+
+Keep D79's visual identity and the static Astro build. The home finder takes visitors to an
+origin or to a real calendar month. Show drops only when measured and otherwise show calendar
+fares under their own title. The explorer can search all observed date pairs as well as low
+prices, persist filters in a shareable URL and link to the exact date pair. If it disappeared,
+show that fact. Only a dated airline quote can carry its direct booking URL. A separate set
+of checked domestic navigation links offers alternatives when coverage is thin.
+
+The optional v1 fields include `routes[].drop`, calendar evidence and the two departure
+clocks when supplied by the airline. Friday evening to Sunday requires two nights, departure
+at or after 17:00 on Friday and return departure at or after 16:00 on Sunday. No inference
+from UTC timestamps, flight duration, traveller location or month averages. The same predicate
+powers the home selection and both search modes.
+
+On hubs, promotions and guides, compare only full departure months after the current
+Lisbon month. Guides and promotions need at least two comparable months per origin.
+The historical chart on a route retains past months. A grouped promotion can mix direct
+and partner dates. Show the arrival airport and seller per date, the direct disclosure
+on the relevant row and a partner disclosure whenever any of those dates requires it.
+
+The collection instant `meta.run.finished_at` is now part of the site-data digest (D35).
+The warning for older data uses it and `meta.detector.max_unchecked_hours`, with D46's
+throttle still applying. Run ids, export times and observation counts remain bookkeeping.
+The general Atom feed and one per origin share the same approved-promotion filter.
+Destination photos can carry a smaller `images.card`. Use AVIF artwork with WebP fallback,
+the italic [title subset](docs/design/costa.md) and Source Serif 4 at optical size 18.
+
+Reviewed articles support text and departure filters, trips of a similar length, a local
+two-scenario budget, sharing and printing. Distinct share images are built statically using
+the site's licensed fonts, illustrations and credited matching photos. Missing artwork falls
+back to typography. `scripts/export_reading.py` prints only public, canonical, non-fixture
+articles from a complete local build, with scripts and external requests disabled. Print
+styles keep sources and the verification date, omitting interactive fares and ads. New
+unreviewed articles stay outside production, search, sharing and PDFs.
+
+## D87. Keep the Instagram drafts out while the channels are paused (2026-12-28)
+
+D46's pause stands. The local studio, its drafts and the profile page wait on their own
+branch, with the entries D97, D102 and D106: those numbers are taken. What ships here only
+protects a later send (D88, D90). Deal templates describe direct airline fares and partner
+offers separately, with the baggage terms and the disclosure of each.
+
+## D88. Attach rechecks to the exact observation (2026-12-27)
+
+Multiple tickets for the same route, dates and amount can have different baggage or find
+times. A later search could move the public evidence without a recheck. Schema v23 adds
+`deals.checked_observation_id`, a nullable foreign key. Scheduled and local checks record
+the chosen stored quote alongside the verdict, including a rise that expires the deal.
+An answered withdrawal clears the reference. A timeout preserves the last actual check.
+History thinning protects both recheck and rendering evidence. Leave old ids null. Legacy
+lookups are limited to matching evidence already fetched at the time of the check.
+
+For live dates, `promotions[].latest` can now provide the whole offer in v1. The website
+continues to read older price-only exports. D66's public page, carousel, caption and
+additional dates must use the same checked quote. This changes D66's handling of the find
+date, airline, baggage and airport. A new fare with unknown baggage cannot inherit a bag
+from the ticket originally detected. A rise also suppresses the claim that the new price
+is the lowest ever observed. Keep the original detection and baseline for the reviewer.
+Only a lost bag withdraws a promotion whose price holds. The same flights with a bag
+added are the same offer or better, and the page shows the new quote's own terms.
+
+Only a copy in memory was migrated for the audit. Before release, retain the previous
+snapshot and update all readers that enforce the schema version. An older binary refuses
+v23. A rollback must account for any writes since the snapshot.
+
+To go back without losing a run: revert the merge, then keep `SCHEMA_VERSION = 23`,
+`MIGRATIONS[23]` and the three columns of `schema.sql`. The older code ignores the
+columns (the independent review collected, rechecked, detected and exported with it on a
+v23 database). A plain `git revert` stops every run with "newer than this code". The
+daily backup is the other way back, and can be a day old.
+
+When an expired legacy reason quotes a price without compatible evidence, keep the
+internal decision and omit that amount from public copy. In the 27 December audit,
+20 of 60 archived dates had no such evidence. Fractional-cent statistics use the same
+conversion to integer cents for display, export and independent reconciliation.
+The source amounts and the detection thresholds are unchanged.
+
+## D89. Update build and image dependencies (2026-12-27)
+
+The site stays static. Refresh the lockfile with the Node version used in CI and keep
+the CSS selector overrides scoped to SVGO. Exercise SVG optimisation in the test suite.
+The Python lock updates Pillow to 13.0.0, certifi to 2026.11.20 and opentelemetry-api
+to the 1.45.2 patch release. This keeps the FastAPI telemetry imports compatible.
+The remaining Pillow advisory
+[GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+applies to ImageMath operations that this project does not use. No fixed release was
+available at audit time. Keep reporting it, follow the upstream release and retest the
+image pipeline after updating. Do not suppress the advisory in tooling.
+
+## D90. Keep the public cover and caption on the same fare (2026-12-27)
+
+Use the price shown on the page to choose the promotion's lead. On expired pages
+this is the detected amount. Ranking by the price that caused expiry had selected a
+dearer date on two archived pages in the audit and broken one oldest-first tie.
+If a changed legacy price cannot be traced, wait for a new recheck and withdraw its
+booking link from the export. Keep the internal deal available for a new check.
+
+When a render fails, omit the old images from the public item. Wait for a matching
+render before sending. Give slides with a different observation id their own directory.
+The existing JPEG check now waits for this exact version to reach the site.
+
+A post belongs to its promotion. Its first date can be different from the one selected
+as the cover. Only the selected date's verification counts. Save the pairs of deal and
+observation ids in `posting_queue.quoted_fares` (nullable JSON in the same v23 upgrade)
+as a real send starts. A retry reconciles that same subject, even if a different date
+has become cheaper. Keep Telegram's original detection id for duplicate prevention
+and record the shown id separately. Instagram checks for an earlier successful send
+before refusing to reuse a caption whose dates or prices changed. A pending story
+uses the original carousel's lead and is skipped if its quote has changed. Delivery
+and retries are tested with mock providers. Both real channels stay paused.
+
+## D91. Distinguish a missing check from a price change (2026-12-27)
+
+D84's time limit can end a promotion even when the last price has never moved. Record
+that case in `deals.confirmation_missing` in the same unreleased v23 migration.
+Keep the actual time of the last successful check. Retire the expired row's internal
+deduplication key without changing the deal id. A later successful response may create a
+new candidate for the same product at the same or a lower price, subject to all the
+normal checks. Expiry after an actual fare increase keeps the D53 churn protection.
+This includes the first complete answer following a D47 pause. D47's pause after a
+challenge and the existing request ceiling still apply.
+
+A new observation id alone is insufficient to withdraw a queued caption that still
+matches every fare. Compare identity, terms and cents for all the dates quoted. A new
+date outside that set is harmless. Preserve the quotes referenced in the posting queue
+during history thinning. A change to a live promotion's terms, or its disappearance,
+must reach the site immediately. A newer timestamp alone still observes D46.
+
+Ryanair's cursor now accounts for the requests actually attempted. When pagination
+exhausts the budget in the middle of a group, try that group first next time unless
+it alone exhausted the rotation budget. This avoids skipping the unattempted tail
+and pinning the whole rotation to an oversized response.
+
+D85's minimum includes confirmations of older rows inside the reference week. Require
+three distinct discovery dates and three distinct collection dates for independent
+observations inside it. A repeated quote can lower the minimum but cannot mature the
+sample on its own. The optional `week` carries a receipt or a gap for each UTC day.
+The two stored instants prove the first and last sightings only. Do not interpolate
+between them. An individual bar links to its observation just like a price on a card.
+
+## D92. Keep the traveller's choice visible (2026-12-27)
+
+An obsolete date pair suppresses the default calendar suggestions and the cheapest
+offer until a new explicit selection. Preserve the original query so a refresh keeps
+the warning. An invalid, repeated, contradictory or retired explorer filter requires
+correction or reset. Months, holiday windows and weekends link to actual dates. When
+there is no low price, show a small set of calendar alternatives for that window
+with an explicit link to the same filtered search. Omit empty month shortcuts.
+
+Absolute observation times remain visible in static HTML. On an open page the relative
+time and collection warning refresh together. Identify each fare as a price we found,
+show how many days underpin the typical low and use the exact comparison dates on a
+drop. The gadget in the hand luggage tip checks only personal items under the seat.
+Compare the three sorted sides independently and check supplied weight only where
+the operator gives a limit. Its results cannot modify the baggage field of a fare.
+
+## D93. Get from the actual airport to the city (2026-12-27)
+
+D66 also applies to the calendar, the explorer and guide recommendations. Expand the
+exported label map only for unambiguous single-airport cities whose city and airport
+codes agree. Add explicit names for other observed landings including Santos Dumont,
+Haneda and JFK. The public Travelpayouts airports and cities catalogues were checked
+on 27 December. Flag long approaches including Stansted, Luton and Malpensa. Eindhoven
+serves the city itself here. Do not guess driving distances or connections.
+
+The site builds transport advice from `web/src/lib/airport-transport.json`, checked
+on the same date against each linked airport, operator, carrier or tourism authority.
+Match both the arrival airport and the destination. Display the actual landing even if
+the route catalogue lists only another airport. Missing evidence yields no shortcut.
+An airport note appears once per page. Its local link follows the date selection.
+Never load a third-party timetable on a page view. The crawler matches each calendar
+control's price, dates, airport, transport fragment and booking target to the export.
+
+## D94. Revisit the drops people can see (2026-12-27)
+
+Persist the observation ids and times of the drops on the latest successful full
+path in `site.drop_checks`. At the next airline passes, after promotions, consider
+a check of the exact evidence the site displayed when it is between 90 minutes and
+six hours old. Exclude departures today, newer results, withdrawn trips and failed
+checks. A draft export never schedules checks.
+
+Advance only group-months already in the ordinary rotation, up to a fifth of the
+remaining task slots. Keep the 20-request ceiling including pagination, the D91
+cursor and the D47 stop at the first wall. In a long rotation, skip recently completed
+groups only if every airport has a fresh answer. A second request for the same group
+would otherwise buy less coverage. The offline simulation in
+`scripts/audit_flights.py --rotation` assumes one page per group and half-hourly
+success. It compares times until the first request, without claiming that the fare
+will still be there.
+
+## D95. From a calendar date to a partner search (2026-12-27)
+
+The Aviasales cache also supplies a search URL. The path encodes the departure and
+return days and the two cities for one adult. Before using it for a calendar day,
+check the configured HTTPS host, the exact days, the original search date, currency
+and expected price. In the 27 December copy one Porto–Nantes result asked to open a
+search with a different amount. Keep the observation and omit its link. A city
+search may return another airport or a different fare.
+
+Only an API-issued website Project link for that observation can be `partner_link`
+in the optional calendar fields. It is mutually exclusive with `airline_link`.
+Reuse the per-observation cache after the low-price links, including their successful
+conversions. A separate cap of 50 new calendar links per collection run is part of
+the existing shared 300, after destination and low-price links. Start with route
+minima, then month minima. Record calendar attempts against the run even on failure.
+A missing link may lead to the local, click-only search form, explicitly asking the
+visitor to enter dates. A different airport of departure always requires an explicit
+selection of a different route.
+
+A seller change removes the old link and disclosure. Both the calendar and lead
+offer use the partner's name and the affiliate disclosure with the search. Changing
+the day may instead reveal an airline or a form. An obsolete choice clears all three.
+The offline crawl checks the selected link against the export and the partner URL
+against the stored conversion and original observation.
+
+## D96. Recover dormant routes with separately checked airports (2026-12-27)
+
+The cache can miss an entire direction for months. A dormant route would then
+be excluded from the airline rotation even when both flights were on sale. Seven
+isolated requests to the existing fare finder on 27 December returned 373 different
+departure days across 23 such routes, 20 from Faro and three from Porto. Keep
+the checked route and actual landing codes in config with the date of the evidence.
+The samples never entered the public price database.
+
+During the source's lookback window, fill only spare slots in existing groups with
+the same origin and stay range. Require an exact route catalogue mapping, respect
+exclusions and reject duplicates. The check is valid for planning only. Reactivate
+a dormant route when a successful or partial run receives a fresh eligible return
+fare for it. A blocked run never reactivates a route. The next rotation can use
+the stored observations themselves. Without such evidence the extra directions
+age out. On the audit copy this expands 115 to 138 pairs in the same 18 groups.
+
+If the airline supplied fares over the last 30 days and the cache supplied none,
+a complete successful check of every near month can stand for up to six hours
+before asking the cache again. Never wait on a failed or missing answer, a new
+month, an open deal, a day’s pass or a route on which the cache returned a price.
+If all eligible routes would be deferred, run the pass. The airline rotation,
+checks on currently priced routes, expiry rules and collection limits remain
+independent of this spacing. Record the count in the plan summary.
+
+## D98. Send a landscape cover to small screens (2026-12-27)
+
+A mobile route header showed a wide slice from a 720 × 900 portrait. In the first
+audit build, fetching the portraits for all 156 destinations took 15,369,546 bytes.
+The landscape covers of the same scenes took 6,963,422. These are totals across
+destinations. An individual reader downloads one of the two versions.
+
+Keep the converted portrait as the source in `photos-web/`. Generate the 360 × 450
+card, 720 × 360 landscape and 192 × 192 thumbnail alongside the portrait in the
+site build. `website.images.focus_y` keeps the vertical focal points of shortlisted
+photos with their image IDs. Forward the optional `photo.focus_y` and
+`photo.images.wide` in site v1. The browser chooses the landscape image below
+48 rem for article, promotion, route and destination headers. Older exports still
+work. Loading a new photo under an old credit would misattribute it. Use the same
+placeholder and missing-photo report as for an unreadable file on a mismatch.
+
+## D99. Independent subscriptions for promotions and measured drops (2026-12-28)
+
+Keep the existing national and per-airport promotion feeds intact. Give automatic
+comparisons their own Atom feeds at `/alertas/descidas.xml` and
+`/partidas/<origem>/descidas.xml`. Publish both addresses on `/alertas/` and
+advertise the local feeds on origin pages. These are static documents. They
+require no subscriber database, session, delivery service or third-party code.
+
+Key a drop entry by the current observation, including in its local feed. A new
+check of that observation updates it in place. The link carries both observations
+and targets `#descida`. If either ID changes, goes missing or repeats in the
+query, an enhanced route page explains what happened and offers a deliberate
+way to see the current options. Without scripting, a vanished comparison still
+has a destination, and the page explains how to check the present quote against
+a saved one. A reader can keep an old entry after it leaves the feed.
+
+The offline checker independently reads the assembled XML for every scope,
+including empty feeds, and compares the entries, links, IDs, dates and amounts
+against the same export. See `website/feeds.py` and `scripts/audit_site.py`.
+
+## D100. Separate a stored response from a completed observation (2026-12-28)
+
+An interrupted collection can have inserted observations before finishing the
+run. Keep those rows available for diagnosis. Require a completed successful
+or partial run for evidence used in detection, history, a recheck, the website,
+a source comparison or a replay. A partial batch can supply evidence only for
+what answered. Read the completion state in batches and check the first and
+most recent sightings independently. An unfinished repeat gives the quote no
+extra life. No inference about the days between the two sightings.
+
+`collector.coverage.Receipts` resolves the latest response for each source and
+route, month and airline airport where applicable. A completed empty answer is
+evidence for that scope. A failure is an unknown. An incomplete list can confirm
+a named flight without withdrawing an absent one. Keep this policy outside
+`pipeline.py`. Let `recheck.scheduled_recheck` apply the confirmation deadline
+even in an empty cycle. Keep the time of the successful observation on a
+recheck. Raw archives and the historical data stay intact.
+
+## D101. Preserve filters through a refresh (2026-12-28)
+
+On a phone keep departure, budget, month and number of nights in sight. Open
+advanced controls when the link uses them. A count takes the reader to the
+results, with a way back to edit the search. Preserve the existing static list
+and its explanation for readers without scripts. Treat a repeated known field
+as ambiguous even if its first value is empty. Tracking parameters remain inert.
+
+The build checks both airport and generation for each data file. A visitor can
+also leave the explorer open during a deployment. Check the airport on the file
+and the labels, and its generation against the open page. On a mismatch, clear
+results and offer to refresh with the chosen filters. Discard failed requests
+even if the user has just switched airports. Allow retry without reloading on a
+network failure. Audit the six assembled files against the public low-price
+rows, route paths and exact calendars, including times and arrival airports.
+
+Found in the review of #127, before the merge:
+- The explorer's script no longer imports any part of itself later. A release replaces the
+  hashed files, so a tab opened before it asked for a file that was gone, again and again. All
+  of the page's scripts travel in under 10 KB (`web/test/explorer-pages.test.ts`).
+- A trip that leaves today, or left, is not a result (`Filters.after`): it no longer takes the
+  place of the destination's next trip. The page searches again when the Lisbon day changes.
+- A link with every price and the discount order keeps that order until the visitor settles
+  which of the two to change.
+
+## D103. Recheck dormant domestic routes in the daily pass (2026-12-28)
+
+A dormant city can stay out of the cache plan indefinitely. A check of all
+20 routes from Ponta Delgada and Terceira found a usable inter-island
+date outside the active list. Carrier search links are useful to readers,
+but are not evidence of a fare.
+
+Use the existing Travelpayouts API with the same market, rate limit and
+duration rules. Append only the near months of up to
+`collector.domestic_recovery_routes` included dormant domestic routes
+(default 0, configured 20, hard limit 20). Rotate in route-key order by
+Lisbon day, without demand sorting. Preserve the active plan and the
+regular half-hour schedule. The trial adds 54 requests once a day on this
+sample. A reactivation also changes future regular plans.
+
+Screen each returned option **before** storage. Require both airports, the
+planned month, an actual source date, freshness, currency and compliance
+with the route rules. Unusable options stay in the raw response only, even
+beside a good one. As with the airline, only a new eligible observation
+in a completed successful or partial run can reactivate the route. An
+empty or failed response never does. Respect explicit route exclusions.
+
+## D104. Check the prices in the rendered document (2026-12-28)
+
+The JSON export can be correct while the wording or markup attaches the
+wrong evidence to a price. Include the real site in the same trace check
+used for fixtures. `npm run audit:prices -- <site-dir> <data-dir>` in
+`web/` reads the build and its matching export offline, including metadata,
+split text nodes and structured data. It complements the itinerary, feed
+and database checks in `scripts/audit_site.py`.
+
+Give chart dates, prices and optional times separate spoken labels. In an
+expiry notice, only the observed increase belongs to the last quote.
+The typical low belongs to the deal, even if the amounts coincide. Keep
+the original explanation for review, but only publish amounts that can
+be reconstructed from the same observation and historical reference.
+
+## D105. Compare trip costs from the actual fares on the page (2026-12-28)
+
+Reuse the same local calculator on guides and routes. A reader can send a
+calendar choice, a recent low or the current side of a drop to option A or B.
+Use its observation, both dates, the arrival airport when known and the full
+round trip price. Never read a price from a query parameter. A missing date
+clears the controls. Editing a fare or the stay removes its association with
+the observation. Keep manually entered extras when changing a flight. The
+form does not store, send or include its contents in the address.
+
+Compare unrounded group totals in cents. Split the total only for the average
+per person. If one side omits an expense entered on the other side, ask for
+an explicit value before declaring a saving. Ignore accommodation for a
+zero-night trip. The comparison shows both totals together and returns focus
+to the selected departure. Keep a plain list of dates when scripts are off.
+
+## D107. Offer a cheaper week without calling it a price drop (2026-12-28)
+
+The calendar can answer a different question from D85. Would the same length
+of stay cost less exactly one week earlier or later? Use only direct airline
+quotes from one route with the same arrival airport, airline, known baggage
+and both local departure times. Require both legs to move by seven calendar
+days in the same direction. Do the arithmetic in whole cents and require both
+a 10% and a 5 EUR difference. Pick the cheaper matching week. Prefer the
+later one on a tie. Round the displayed percentage down.
+
+Build the mapping once per route, including departures in a different month
+or year. The calendar resolves the reference to another actual observation,
+preserves both dates in the link and offers the two fares to D105 together.
+The offline audit reconstructs the mapping and percentages independently.
+This comparison creates no history, promotion, alert or booking link.
+
+## D108. Keep expiry working through a cache outage (2026-12-28)
+
+Share a request budget across collection workers. Stop starting requests at
+12 minutes, after 16 consecutive timeouts or on a refusal. A skipped scope
+counts as missing evidence and costs no request. Retry missed distant months
+on regular passes. Preserve confirmed airline answers from a partial pass.
+The airline step asks one request at a time, so it stops after 3 timeouts in a
+row (90 seconds, not the 10 minutes of a whole pass) without a pause.
+When degraded, recheck, expire and refresh the site before reporting failure.
+Defer approvals and new posts. Run a full refresh on recovery.
+
+## D109. Reassess a different flight on the same dates (2026-12-28)
+
+After an unpublished cache fare disappears, another explicitly identified
+carrier or arrival airport at the same or a lower price can enter as a new
+candidate. Require a confirmation at or after withdrawal and all normal gates.
+Keep sales, rejections and actual rises protected. After a timeout, allow a
+fresh match of the same flights before baggage enrichment. Never copy old
+bag terms. In Dubai searches, accept a Sharjah search only with matching SHJ
+airport evidence. Preserve the actual landing airport on screen and on recheck.
+
+## D110. Preserve what a visitor clicked (2026-12-28)
+
+The homepage links to the exact drop receipt or dated calendar search. Show quote age on guides. Reveal invalid advanced filters, preserve
+the cost comparison fragment, and retire expired booking and comparison
+actions even when a visitor leaves a page open overnight.
+
+## D111. Carry source refusals across checks and rotate retries (2026-12-28)
+
+Apply the Ryanair pause to live checks as well as scheduled requests. A
+Travelpayouts 429 pauses Python price requests for at least one rate window,
+a 403 for one collection interval. Honour longer Retry-After instructions.
+Keep each pause in metadata and never use it to withdraw a fare directly.
+
+Open deals go first, then unanswered active scopes ordered by last success
+and last attempt. A skipped scope has not had a turn. Keep dormant recovery
+last. A refusal, an incomplete pass or fewer than nine answers out of ten
+prevents both the daily marker and the release of new deals.
+
+## D112. Measure re-entries, and give every Travelpayouts client the same manners (2026-12-28)
+
+**The backtest follows a trip after it leaves.** It now replays every finished
+cycle, including one where the cache failed, and rechecks its own open deals
+before each detection. A withdrawn trip can return under the pipeline's rules
+(D91, D109) and is counted as `returned`. On the 14 days to 26 December (672
+cycles) the configured detector gives 29 candidates on 19 routes, as many as
+before. Seven are the same dates as a deal of the previous seven days. A first
+version gave 30. The copy keeps only a row's first and last sighting, and an
+airline fare confirmed at every step in between read as six hours of silence.
+Now those steps confirm it, and a near month without rows in a complete cache
+collection is an answer, not a silence. Still outside: rejections, posts,
+baggage enrichment, the re-evaluation of the queue (D40) and the probe's
+expiry (D65). An empty airline answer cannot be told from a silence.
+
+**A silence does not admit another carrier.** After a timeout only the same
+flights can return. Another carrier on the same dates stays blocked for
+`dedupe_days`. The alternative was built and measured. Sixty days gave 15 cache
+candidates in 2,868 cycles. A silence of 7, 12 or 24 hours after each one (45
+trials) brought the same fare back 13, 11 and 9 times and another carrier
+never, with or without the extra rule. A silence says nothing about the first
+flight, while an answer without it does. The rule was removed.
+
+**One request loop.** `travelpayouts.request_json` serves the price client and
+the GraphQL client. This amends D43, whose client waited and asked again after
+a 429, up to three times per query, without a time limit. A 403 or 429 now
+ends the GraphQL queries, 16 timeouts in a row or three minutes do too, and
+the offers left are asked on a later run. The refusal pauses that API alone
+(`collector.travelpayouts-graphql.blocked`), counted from the refusal, so the
+special offers of the same run do not ask it again. The history has no refusal
+in 3,189 of these steps and the longest took 61 seconds.
+
+**A live check is one request.** The approvals run on the full path's 20-minute
+clock (D35). With the collection's retries, five waiting deals and a server
+error that asks for two minutes could use all of it before the site build. The
+pipeline now asks once per deal, as the review Function does (D29), and the
+next full path asks again.
+
+**A wait the reader can use.** `Retry-After` counts up to a week. A longer one
+is a timestamp or a mistake, and the pause is then the minimum: honouring a
+timestamp for a week would leave the site without prices, and no command lifts
+a pause. Only seconds and the RFC 9110 date are read, the same on both sides. A
+rate-limited check says from what
+Lisbon time to try again, and a paused source until when, in the pipeline and
+in the review Function (shared `failures` cases). The Function also refuses an
+offer that does not say where it leaves from, as the recheck does. None of
+the 42,314 cache rows lacks it. An answer that is not JSON reads as a provider
+error on both sides.
+
+**Known limits.** The pause lives in the pipeline's database. The review
+Function and a local copy on the PC do not read it. The partner links client
+stops at its first error and has no pause. A 403 pause of 30 minutes usually
+skips one scheduled collection. A source that hangs costs an approval 30
+seconds for each waiting deal.

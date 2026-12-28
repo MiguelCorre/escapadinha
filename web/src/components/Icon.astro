@@ -1,0 +1,28 @@
+---
+// Small, decorative interface glyphs. The adjacent label always names the action.
+const shapes = {
+  menu: "M3 5.5h18M3 12h18M3 18.5h18",
+  close: "M5 5l14 14M19 5 5 19",
+  search: "M20.5 20.5 16 16M18 10.6a7.4 7.4 0 1 1-14.8 0 7.4 7.4 0 1 1 14.8 0Z",
+  bell: "M18 9a6 6 0 0 0-12 0c0 5-2.5 5.3-2.5 8h17C20.5 14.3 18 14 18 9ZM10 20a2.3 2.3 0 0 0 4 0",
+  plane: "m3 11 2.4 1.8 4.7-1.6-4-6.1 2.6-.8 6.7 5.1 4.3-1.5c2.6-.9 3.6 2.4 1.2 3.4L5.1 16.8 1.5 11.6ZM3 20h18",
+  pin: "M20 10c0 5.1-8 12-8 12S4 15.1 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  calendar: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 14h1m3 0h1m3 0h.1M8 17.5h1m3 0h1",
+  arrow: "M4 12h16m-7-7 7 7-7 7",
+  down: "m6 9 6 6 6-6",
+  drop: "m3 6 7 7 4-4 7 8m-7 0h7v-7",
+  check: "m4 12 5 5L20 6",
+  clock: "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0ZM12 6.5V12l4 2.7",
+  share: "M12 15V3m-4.5 4.5L12 3l4.5 4.5M7 10H4v11h16V10h-3",
+  print: "M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1",
+  reset: "M4 11a8 8 0 1 1 2.2 6.5M4 5v6h6",
+  book: "M12 6v15c-2-2-6-3-10-2V4c4-1 8 0 10 2 2-2 6-3 10-2v15c-4-1-8 0-10 2",
+};
+interface Props { name: keyof typeof shapes; size?: number; class?: string }
+const { name, size = 20, class: extra } = Astro.props;
+---
+<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" class={extra}
+  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+  focusable="false" aria-hidden="true">
+  <path d={shapes[name]} />
+</svg>

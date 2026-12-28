@@ -3,12 +3,15 @@
 // types only describe what the pages read.
 
 export type Kind = "europe" | "long_haul" | "domestic";
+/** Departure from the origin, then from the destination. Both as quoted by the airline. */
+export type DepartureTimes = [outbound: string, inbound: string];
 
 export interface Offer {
   obs: number;
   route: string;
   price: number;
   departure: string;
+  times?: DepartureTimes;
   return: string;
   nights: number;
   airline: string | null;
@@ -34,6 +37,7 @@ export interface Detector {
   /** Added in v1 (D40): a day counts only with this many departure dates; absent: every day (1). */
   min_dates_per_day?: number;
   max_offer_age_days: number;
+  max_unchecked_hours?: number;
   lookback_days: number;
   /** Added in v1 (D58): a price at least this fraction above the month's typical low is "alto";
    * absent in older exports: no verdict. */
@@ -115,6 +119,15 @@ export interface RouteMonth {
 
 /** One day of a route's price calendar: the cheapest fresh offer departing that day (D30). */
 export interface CalendarDay {
+  times?: DepartureTimes;
+  stops?: number | null;
+  airline_link?: string;
+  partner_link?: string;
+  airline?: string | null;
+  arrival_airport?: string | null;
+  baggage?: boolean | null;
+  found_date?: string | null;
+  found_at?: string | null;
   dep: string;
   ret: string;
   obs: number;
@@ -127,6 +140,19 @@ export interface RouteDemand {
   pax_month: number;
   period: string;
   months: { month: string; pax: number }[];
+}
+
+/** Same flights, airports and fare class. Both prices have their own observation. */
+export interface PriceDrop {
+  current: Offer;
+  previous: Offer;
+  days: number;
+  percent: number;
+  source: "ryanair";
+  seen_at: string;
+  previous_seen_at?: string;
+  week?: { day: string; quote: { obs: number; price: number; seen_at: string } | null }[];
+  booking_link: string;
 }
 
 export interface Route {
@@ -142,6 +168,7 @@ export interface Route {
   path: string;
   months: RouteMonth[];
   cheapest: Offer | null;
+  drop?: PriceDrop;
   calendar: CalendarDay[];
   counts: { observations: number; low_prices: number; promotions_live: number; promotions_expired: number };
   discovered_at: string | null;
@@ -154,6 +181,9 @@ export interface Photo {
   file: string;
   photographer: string;
   photographer_url: string;
+  /** The photo's files on the site (D79); absent in an older export. */
+  images?: { large: string; small: string; card?: string; wide?: string };
+  focus_y?: number;
   source: string;
   source_url: string;
   license: string;
@@ -177,6 +207,7 @@ export interface Destination {
 export type LinkKind = "partner" | "airline";
 
 export interface AlsoSeen {
+  seen_at?: string;
   source: string;
   label: string;      // "Aviasales via Kiwi.com", "Ryanair"
   obs: number;
@@ -223,7 +254,7 @@ export interface Promotion {
   expired: { reason: string | null; latest: { obs: number; price: number } | null } | null;
   /** D53: while live, the price the last recheck saw (within the tolerance of `offer.price`)
    * on its own observation: shown as the price. Absent or null: the offer's price. */
-  latest?: { obs: number; price: number } | null;
+  latest?: Offer | { obs: number; price: number } | null;
   /** D53: the route's promotion this date belongs to; absent or null in older exports and in
    * the fixtures: the item is a page of its own. */
   promotion?: PromotionGroup | null;

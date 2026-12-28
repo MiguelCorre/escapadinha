@@ -1,6 +1,7 @@
 """The detector backtest (D44): a replay over a synthetic database, run by run, judged by the
 detector and the recheck themselves, never writing the file it reads."""
 
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -87,6 +88,159 @@ def test_runs_are_selected_by_id_or_by_the_days_before_the_latest(copy):
     # The latest run's day (14/10) is never complete: `days` reaches back from the day before.
     assert backtest.select_runs(runs, days=3) == []
     assert [r.id for r in backtest.select_runs(runs, days=4)] == [1]
+
+
+def test_replay_includes_one_off_airline_steps_and_ignores_comparison_engines(copy):
+    conn, _ = copy
+    own = replace(offer("LIS-LON", DEC, 29, found=T0.date()), source="ryanair", destination_airport="STN")
+    step = db.start_run(conn, "ryanair", scope="airlines")
+    db.insert_observations(conn, step, [own, replace(own, source="kayak", price=19)])
+    db.finish_run(conn, step, status="ok", n_requests=1, n_observations=2, error=None)
+    last = backtest.completed_runs(conn)[-1]
+    assert last.id == 4 and last.airlines == (step,)
+    rows = backtest.observations_by_route(conn)["LIS-LON"]
+    assert not any(o.source == "kayak" for o in rows)
+    assert [o.price for o in backtest.present_at(rows, last) if o.source == "ryanair"] == [29]
+    assert backtest.known_at(rows, last)[-1].source == "ryanair"
+    failed = db.start_run(conn, "travelpayouts")
+    db.finish_run(conn, failed, status="failed", n_requests=1, n_observations=0, error="timeout")
+    later = db.start_run(conn, "ryanair", scope="airlines")
+    db.finish_run(conn, later, status="ok", n_requests=1, n_observations=0, error=None)
+    assert backtest.completed_runs(conn)[-1] == last
+    # The cycle still happened: the airline answered and nothing came from the cache (D108).
+    lost = backtest.cycles(conn)[-1]
+    assert (lost.id, lost.airlines, lost.cache) == (failed, (later,), False)
+    again = replace(own, id=900, run_id=step, last_run_id=later)
+    cached = replace(own, id=901, source="test", run_id=1, last_run_id=later)
+    assert backtest.present_at([again, cached], lost) == [again]
+    crashed = db.start_run(conn, "travelpayouts")
+    assert crashed not in [c.id for c in backtest.cycles(conn)]
+
+
+def test_replay_does_not_expire_an_airline_fare_on_another_airports_turn(copy):
+    conn, ctx = copy
+    route = next(r for r in routes.all_routes(conn, ctx.config.routes) if r.key == "LIS-LON")
+    o = replace(offer("LIS-LON", DEC, 40, found=T0.date()), source="ryanair",
+                destination_airport="STN", run_id=2, last_run_id=6)
+    different = replace(o, destination_airport="LTN", run_id=4, last_run_id=4)
+    cycles = [backtest.Run(i, T0 + timedelta(hours=i - 1), (i + 1,)) for i in [1, 3, 5]]
+    cfg = DetectorConfig()
+    assert backtest.present_at([o, different], cycles[1]) == [different]
+    assert backtest.expiry_within(o, [o, different], route, cfg, cycles[0], cycles) == (False, None)
+    missed = replace(cycles[-1], at=T0 + timedelta(hours=cfg.max_unchecked_hours), airlines=())
+    expired, why = backtest.expiry_within(o, [o, different], route, cfg, cycles[0], [missed])
+    assert expired and "sem confirmação" in why
+
+
+def _silence(conn, at: datetime) -> int:
+    """A cycle whose whole cache collection failed."""
+    lost = db.start_run(conn, "test")
+    conn.execute("UPDATE fetch_runs SET started_at = ? WHERE id = ?", (db._ts(at), lost))
+    db.finish_run(conn, lost, status="failed", n_requests=1, n_observations=0, error="timeout")
+    return lost
+
+
+@pytest.mark.parametrize(("back", "again"), [
+    ({}, True),                                                 # the same fare, confirmed anew
+    ({"airline": "U2", "price": 58}, False),                    # another carrier, D112
+    ({"price": 66}, False),                                     # the same flight rose
+])
+def test_replay_lets_a_fare_return_after_a_silence_only_once(copy, back, again):
+    conn, ctx = copy
+    cheap = replace(offer("LIS-LON", DEC + timedelta(days=10), 60, found=date(2026, 10, 14)),
+                    fetched_at=datetime(2026, 10, 15, tzinfo=timezone.utc))
+    start = datetime(2026, 10, 15, 0, 0, tzinfo=timezone.utc)
+    seen = run(conn, start, [replace(cheap, flight_number="9")])
+    lost = [_silence(conn, start + timedelta(hours=h)) for h in (3, 6)]
+    after = [run(conn, start + timedelta(hours=h), [replace(cheap, flight_number="9", **back)])
+             for h in (7, 8)]
+    watched = [r for r in routes.all_routes(conn, ctx.config.routes) if r.key == "LIS-LON"]
+    cycles = backtest.cycles(conn)
+    assert set(lost) < {c.id for c in cycles}
+    out = backtest.replay(conn, watched, [backtest.RuleSet("test", DetectorConfig(require_new_low=False))],
+                          [c for c in cycles if c.id >= seen], all_runs=cycles)[0]
+    assert [c.run_id for c in out.candidates] == [seen] + after[:1] * again
+    first = out.candidates[0]
+    assert first.expired_within_24h and first.expiry == f"run {lost[1]}: sem confirmação da fonte há 6 h"
+
+
+@pytest.mark.parametrize(("then", "again"), [
+    ({"airline": "U2", "price": 58}, True),                     # D109: gone, another carrier
+    ({"airline": "U2", "price": 61}, False),
+    ({"flight_number": "7"}, False),                            # same carrier and airport
+])
+def test_replay_lets_another_carrier_replace_a_fare_that_left(copy, then, again):
+    conn, ctx = copy
+    cheap = replace(offer("LIS-LON", DEC + timedelta(days=10), 60, found=date(2026, 10, 14)),
+                    fetched_at=datetime(2026, 10, 15, tzinfo=timezone.utc))
+    start = datetime(2026, 10, 15, 0, 0, tzinfo=timezone.utc)
+    seen = run(conn, start, [replace(cheap, flight_number="9")])
+    after = run(conn, start + timedelta(hours=1), [replace(cheap, flight_number="9") if not then
+                                                   else replace(cheap, **{"flight_number": "9", **then})])
+    watched = [r for r in routes.all_routes(conn, ctx.config.routes) if r.key == "LIS-LON"]
+    cycles = backtest.cycles(conn)
+    out = backtest.replay(conn, watched, [backtest.RuleSet("test", DetectorConfig(require_new_low=False))],
+                          [c for c in cycles if c.id >= seen], all_runs=cycles)[0]
+    assert [c.run_id for c in out.candidates] == [seen] + [after] * again
+
+
+def test_replay_keeps_an_airline_fare_that_every_step_confirms(copy):
+    """The copy keeps a row's first and last sighting only. A deal's month is asked in every
+    cycle, so the steps between the two are confirmations, not a silence."""
+    conn, ctx = copy
+    start = datetime(2026, 10, 15, 0, 0, tzinfo=timezone.utc)
+    own = replace(offer("LIS-LON", DEC + timedelta(days=10), 40, found=date(2026, 10, 14)),
+                  source="ryanair", airline="FR", destination_airport="STN")
+    cycles_seen = []
+    for n in range(21):                                                 # ten hours
+        at = start + timedelta(minutes=30 * n)
+        cycles_seen.append(run(conn, at, []))
+        step = db.start_run(conn, "ryanair", scope="airlines")
+        db.insert_observations(conn, step, [replace(own, fetched_at=at)])
+        db.finish_run(conn, step, status="ok", n_requests=1, n_observations=1, error=None)
+    watched = [r for r in routes.all_routes(conn, ctx.config.routes) if r.key == "LIS-LON"]
+    cycles = backtest.cycles(conn)
+    out = backtest.replay(conn, watched, [backtest.RuleSet("test", DetectorConfig(require_new_low=False))],
+                          [c for c in cycles if c.id >= cycles_seen[0]], all_runs=cycles)[0]
+    assert [(c.run_id, c.expired_within_24h) for c in out.candidates] == [(cycles_seen[0], False)]
+
+
+@pytest.mark.parametrize(("months_ahead", "back", "again"), [
+    (3, {"airline": "U2", "price": 58}, True),                  # December was asked: it left, D109
+    (3, {}, False),                                             # the same flights
+    (2, {"airline": "U2", "price": 58}, False),                 # a far month: nobody asked, D112
+])
+def test_replay_reads_an_empty_near_month_as_an_answer(copy, months_ahead, back, again):
+    conn, ctx = copy
+    cheap = replace(offer("LIS-LON", DEC + timedelta(days=10), 60, found=date(2026, 10, 14)),
+                    fetched_at=datetime(2026, 10, 15, tzinfo=timezone.utc), flight_number="9")
+    start = datetime(2026, 10, 15, 0, 0, tzinfo=timezone.utc)
+    seen = run(conn, start, [cheap])
+    empty = [run(conn, start + timedelta(hours=h), []) for h in (1, 6)]
+    after = run(conn, start + timedelta(hours=7), [replace(cheap, found_date=start.date(), **back)])
+    watched = [r for r in routes.all_routes(conn, ctx.config.routes) if r.key == "LIS-LON"]
+    cycles = backtest.cycles(conn, months_ahead=months_ahead)
+    out = backtest.replay(conn, watched, [backtest.RuleSet("test", DetectorConfig(require_new_low=False))],
+                          [c for c in cycles if c.id >= seen], all_runs=cycles)[0]
+    assert [c.run_id for c in out.candidates] == [seen] + [after] * again
+    left = empty[0] if months_ahead == 3 else empty[1]
+    assert out.candidates[0].expiry.startswith(f"run {left}: ")
+    # A collection that lost requests says nothing about a month without rows.
+    conn.execute("UPDATE fetch_runs SET status = 'partial' WHERE id = ?", (empty[0],))
+    assert next(c for c in backtest.cycles(conn, months_ahead=3) if c.id == empty[0]).answered_before is None
+
+
+def test_replay_recomputes_today_for_a_late_arrival_in_the_reference_period(copy):
+    conn, ctx = copy
+    route = next(r for r in routes.all_routes(conn, ctx.config.routes) if r.key == "LIS-LON")
+    cfg = DetectorConfig()
+    before = T0.date() - timedelta(days=cfg.max_offer_age_days)
+    rows = baseline_offers(route.key, 2, 100, before=before)
+    cache = backtest._BaselineCache()
+    assert cache.at(rows, route, cfg, T0)[(2026, 12)].sample_size == 2
+    for off in [0, 1]:
+        rows.append(offer(route.key, DEC + timedelta(days=off), 39, found=before - timedelta(days=5)))
+    assert cache.at(rows, route, cfg, T0)[(2026, 12)].sample_size == 3
 
 
 def replay(copy, cfg: DetectorConfig, runs=(2, 3, 4)):

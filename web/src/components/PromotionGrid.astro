@@ -1,0 +1,23 @@
+---
+// The live promotions of a list (D79): one alone takes the width of the page, two share it, three
+// or more make a grid, so a quiet day never leaves half a page empty.
+import type { Promotion } from "../lib/contract";
+import type { PromotionView } from "../lib/promotion";
+import PromotionCard from "./PromotionCard.astro";
+
+interface Props {
+  items: { promotion: Promotion; view: PromotionView; dates: number }[];
+  /** The first card's photo is the first image of the page. */
+  eager?: boolean;
+  /** Cards without the photo (PromotionCard `bare`). */
+  bare?: boolean;
+}
+
+const { items, eager = false, bare = false } = Astro.props;
+const columns = items.length === 1 ? (bare ? "max-w-measure" : "") : items.length === 2 || items.length === 4 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3";
+---
+<div class:list={["mt-lg grid gap-md md:gap-lg", columns]}>
+  {items.map(({ promotion, view, dates }, i) => (
+    <PromotionCard promotion={promotion} view={view} dates={dates} eager={eager && i === 0} wide={items.length === 1} bare={bare} />
+  ))}
+</div>

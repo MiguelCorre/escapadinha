@@ -5,10 +5,11 @@ review snapshot and the site export say about it."""
 from datetime import date, timedelta
 
 import httpx
+import pytest
 import respx
 
 from escapadinha import pipeline, review_snapshot, site_data
-from escapadinha.collector import ryanair
+from escapadinha.collector import answers, ryanair
 from escapadinha.models import Observation
 from escapadinha.storage import db
 from test_pipeline import ctx, mock_api, seed_history  # noqa: F401
@@ -266,14 +267,65 @@ def test_old_days_keep_each_trips_cheapest_price_and_what_a_deal_points_to(ctx):
     airline_answer(conn, old, (*trip, 50), (*other, 90))
     airline_answer(conn, old, (*trip, 40))
     airline_answer(conn, old, (*trip, 60))
+    airline_answer(conn, old, (*trip, 63))                    # last check, never rendered
+    airline_answer(conn, old, (*trip, 64))                    # cover of a queued post
     airline_answer(conn, old - timedelta(days=1), (*trip, 70))
     airline_answer(conn, now, (*trip, 55))
     airline_answer(conn, now, (*trip, 45))
     cache_offer(conn, 80)
     dear = conn.execute("SELECT id FROM price_observations WHERE price = 60").fetchone()[0]
-    conn.execute("INSERT INTO deals (observation_id, rule, sample_size, threshold, detected_at) "
-                 "VALUES (?, 'median', 10, 0.3, 'x')", (dear,))
+    checked = conn.execute("SELECT id FROM price_observations WHERE price = 63").fetchone()[0]
+    conn.execute("INSERT INTO deals (observation_id, rule, sample_size, threshold, detected_at, "
+                 "checked_observation_id) VALUES (?, 'median', 10, 0.3, 'x', ?)", (dear, checked))
+    cover = conn.execute("SELECT id FROM price_observations WHERE price = 64").fetchone()[0]
+    conn.execute("INSERT INTO posting_queue (deal_id, channel, due_at, created_at, quoted_fares) "
+                 "VALUES (1, 'instagram', 'x', 'x', ?)", (f"[[1,{cover}]]",))
     assert db.thin_airline_history(conn, ryanair.SOURCE, before=now - timedelta(days=14)) == 1
     left = [r[0] for r in conn.execute("SELECT price FROM price_observations ORDER BY price")]
-    assert left == [40, 45, 55, 60, 70, 80, 90]              # 50 left; 60 is a deal's
+    assert left == [40, 45, 55, 60, 63, 64, 70, 80, 90]      # detection, check and cover retained
     assert db.thin_airline_history(conn, ryanair.SOURCE, before=now - timedelta(days=14)) == 0
+
+
+def test_the_promotion_that_waited_longest_for_a_check_is_asked_first(ctx):
+    """One never checked yet waits since it was found."""
+    conn = pipeline.open_db(ctx)
+    now = db.utcnow()
+    for month, hours, checked in ((11, 3, True), (12, 5, False), (1, 1, True)):
+        trip = tuple(date(2027 if month == 1 else 2026, month, d) for d in (19, 22))
+        run = cache_offer(conn, 50, source="ryanair", trip=trip)
+        [obs] = db.observations_seen_since(conn, run)
+        deal_id = db.insert_deal(conn, observation_id=obs.id, rule="median", baseline_median=100,
+                                 sample_size=20, discount_pct=0.5, threshold=0.3)
+        at = (now - timedelta(hours=hours)).isoformat()
+        conn.execute("UPDATE deals SET detected_at = ?, last_checked_at = ? WHERE id = ?",
+                     (at if not checked else (now - timedelta(days=2)).isoformat(),
+                      at if checked else None, deal_id))
+    plan = pipeline._hot_plan(ctx, conn, now)
+    assert [m.month for _, m in plan.tasks[:plan.n_deal_tasks]] == [12, 11, 1]
+
+
+@pytest.mark.parametrize(("replies", "asked", "status"), [
+    ("TTTTTT", 3, "failed"),      # Ryanair hangs: the pass ends after 90 seconds, not 10 minutes
+    (".TTTTT", 4, "partial"),     # what it answered first is kept
+    ("TT.TT.", 6, "partial"),     # an answer starts the count again
+    ("TT5TT5", 6, "failed"),      # so does a server error: the server is there
+])
+@respx.mock
+def test_a_hanging_airline_cannot_use_the_job_budget(ctx, replies, asked, status):
+    """Three timeouts in a row end the pass. Nobody refused us, so the source is not paused,
+    and what was not asked is neither an answer nor a failure."""
+    conn = pipeline.open_db(ctx)
+    ctx.config.airlines.ryanair.pairs_per_request = 1
+    for airport in ("STN", "LTN"):
+        cache_offer(conn, 120, airport=airport, trip=(date(2026, 11, 10), date(2026, 11, 13)))
+    answer = {"T": httpx.ReadTimeout("hung"), "5": httpx.Response(500, text="down"),
+              ".": httpx.Response(200, json=payload())}
+    route = respx.get(ryanair.API_URL).mock(side_effect=[answer[r] for r in replies])
+    summary = pipeline.run_airlines(ctx, conn)
+    assert (summary.n_requests, route.call_count, summary.status) == (asked, asked, status)
+    assert ("stopped: 3 timeouts in a row" in summary.errors) == (asked < 6)
+    log = answers.read(conn, ryanair.SOURCE)
+    assert len(log["latest"]) == replies[:asked].count(".")
+    assert len(log["failed"]) == asked - replies[:asked].count(".")
+    assert db.get_meta_json(conn, "airlines.ryanair.cursor") == {"cursor": asked % 6}
+    assert pipeline.airline_pause(conn, ryanair.SOURCE, db.utcnow()) is None

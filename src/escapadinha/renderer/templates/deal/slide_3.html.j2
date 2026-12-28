@@ -16,12 +16,12 @@
 <div class="fade-top"></div>
 {% endblock %}
 {% block content %}
-{{ ui.masthead("dark", "Reserva já", "stamp") }}
+{{ ui.masthead("dark", "Antes de reservar", "stamp") }}
 <div class="spacer"></div>
-<div class="display cta">Link na <span class="hl">bio</span></div>
-<p class="sub">{{ v.origin_city }} → {{ v.destination_headline }} desde <span class="num">{{ v.price }}</span>. Estes preços desaparecem depressa.</p>
+<div class="display cta">Confirma o <span class="hl">preço</span></div>
+<p class="sub">{{ v.origin_city }} → {{ v.destination_headline }} desde <span class="num">{{ v.price }}</span>. Consulta as datas, o aeroporto e a bagagem antes de pagar.</p>
 <div class="handle">{{ brand.handle }}</div>
-<p class="notice">{{ v.disclosure }}</p>
+<p class="notice">{{ v.caption_disclosure }}</p>
 <div class="foot">
   <span class="caption">{{ ui.credit(v.photo, v.destination_city) }}</span>
   {{ ui.dots(slide_no, total_slides) }}

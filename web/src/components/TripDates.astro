@@ -1,0 +1,12 @@
+---
+// A trip's dates and nights that never break inside a date (src/lib/trip-dates.ts).
+import { tripDatesHtml } from "../lib/trip-dates";
+
+interface Props {
+  dates: string;
+  nights?: string;
+}
+
+const { dates, nights } = Astro.props;
+---
+<Fragment set:html={tripDatesHtml(dates, nights)} />

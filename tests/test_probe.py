@@ -202,6 +202,23 @@ def trip():
     return wanted.Trip("LIS", "LON", "STN", date(2026, 11, 19), date(2026, 11, 22), "promotion", 7, 1)
 
 
+def test_invalid_probe_prices_and_indirect_results_do_not_count_as_successful_comparisons():
+    item = results.record(trip(), gf.Search("https://g/x", gf.parse_result(ROW_CHEAP),
+                          gf.parse_result(ROW_RETURN), (), "ok"), NOW)
+    invalid = [{"price": val} for val in (True, 0, -5, float("inf"), float("nan"), "70")]
+    invalid += [None, {"price": 70, "currency": "USD"}]
+    good = {"price": 70}
+    doc = results.document([item | {"options": invalid},
+                            item | {"options": [good], "outbound": {"nonstop": False}},
+                            item | {"options": [*invalid, good]}],
+                           engines=("google_flights",), started_at=NOW, finished_at=NOW,
+                           stopped=None, wanted_generated_at=None)
+    found = results.to_observations(doc)
+    assert (found.records, found.searches_ok) == (3, 1)
+    assert found.by_engine == {"google_flights": (1, 3)}
+    assert [o.price for o in found.observations] == [70]
+
+
 def test_results_become_observations_per_seller_without_links():
     found = gf.Search("https://g/x", gf.parse_result(ROW_CHEAP), gf.parse_result(ROW_RETURN),
                       (gf.Option("Ryanair", "airline", 65.0), gf.Option("eDreams", "online travel agency", 1062.0)), "ok")
@@ -213,6 +230,7 @@ def test_results_become_observations_per_seller_without_links():
     assert doc["records"][0]["engine"] == "google_flights"
     got = results.to_observations(json.loads(results.dumps(doc)))
     assert (got.records, got.searches_ok) == (2, 1)
+    assert got.by_engine == {"google_flights": (1, 2)}
     assert [(o.gate, o.price) for o in got.observations] == [("Ryanair", 65.0), ("eDreams", 1062.0)]
     o = got.observations[0]
     assert (o.source, o.origin, o.destination, o.destination_airport) == ("google_flights", "LIS", "LON", "STN")
@@ -226,6 +244,15 @@ def test_results_become_observations_per_seller_without_links():
         del rec["engine"]
     del old["engines"]
     assert [o.source for o in results.to_observations(old).observations] == ["google_flights"] * 2
+
+
+def test_import_exposes_a_silent_engine_even_when_the_others_are_successful():
+    total = {}
+    for _ in range(2):
+        results.add_counts(total, results.Imported([], 10, 5, {"google_flights": (0, 5), "kayak": (1, 5)}))
+    summary = pipeline.ProbeImport(3, 2, 20, 10, 15, 15, [], total)
+    assert "google_flights 0/10 (no usable comparisons)" in summary.describe()
+    assert summary.describe().endswith("kayak 2/10")       # a poor engine is not a silent one
 
 
 def test_runner_writes_one_results_file_and_its_state(tmp_path):

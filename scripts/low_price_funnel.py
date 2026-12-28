@@ -38,7 +38,7 @@ print("active routes:", len(all_routes), "latest offers:", len(run_offers))
 histories = {r.key: pipeline.route_history(ctx, conn, r, now) for r in all_routes}
 
 
-def lows_for(det, *, airlines=False):
+def lows_for(det, *, airlines=True):
     """origin -> list of LowPrice under detector config `det` (the export's rule)."""
     out = defaultdict(list)
     for r in all_routes:
@@ -126,10 +126,10 @@ for k, v in sorted(stage.items(), key=lambda kv: -kv[1]):
 print("low offers (>= threshold) by source:", dict(src_low))
 
 # ---- variants ------------------------------------------------------------------------------
-print("\n== variants: low-price rows / destinations with one (partner sources only, as exported) ==")
+print("\n== variants: low-price rows / destinations with one (all eligible sources, D70) ==")
 variants = [
     ("today", {}),
-    ("with airline sources", {}),
+    ("without airline rows", {}),
     ("low_threshold 0.10", {"low_threshold": 0.10}),
     ("low_threshold 0.05", {"low_threshold": 0.05}),
     ("max_offer_age_days 5", {"max_offer_age_days": 5}),
@@ -142,6 +142,6 @@ origins = sorted(per_origin, key=lambda o: -per_origin[o]["routes"])
 print("| variant | rows | destinations | " + " | ".join(origins) + " |")
 for name, over in variants:
     d = det.model_copy(update=over)
-    lows = lows_for(d, airlines=(name == "with airline sources"))
+    lows = lows_for(d, airlines=(name != "without airline rows"))
     rows, dests, per = summary(lows)
     print(f"| {name} | {rows} | {dests} | " + " | ".join(str(per.get(o, 0)) for o in origins) + " |")

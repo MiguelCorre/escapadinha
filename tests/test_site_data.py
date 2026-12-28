@@ -28,6 +28,15 @@ REPO = Path(__file__).resolve().parents[1]
 CONTRACT = REPO / "contract" / "site" / "v1"
 
 
+@pytest.mark.parametrize("value, expected", [
+    (111.955, 111.96), (123.805, 123.80), (139.695, 139.70), (40.001, 40),
+])
+def test_export_rounds_fractional_cent_statistics_once(value, expected):
+    price = site_data._eur(value)
+    assert price == expected
+    assert cents(price) == cents(value)
+
+
 def registry() -> Registry:
     resources = []
     for path in sorted(CONTRACT.glob("*.schema.json")):
@@ -117,9 +126,12 @@ def price_fields(node, path=""):
 CHECKED = {
     "defs": set(),
     "routes": {("/routes/*/months/*/typical_low", "eur"), ("/routes/*/months/*/average", "eur"),
-               ("/routes/*/cheapest", "offer"), ("/routes/*/calendar/*/price", "eur")},
+               ("/routes/*/cheapest", "offer"), ("/routes/*/calendar/*/price", "eur"),
+               ("/routes/*/drop/previous", "offer"), ("/routes/*/drop/current", "offer"),
+               ("/routes/*/drop/week/*/quote/price", "eur")},
     "promotions": {("/promotions/*/offer", "offer"), ("/promotions/*/typical_low", "eur"),
                    ("/promotions/*/expired/latest/price", "eur"),
+                   ("/promotions/*/latest", "offer"),               # D88: the whole checked fare
                    ("/promotions/*/latest/price", "eur"),            # D53: the last recheck's price
                    ("/promotions/*/also_seen/*/eur", "eur")},
     "low-prices": {("/rows/*/2", "eur"), ("/rows/*/10", "eur")},
@@ -159,6 +171,14 @@ def untraced_prices(ctx, conn, out: Path) -> list[str]:
                     bad.append(f"{r['key']} {m['month']} {field}: {m[field]}")
         if r["cheapest"]:
             offer(f"{r['key']} cheapest", r["cheapest"], r["key"])
+        if "drop" in r:
+            for entry in r["drop"].get("week", []):
+                if entry["quote"]:
+                    offer(f"{r['key']} drop {entry['day']}", entry["quote"], r["key"])
+            for when in ("current", "previous"):
+                offer(f"{r['key']} drop {when}", r["drop"][when], r["key"])
+            if r["drop"]["current"]["obs"] not in {day["obs"] for day in r["calendar"]}:
+                bad.append(f"{r['key']} drop: current price not in calendar")
         for c in r["calendar"]:
             offer(f"{r['key']} calendar {c['dep']}", c, r["key"])
             stored = db.get_observation(conn, c["obs"])
@@ -176,12 +196,17 @@ def untraced_prices(ctx, conn, out: Path) -> list[str]:
             bad.append(f"promotion {p['id']} typical_low: {p['typical_low']}")
         if p.get("latest"):                   # D53: the live page's price, the recheck's
             offer(f"promotion {p['id']} latest", p["latest"], obs.route_key)
+            if (deal.checked_observation_id is not None
+                    and deal.checked_observation_id != p["latest"]["obs"]):
+                bad.append(f"promotion {p['id']} latest is not the selected observation")
             if cents(p["latest"]["price"]) != cents(deal.last_seen_price or -1):
                 bad.append(f"promotion {p['id']} latest is not the deal's recheck price")
         if p["expired"]:
             if p["expired"]["latest"]:
                 offer(f"promotion {p['id']} latest", p["expired"]["latest"], obs.route_key)
             reason = p["expired"]["reason"] or ""
+            if "€" in reason and not p["expired"]["latest"]:
+                bad.append(f"promotion {p['id']} quotes a rise without its observation")
             bad += [f"promotion {p['id']} reason: {s}"
                     for s in untraceable(ctx, conn, reason, Refs(deals={p["id"]}))]
     for path in sorted((out / "low-prices").glob("*.json")):
@@ -303,8 +328,8 @@ def test_a_published_promotion_carries_its_instagram_post(exported, tmp_path, po
 
 def test_expired_promotions_leave_the_export_after_the_configured_window(exported):
     """`site.expired_promotions_days` (default 30) after it expired (`expired_at`, D56: a
-    re-evaluation's expiry has its own time, later than the deal's last check); live ones always
-    stay."""
+    re-evaluation's expiry has its own time, later than the deal's last check). The other
+    promotion also times out without new confirmations, two days earlier."""
     ctx, conn, s, _, _ = exported
     assert ctx.config.site.expired_promotions_days == 30
     last_checked = db.get_deal(conn, s.expired_deal)[0].last_checked_at
@@ -317,14 +342,33 @@ def test_expired_promotions_leave_the_export_after_the_configured_window(exporte
                                         new_links=False)
         route = next(r for r in export.files["routes.json"]["routes"] if r["key"] == "OPO-PAR")
         promos = export.files["promotions.json"]["promotions"]
-        assert route["counts"]["promotions_expired"] == sum(not p["live"] for p in promos)
+        assert route["counts"]["promotions_expired"] == sum(
+            not p["live"] for p in promos if p["route"] == route["key"])
         assert export.counts["promotions_expired"] == sum(not p["live"] for p in promos)
         return [p["id"] for p in promos]
 
-    assert exported_ids(29.9) == [s.live_deal, s.expired_deal]
-    assert exported_ids(30.1) == [s.live_deal]
+    assert exported_ids(29.9) == [s.expired_deal]
+    assert exported_ids(30.1) == []
     ctx.config.site.expired_promotions_days = 60
     assert exported_ids(30.1) == [s.live_deal, s.expired_deal]
+
+
+@pytest.mark.parametrize("status", ["approved", "published"])
+def test_standalone_export_never_reactivates_a_stale_price(exported, status):
+    ctx, conn, s, _, _ = exported
+    db.set_deal_status(conn, s.live_deal, status)
+    deal, obs = db.get_deal(conn, s.live_deal)
+    checked = max(t for t in (deal.detected_at, deal.last_checked_at, deal.reviewed_at) if t)
+    end = checked + timedelta(hours=ctx.config.detector.max_unchecked_hours)
+    def row(now):
+        data = site_data.build_export(ctx, conn, now, new_links=False)
+        return next(p for p in data.files["promotions.json"]["promotions"] if p["id"] == s.live_deal)
+    assert row(end - timedelta(seconds=1))["live"]
+    stale = row(end)
+    assert stale["status"] == "expired" and "sem confirmação" in stale["expired"]["reason"]
+    assert not stale["live"] and stale["booking_link"] is None
+    assert not stale["also_seen"]
+    assert db.get_deal(conn, s.live_deal) == (deal, obs)
 
 
 def test_promotions_carry_what_visitors_may_know_about_approved_ones(exported, tmp_path):
@@ -480,6 +524,7 @@ def test_months_carry_their_confidence_and_meta_the_high_margin(exported):
     `meta.detector.high_margin` is config `site.price_insight.high_margin`: the verdict's inputs."""
     ctx, conn, _, out, _ = exported
     assert read(out, "meta.json")["detector"]["high_margin"] == 0.25
+    assert read(out, "meta.json")["detector"]["max_unchecked_hours"] == 6
     # D60: the home page's cap and the window, from config too.
     assert (read(out, "meta.json")["home_expired_max"], read(out, "meta.json")["expired_promotions_days"]) == (6, 30)
     checked = 0
@@ -567,14 +612,14 @@ def test_run_exports_the_site_data_in_the_full_path_right_before_the_site_build(
                             or ([] if _n == "auto_approve" else None if _n == "rerender_stale"
                      else SimpleNamespace(installed=False)))
     monkeypatch.setattr(cli, "_collect", lambda: SimpleNamespace(
-        status="ok", n_requests=1, n_observations=1, n_new=0, errors=[],
+        run_id=1, status="ok", n_requests=1, n_observations=1, n_new=0, degraded=False, errors=[],
         plan=SimpleNamespace(describe=lambda: "daily pass")))
     monkeypatch.setattr(cli, "_ctx", lambda: (None, None))
     monkeypatch.setattr(cli, "_site_configured", lambda ctx: True)
     monkeypatch.setattr(cli.pipeline, "mirror_local_files", lambda ctx, conn: [])
     monkeypatch.setattr(run_path, "record_full_path",
-                        lambda ctx, conn, export: calls.append("record_full_path"))
-    monkeypatch.setattr(run_path, "decide", lambda ctx, conn, force: run_path.PathDecision(force, "x"))
+                        lambda ctx, conn, export, degraded: calls.append("record_full_path"))
+    monkeypatch.setattr(run_path, "decide", lambda ctx, conn, force, degraded: run_path.PathDecision(force, "x"))
     cli._run_steps(render=True, full=True, report=[])
     assert calls == ["apply_review_events", "warn_if_late", "routes_upkeep",
                      "warn_if_daily_pass_missed", "recheck_cmd", "detect", "enrich", "special_offers",
@@ -617,7 +662,9 @@ def test_committed_fixtures_validate_and_are_anonymous():
     promos = read(FIXTURES, "promotions.json")["promotions"]
     assert any(p["live"] for p in promos) and any(not p["live"] for p in promos)
     assert meta["counts"]["routes"] <= 20 and meta["counts"]["low_prices"] >= 1
-    assert sum(p.stat().st_size for p in FIXTURES.rglob("*.json")) < 100_000
+    # Small enough to read in a diff. The export of run 1711 was 97 KB; the additive photo
+    # fields (D98) add 3 KB. A larger set needs fewer routes, never a trimmed promotion.
+    assert sum(p.stat().st_size for p in FIXTURES.rglob("*.json")) < 110_000
 
 
 def test_committed_fixtures_have_only_mature_typical_lows():
@@ -759,13 +806,13 @@ def test_route_calendar_is_the_cheapest_fresh_offer_per_departure_date(exported)
         ((jan + timedelta(days=d)).isoformat(), p) for d, p in [(3, 60), (5, 80), (8, 85.4), (9, 95)]]
     first = lon["calendar"][0]
     assert first["obs"] == lon["cheapest"]["obs"]
+    assert first["arrival_airport"] == lon["cheapest"]["arrival_airport"] is not None
     assert first["ret"] == (jan + timedelta(days=7)).isoformat()
     assert route(out, "OPO-BER")["calendar"] == []
 
 
-def test_the_calendar_starts_on_the_lisbon_day_not_the_utc_day(ctx, tmp_path):  # noqa: F811
-    """One "today" for the whole export, Lisbon's: at 23:30 UTC on 1 July it is already 2 July
-    in Lisbon (summer time), so a 1 July departure has left and is not in the calendar."""
+def test_the_calendar_starts_after_the_lisbon_day_not_the_utc_day(ctx, tmp_path):  # noqa: F811
+    """At 23:30 UTC on 1 July it is already 2 July in Lisbon. Both days are excluded."""
     from dataclasses import replace
     conn = pipeline.open_db(ctx)
     now = datetime(2026, 7, 1, 23, 30, tzinfo=timezone.utc)
@@ -777,11 +824,12 @@ def test_the_calendar_starts_on_the_lisbon_day_not_the_utc_day(ctx, tmp_path):  
                      at(offer("LIS", "LON", 80, found_ago=0, dep=date(2026, 7, 2)))])
     lon = next(r for r in site_data.build_export(ctx, conn, now, new_links=False)
                .files["routes.json"]["routes"] if r["key"] == "LIS-LON")
-    assert [c["dep"] for c in lon["calendar"]] == ["2026-07-02"]
+    assert lon["calendar"] == [] and lon["cheapest"] is None
     before = datetime(2026, 7, 1, 22, 59, tzinfo=timezone.utc)      # 23:59 in Lisbon: still 1 July
     lon = next(r for r in site_data.build_export(ctx, conn, before, new_links=False)
                .files["routes.json"]["routes"] if r["key"] == "LIS-LON")
-    assert [c["dep"] for c in lon["calendar"]] == ["2026-07-01", "2026-07-02"]
+    assert [c["dep"] for c in lon["calendar"]] == ["2026-07-02"]
+    assert lon["cheapest"]["departure"] == "2026-07-02"
 
 
 # --- pontes (D31) -----------------------------------------------------------------------------
@@ -963,8 +1011,8 @@ def _differences(a, b, path: str = "") -> set[str]:
     return set() if a == b else {path}
 
 
-def test_every_field_a_new_run_changes_is_classified_per_run(ctx):  # noqa: F811
-    """Two exports with the same offers, one collection run apart: the only differences are
+def test_every_field_a_new_run_changes_is_classified_per_run(ctx, collection_clock):  # noqa: F811
+    """Two exports with the same offers and collection time, one run apart: differences are
     the fields `site_data.PER_RUN` lists, and `shown_digest` (the full path's fingerprint, D35)
     ignores them. A new field that changes every run fails here until it is classified there
     (or made stable), so a routine run never takes the full path for bookkeeping."""
@@ -989,12 +1037,26 @@ def test_every_field_a_new_run_changes_is_classified_per_run(ctx):  # noqa: F811
                 unclassified.append(f"{rel}: {path}")
             seen.add(f"{pattern}: {match}")
     assert unclassified == [], "classify these in site_data.PER_RUN (or make them stable)"
-    assert {"meta.json: generated_at", "meta.json: run", "low-prices/*: run"} <= seen
+    assert {"meta.json: generated_at", "meta.json: run.id", "low-prices/*: run"} <= seen
     assert site_data.shown_digest(first) == site_data.shown_digest(second)
     # Every PER_RUN file exists in the export (a renamed file would silently stop matching).
     for pattern in site_data.PER_RUN:
         assert any(rel == pattern or (pattern.endswith("/*") and rel.startswith(pattern[:-1]))
                    for rel in first.files), pattern
+
+
+def test_freshness_uses_the_completed_collection_not_the_export_clock():
+    def digest(run, now="2026-11-20T14:00:00Z"):
+        export = site_data.Export({"meta.json": {"generated_at": now, "run": run}})
+        result = site_data.shown_digest(export)
+        assert export.files["meta.json"]["run"] == run
+        return result
+
+    collected = "2026-11-20T10:27:31Z"
+    first = digest({"id": 20, "finished_at": collected})
+    assert digest(None) != first
+    assert digest({"id": 21, "finished_at": collected}, now="2026-11-20T17:00:00Z") == first
+    assert digest({"id": 21, "finished_at": "2026-11-20T10:57:31Z"}) != first
 
 
 def test_analytics_token_is_a_plain_token():
@@ -1038,6 +1100,117 @@ def test_a_second_live_date_of_the_same_route_joins_the_promotions_page(exported
     assert validation_errors(out) == []
 
 
+def test_archived_lead_is_the_lowest_original_price_even_if_it_rose_most(exported):
+    from test_reevaluation import deal as insert_deal
+    ctx, conn, s, _, _ = exported
+    live, obs = db.get_deal(conn, s.live_deal)
+    cheaper = insert_deal(conn, "LIS-LON", obs.departure_date + timedelta(days=1), 55,
+                          status="approved", days=12, median=100)
+    db.set_deal_promotion(conn, cheaper, live.promotion_id)
+    conn.execute("UPDATE deals SET reviewed_at = ?, affiliate_url = 'https://aviasales.tpo.lu/t' "
+                 "WHERE id = ?", (db._ts(db.utcnow()), cheaper))
+    for deal_id, rise in ((s.live_deal, 80), (cheaper, 110)):
+        db.record_recheck(conn, deal_id, valid=False, latest_price=rise, reason="subiu", kind="gone")
+    data = site_data.build_export(ctx, conn, db.utcnow(), new_links=False)
+    group = [p for p in data.files["promotions.json"]["promotions"]
+             if p["id"] in (s.live_deal, cheaper)]
+    assert len(group) == 2 and not any(p["live"] for p in group)
+    assert [p["id"] for p in group if p["promotion"]["lead"]] == [cheaper]
+
+
+def test_an_old_untraceable_rise_is_not_quoted_to_readers(exported):
+    ctx, conn, s, _, _ = exported
+    deal_id = s.expired_deal
+    conn.execute("UPDATE deals SET last_seen_price=999, expired_reason='o preço subiu para 999 €', "
+                 "checked_observation_id=NULL WHERE id = ?", (deal_id,))
+    data = site_data.build_export(ctx, conn, db.utcnow(), new_links=False)
+    expired = next(p["expired"] for p in data.files["promotions.json"]["promotions"]
+                   if p["id"] == deal_id)
+    assert expired == {"reason": "deixámos de conseguir confirmar esta tarifa", "latest": None}
+    assert db.get_deal(conn, deal_id)[0].expired_reason == "o preço subiu para 999 €"
+
+
+@pytest.mark.parametrize("reason", [
+    "o preço subiu para 990 €",
+    "o preço subiu para 90 € e já não é promoção face ao preço habitual (777 €)",
+    "a tarifa ultrapassou o limite de 90 EUR",
+])
+def test_a_known_price_does_not_vouch_for_unrelated_amounts_in_the_expiry_text(exported, reason):
+    ctx, conn, s, _, _ = exported
+    conn.execute("UPDATE deals SET expired_reason=? WHERE id=?", (reason, s.expired_deal))
+    data = site_data.build_export(ctx, conn, db.utcnow(), new_links=False)
+    expired = next(p["expired"] for p in data.files["promotions.json"]["promotions"]
+                   if p["id"] == s.expired_deal)
+    assert expired["latest"]["price"] == 90
+    assert expired["reason"] == "a tarifa deixou de cumprir os critérios da promoção"
+    assert db.get_deal(conn, s.expired_deal)[0].expired_reason == reason
+
+
+def test_material_change_of_a_public_fare_bypasses_the_site_data_cooldown(exported):
+    from dataclasses import replace
+    from escapadinha import run_path
+
+    ctx, conn, s, _, _ = exported
+    now = db.utcnow()
+    _, original = db.get_deal(conn, s.live_deal)
+
+    def remember():
+        run_path.record_full_path(ctx, conn, site_data.build_export(ctx, conn, now, new_links=False))
+        assert not run_path.decide(ctx, conn, now=now).full
+
+    remember()
+    # A clock change on its own can wait for the next scheduled rebuild.
+    db.record_recheck(conn, s.live_deal, valid=True, latest_price=original.price, reason="igual",
+                      at=now, checked_observation_id=original.id)
+    assert not run_path.decide(ctx, conn, now=now).full
+    run = db.start_run(conn, original.source, scope="live_check")
+    db.insert_observations(conn, run, [replace(original, price=original.price + 1, fetched_at=now)])
+    db.finish_run(conn, run, status="ok", n_requests=1, n_observations=1, error=None)
+    [latest] = db.observations_seen_since(conn, run)
+    db.record_recheck(conn, s.live_deal, valid=True, latest_price=latest.price, reason="revisto",
+                      at=now, checked_observation_id=latest.id)
+    assert run_path.decide(ctx, conn, now=now).full
+    remember()
+    # A withdrawal in the export alone must also remove the link immediately.
+    db.record_recheck(conn, s.live_deal, valid=True, latest_price=61.87, reason="sem confirmação")
+    assert run_path.decide(ctx, conn, now=now).full
+
+
+@respx.mock
+def test_the_run_decision_reads_the_export_without_asking_for_partner_links(exported):
+    """Every run compares fingerprints, and most runs change nothing: no request, no budget."""
+    from escapadinha import run_path
+
+    ctx, conn, s, _, _ = exported
+    conn.execute("DELETE FROM partner_links")
+    conn.execute("UPDATE deals SET affiliate_url = NULL WHERE id = ?", (s.live_deal,))
+    links = mock_links()
+    before = links.call_count
+    run_path.fingerprint(ctx, conn)
+    assert links.call_count == before
+
+
+def test_only_the_routes_of_an_export_bring_their_promotions(exported):
+    ctx, conn, s, _, _ = exported
+    now = db.utcnow()
+    every = {d.id: o.route_key for d, o in site_data.exported_deals(ctx, conn, now)}
+    keys = {every[s.live_deal]}
+    some = [d.id for d, _ in site_data.exported_deals(ctx, conn, now, keys)]
+    assert some == [i for i, key in every.items() if key in keys] and len(some) < len(every)
+
+
+def test_missing_recheck_cannot_turn_the_original_ticket_into_a_live_offer(exported):
+    ctx, conn, s, _, _ = exported
+    db.record_recheck(conn, s.live_deal, valid=True, latest_price=61.87, reason="revisto")
+    data = site_data.build_export(ctx, conn, db.utcnow(), new_links=False)
+    item = next(p for p in data.files["promotions.json"]["promotions"] if p["id"] == s.live_deal)
+    assert not item["live"] and not item["booking_link"]
+    assert item["expired"]["reason"] == "deixámos de conseguir confirmar esta tarifa"
+    deal, _ = db.get_deal(conn, s.live_deal)
+    assert deal.status in site_data.LIVE  # still monitored and eligible for a real confirmation
+    assert pipeline.promotion_lead(conn, deal) is None
+
+
 def test_a_live_promotion_shows_the_latest_verified_price_on_its_own_observation(exported, tmp_path):
     """D53: after a recheck within the tolerance the item carries `latest {obs, price}` (the
     stored observation of the trip at that price); a trip two deals share is listed once."""
@@ -1046,8 +1219,11 @@ def test_a_live_promotion_shows_the_latest_verified_price_on_its_own_observation
     live, obs = db.get_deal(conn, s.live_deal)
     twin = insert_deal(conn, "LIS-LON", obs.departure_date, 62, status="approved", days=12,
                        median=100)                                   # the same trip, dearer
-    conn.execute("UPDATE price_observations SET return_date = ? WHERE id = "
-                 "(SELECT observation_id FROM deals WHERE id = ?)", (obs.return_date.isoformat(), twin))
+    # This helper otherwise creates a different airline, airport and source.
+    conn.execute("UPDATE price_observations SET return_date = ?, source = ?, currency = ?, "
+                 "airline = ?, destination_airport = ? WHERE id = "
+                 "(SELECT observation_id FROM deals WHERE id = ?)",
+                 (obs.return_date.isoformat(), obs.source, obs.currency, obs.airline, obs.destination_airport, twin))
     db.set_deal_promotion(conn, twin, live.promotion_id)
     conn.execute("UPDATE deals SET affiliate_url = 'https://aviasales.tpo.lu/t', reviewed_at = ? "
                  "WHERE id = ?", (db._ts(db.utcnow()), twin))
@@ -1062,6 +1238,7 @@ def test_a_live_promotion_shows_the_latest_verified_price_on_its_own_observation
     assert item["latest"]["price"] == 62
     assert db.get_observation(conn, item["latest"]["obs"]).price == 62
     assert item["offer"]["price"] == 60                                # the detected price stays
+    assert item["images"] is None                                     # still show the old price
     assert promos[s.expired_deal]["latest"] is None
     assert item["promotion"]["dates"] == [s.live_deal]                 # the twin trip counts once
     assert promos[twin]["promotion"]["lead"] is False

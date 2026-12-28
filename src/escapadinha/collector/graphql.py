@@ -8,15 +8,14 @@ exactly a traveller found it (`found_at`, a Unix timestamp).
 
 Matching an observation to a row (`match`) is pure. The REST item's link and the GraphQL
 `ticket_link` carry the same `t=` token (ticket, search and agency price), so an offer with a
-link is matched by that token: the same cached offer, nothing guessed. Without a link the
-fallback is the airline, the local trip dates and the price; the REST price is rounded to the
-euro, so a value that rounds to it matches. A field is stored only when every matching row
-agrees on it; otherwise it stays unknown.
+link is matched by that token. Both paths check the airports, currency, dates, nonstop status
+and price. Without a token the fallback also needs the same airline. The REST price is rounded
+to the euro, so a value that rounds to it matches. A field is stored only when every matching
+row agrees on it; otherwise it stays unknown.
 """
 
 from __future__ import annotations
 
-import json
 import math
 import time
 from collections.abc import Callable
@@ -26,14 +25,16 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
-from escapadinha.collector.travelpayouts import RateLimiter, TravelpayoutsError, local_dates
-from escapadinha.models import Observation
+from escapadinha.collector.travelpayouts import (RateLimiter, RequestBudget, TravelpayoutsError,
+                                                 local_dates, request_json)
+from escapadinha.models import Observation, valid_amount, valid_stops
 from escapadinha.storage.db import utcnow
 
 API_URL = "https://api.travelpayouts.com/graphql/v1/query"
 SOURCE = "travelpayouts-graphql"
 PAGE_LIMIT = 400          # the API's maximum `paging.limit` ("limit must be equal or less than 400")
 REQUESTS_PER_MINUTE = 60  # the API's limit (`X-Rate-Limit: 60`); config caps below it
+MINUTES = 3               # a pass's time: 60 queries under the limit take a minute (D112)
 FIELDS = ("departure_at return_at origin_airport_iata destination_airport_iata destination_city_iata "
           "value currency number_of_changes main_airline found_at with_baggage baggage_code gate "
           "ticket_link")
@@ -168,25 +169,34 @@ def parse_response(payload: dict, field: str = "prices_round_trip") -> list[Offe
         raise GraphQLError(f"GraphQL error: {message}", kind="api")
     data = payload.get("data") or {}
     rows = data.get(field) if isinstance(data, dict) else None
-    if rows is None:
+    if not isinstance(rows, list):
         raise GraphQLError(f"GraphQL: no {field} in the answer", kind="api")
     offers = []
     for row in rows:
         try:
-            value = float(row["value"])
+            value = row["value"]
             found = row["found_at"]
-            if value <= 0 or not isinstance(found, (int, float)) or isinstance(found, bool):
+            if (not valid_amount(value) or not valid_amount(found)
+                    or str(row.get("currency")).upper() != "EUR"
+                    or row["number_of_changes"] is None or not valid_stops(row["number_of_changes"])
+                    or type(row["with_baggage"]) is not bool
+                    or not all(isinstance(row[k], str) and row[k].strip() for k in (
+                        "origin_airport_iata", "destination_airport_iata", "main_airline",
+                        "gate", "ticket_link"))):
                 continue
+            datetime.fromisoformat(row["departure_at"])
+            if row.get("return_at") is not None:
+                datetime.fromisoformat(row["return_at"])
             offers.append(Offer(
                 departure_at=str(row["departure_at"]),
                 return_at=None if row.get("return_at") is None else str(row["return_at"]),
                 origin_airport=str(row["origin_airport_iata"]),
                 destination_airport=str(row["destination_airport_iata"]),
-                value=value, currency=str(row.get("currency") or "").upper(),
-                transfers=int(row["number_of_changes"]),
+                value=float(value), currency="EUR",
+                transfers=row["number_of_changes"],
                 airline=str(row["main_airline"]).upper(),
                 found_at=datetime.fromtimestamp(found, timezone.utc),
-                with_baggage=bool(row["with_baggage"]),
+                with_baggage=row["with_baggage"],
                 baggage_code=str(row.get("baggage_code") or ""),
                 gate=str(row["gate"]),
                 ticket_link=str(row["ticket_link"]),
@@ -194,7 +204,7 @@ def parse_response(payload: dict, field: str = "prices_round_trip") -> list[Offe
                 destination_city=(None if row.get("destination_city_iata") is None
                                   else str(row["destination_city_iata"])),
             ))
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
             continue
     return offers
 
@@ -206,21 +216,24 @@ def _percentage(value: object) -> float | None:
     return float(value)
 
 
+def _same_trip(obs: Observation, offer: Offer) -> bool:
+    """A city cannot substitute another airport once the original airport is known."""
+    landing = (offer.destination_airport == obs.destination_airport if obs.destination_airport
+               else obs.destination in (offer.destination_airport, offer.destination_city))
+    if not landing or offer.origin_airport != (obs.origin_airport or obs.origin):
+        return False
+    if obs.transfers == obs.return_transfers == 0 and offer.transfers != 0:
+        return False
+    return (offer.currency == obs.currency.upper() == "EUR"
+            and offer.trip_dates == (obs.departure_date, obs.return_date)
+            and price_matches(offer.value, obs.price))
+
+
 def special_offer_for(obs: Observation, offers: list[Offer]) -> Offer | None:
-    """The special offer that is this observation's trip (D46): same destination city or
-    airport, same local dates, nonstop status compatible and a price within rounding
-    (`price_matches`), else None. Several matching rows: the one with the largest discount."""
-    rows = [o for o in offers
-            if o.destination_airport == (obs.destination_airport or obs.destination)
-            or _city(o) == obs.destination]
-    rows = [o for o in rows if o.trip_dates == (obs.departure_date, obs.return_date)
-            and price_matches(o.value, obs.price)]
-    rows = [o for o in rows if o.discount is not None]
+    """A discount for the same trip and carrier. Use the largest of the matching rows."""
+    rows = [o for o in offers if o.discount is not None and _same_trip(obs, o)
+            and o.airline == (obs.airline or "").upper()]
     return max(rows, key=lambda o: o.discount, default=None)
-
-
-def _city(offer: Offer) -> str | None:
-    return offer.destination_city
 
 
 def price_matches(value: float, price: float) -> bool:
@@ -244,13 +257,12 @@ def match(obs: Observation, offers: list[Offer]) -> Match:
     disagree on a field leave it unknown: nothing is guessed.
     """
     token = ticket_token(obs.deep_link)
-    rows = [o for o in offers if token and o.ticket == token]
-    how = "ticket"
-    if not rows:
+    if token:
+        rows = [o for o in offers if o.ticket == token and _same_trip(obs, o)]
+        how = "ticket"
+    else:
         airline = (obs.airline or "").upper()
-        rows = [o for o in offers
-                if o.airline == airline and o.trip_dates == (obs.departure_date, obs.return_date)
-                and price_matches(o.value, obs.price)]
+        rows = [o for o in offers if o.airline == airline and _same_trip(obs, o)]
         how = "offer"
     if not rows:
         return NO_MATCH
@@ -259,17 +271,18 @@ def match(obs: Observation, offers: list[Offer]) -> Match:
 
 
 class GraphQLClient:
-    """`POST` queries with the token in `X-Access-Token`, a 429 or 5xx retried after waiting
-    (`X-Rate-Limit-Reset` / `Retry-After` seconds, else a minute), under a per-minute limiter
-    shared by concurrent callers."""
+    """`POST` queries with the token in `X-Access-Token`, under the price client's own rules
+    (`travelpayouts.request_json`, D112): a per-minute limiter and a budget shared by concurrent
+    callers, no retry after a refusal."""
 
     def __init__(self, token: str, *, currency: str, market: str | None = None,
                  client: httpx.Client | None = None, now: Callable[[], datetime] | None = None,
                  sleep: Callable[[float], None] = time.sleep, max_attempts: int = 3,
-                 limiter: RateLimiter | None = None, limit: int = PAGE_LIMIT):
+                 limiter: RateLimiter | None = None, limit: int = PAGE_LIMIT,
+                 budget: RequestBudget | None = None):
         if not token:
             raise GraphQLError("TRAVELPAYOUTS_TOKEN is not set (see .env.example)", kind="token")
-        self._client = client or httpx.Client(timeout=60)
+        self._client = client or httpx.Client(timeout=30)
         self._headers = {"X-Access-Token": token, "Accept-Encoding": "gzip, deflate"}
         self._currency = currency
         self._market = market
@@ -278,6 +291,7 @@ class GraphQLClient:
         self._max_attempts = max_attempts
         self._limiter = limiter
         self._limit = limit
+        self._budget = budget or RequestBudget(minutes=MINUTES)
 
     def special_offers_round_trip(self, origin: str) -> Answer:
         """Aviasales' special offers from one origin (D46), with their `discount`."""
@@ -304,35 +318,8 @@ class GraphQLClient:
             "fetched_at": fetched_at.isoformat(), "variables": vars_, "payload": payload})
 
     def _post(self, vars_: dict, query: str = QUERY) -> dict:
-        body = {"query": query, "variables": vars_}
-        for attempt in range(1, self._max_attempts + 1):
-            if self._limiter:
-                self._limiter.wait()
-            response = self._client.post(API_URL, json=body, headers=self._headers)
-            if response.status_code == 429 or response.status_code >= 500:
-                if attempt == self._max_attempts:
-                    break
-                self._sleep(_wait_seconds(response))
-                continue
-            if response.status_code != 200:
-                raise GraphQLError(f"HTTP {response.status_code}: {response.text[:200]}",
-                                   kind="http", status=response.status_code)
-            try:
-                return response.json()
-            except json.JSONDecodeError:
-                raise GraphQLError("GraphQL: the answer is not JSON", kind="api") from None
-        raise GraphQLError(f"HTTP {response.status_code} after {self._max_attempts} attempts",
-                           kind="http", status=response.status_code)
-
-
-def _wait_seconds(response: httpx.Response) -> float:
-    """How long a 429 / 5xx asks us to wait: the limit's reset, Retry-After, else a minute
-    (rate limits are per minute) or five seconds (a server error)."""
-    for header in ("X-Rate-Limit-Reset", "Retry-After"):
-        value = response.headers.get(header)
-        if value:
-            try:
-                return max(1.0, float(value))
-            except ValueError:
-                continue
-    return 60.0 if response.status_code == 429 else 5.0
+        return request_json(
+            lambda: self._client.post(API_URL, json={"query": query, "variables": vars_},
+                                      headers=self._headers),
+            budget=self._budget, limiter=self._limiter, sleep=self._sleep,
+            max_attempts=self._max_attempts, error=GraphQLError)

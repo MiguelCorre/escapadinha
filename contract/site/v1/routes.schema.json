@@ -41,22 +41,66 @@
               }
             }
           },
+          "drop": {
+            "type": "object",
+            "description": "Largest verified drop on an identical direct return itinerary. Compares a current calendar fare with the minimum in the preceding seven-day reference window. Not a promotion or a comparison with an average.",
+            "additionalProperties": false,
+            "required": ["current", "previous", "days", "percent", "source", "seen_at", "booking_link"],
+            "properties": {
+              "current": {"$ref": "defs.schema.json#/$defs/offer"},
+              "previous": {"$ref": "defs.schema.json#/$defs/offer"},
+              "days": {"type": "integer", "minimum": 3, "maximum": 7},
+              "percent": {"type": "integer", "minimum": 10, "maximum": 99},
+              "source": {"const": "ryanair"},
+              "seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"},
+              "previous_seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"},
+              "week": {
+                "type": "array", "minItems": 7, "maxItems": 7,
+                "description": "Consecutive UTC days of the reference week. Each quote is the lowest retained sighting of this exact fare product that day. Null where no sighting is known.",
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["day", "quote"],
+                  "properties": {
+                    "day": {"$ref": "defs.schema.json#/$defs/date"},
+                    "quote": {"anyOf": [{"type": "null"}, {
+                      "type": "object", "additionalProperties": false, "required": ["obs", "price", "seen_at"],
+                      "properties": {
+                        "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
+                        "price": {"$ref": "defs.schema.json#/$defs/eur"},
+                        "seen_at": {"$ref": "defs.schema.json#/$defs/timestamp"}
+                      }
+                    }]}
+                  }
+                }
+              },
+              "booking_link": {"type": "string", "pattern": "^https://www\\.ryanair\\.com/pt/pt/trip/flights/select\\?"}
+            }
+          },
           "cheapest": {
             "anyOf": [{"$ref": "defs.schema.json#/$defs/offer"}, {"type": "null"}],
             "description": "Cheapest offer within the route's rules in the latest run, found within meta.detector.max_offer_age_days (\"a partir de\" on origin pages). null when there is none."
           },
           "calendar": {
             "type": "array",
-            "description": "Calendar of the cheapest found prices (D30): per departure date from the export day on (the Lisbon date of meta.generated_at), the cheapest offer of the latest run within the route's rules and found within meta.detector.max_offer_age_days (the same offers as `cheapest`), ascending by date. Empty when there is none.",
+            "description": "Calendar of the cheapest recent offers (D30), one per departure date after the export day (Europe/Lisbon), ascending by date. Empty when there is none.",
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": ["dep", "ret", "obs", "price"],
+              "not": {"required": ["airline_link", "partner_link"]},
               "properties": {
                 "dep": {"$ref": "defs.schema.json#/$defs/date"},
+                "times": {"$ref": "defs.schema.json#/$defs/departure_times"},
                 "ret": {"$ref": "defs.schema.json#/$defs/date"},
                 "obs": {"$ref": "defs.schema.json#/$defs/obs_id"},
-                "price": {"$ref": "defs.schema.json#/$defs/eur"}
+                "price": {"$ref": "defs.schema.json#/$defs/eur"},
+                "partner_link": {"type": "string", "pattern": "^https://", "description": "API-issued Aviasales search for this calendar observation, with the site disclosure. The airport and price may change."},
+                "airline_link": {"type": "string", "pattern": "^https://www\\.ryanair\\.com/pt/pt/trip/flights/select\\?", "description": "Direct link only for an active route and a fare quoted by the airline itself."},
+                "airline": {"$ref": "defs.schema.json#/$defs/airline"},
+                "arrival_airport": {"anyOf": [{"$ref": "defs.schema.json#/$defs/airport"}, {"type": "null"}]},
+                "baggage": {"$ref": "defs.schema.json#/$defs/baggage"},
+                "found_date": {"anyOf": [{"$ref": "defs.schema.json#/$defs/date"}, {"type": "null"}]},
+                "found_at": {"anyOf": [{"$ref": "defs.schema.json#/$defs/timestamp"}, {"type": "null"}]},
+                "stops": {"type": ["integer", "null"], "minimum": 0, "description": "Maximum stops in either direction. Unknown counts are not nonstop."}
               }
             }
           },

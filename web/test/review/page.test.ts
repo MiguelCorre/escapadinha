@@ -271,7 +271,7 @@ describe("queue page", () => {
     expect(css).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it("uses the design system's tokens: both palettes, square cards, ink input borders", async () => {
+  it("uses the design system's tokens: both palettes, its radii and type, ink input borders", async () => {
     const { html } = await open();
     const css = html.match(/<style>([\s\S]*?)<\/style>/)![1];
     for (const [name, value] of Object.entries(TOKENS.themes.light)) expect(css).toContain(`--pn-${name}: ${value};`);
@@ -279,8 +279,9 @@ describe("queue page", () => {
     for (const [name, value] of Object.entries(TOKENS.themes.dark)) expect(dark).toContain(`--pn-${name}: ${value};`);
     // Every colour is a token variable; anything a user must see (input borders) is ink (§2).
     expect(css.replace(/--pn-[\w-]+: #[0-9A-F]{6};/g, "")).not.toMatch(/#[0-9a-f]{3,8}\b/i);
-    expect(css).toMatch(/\.actions input \{[^}]*border-radius: 4px; border: 1px solid var\(--pn-ink\)/);
-    expect(css).toMatch(/\.card \{[^}]*border-radius: 0;/);
+    expect(css).toMatch(/\.actions input \{[^}]*border-radius: 8px; border: 1px solid var\(--pn-ink\)/);
+    expect(css).toMatch(/\.card \{[^}]*border-radius: 14px;/);
+    expect(css).toMatch(/body \{[^}]*system-ui/);                  // the device's own sans (D79)
     expect(css).toContain(`box-shadow: ${TOKENS.boxShadow.focus}`);
   });
 });

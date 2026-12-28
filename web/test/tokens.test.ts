@@ -23,11 +23,11 @@ describe("design tokens", () => {
   });
 
   it("carry the light and dark palettes as --pn-* variables", () => {
-    expect(committed).toMatch(/:root \{[^}]*--pn-bg: #F5F0E6;/);
-    expect(committed).toMatch(/prefers-color-scheme: dark\)[\s\S]*--pn-bg: #16140F;/);
-    expect(committed).toMatch(/:root\[data-theme="dark"\] \{[^}]*--pn-accent: #F0936B;/);
+    expect(committed).toMatch(/:root \{[^}]*--pn-bg: #F4F5F3;/);
+    expect(committed).toMatch(/prefers-color-scheme: dark\)[\s\S]*--pn-bg: #101317;/);
+    expect(committed).toMatch(/:root\[data-theme="dark"\] \{[^}]*--pn-accent: #9DB2FF;/);
     // The dark palette under fixed names, for surfaces that stay dark (photo placeholders).
-    expect(committed).toMatch(/:root \{[^}]*--pn-dark-rule: #3D372C;/);
+    expect(committed).toMatch(/:root \{[^}]*--pn-dark-rule: #2F353D;/);
   });
 
   it("replace Tailwind's default colours, fonts, sizes, radii and shadows", () => {
@@ -35,8 +35,10 @@ describe("design tokens", () => {
       expect(committed).toContain(`--${ns}-*: initial;`);
     }
     expect(committed).toContain("--color-accent: var(--pn-accent);");
-    expect(committed).toContain("--text-price-xl: 4rem;");
-    expect(committed).toContain("--text-label--letter-spacing: 0.14em;");
+    expect(committed).toContain("--color-hero: var(--pn-hero);");
+    expect(committed).toMatch(/--pn-font-ui: [^;]*system-ui/);        // no file to download (D79)
+    expect(committed).toContain("--text-price-xl: 3.75rem;");
+    expect(committed).toContain("--text-label--letter-spacing: 0.01em;");
     expect(committed).toContain("--spacing-lg: 1.5rem;");
   });
 });

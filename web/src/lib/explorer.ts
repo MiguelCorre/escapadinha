@@ -2,7 +2,7 @@
 // the client island, so a list looks and filters the same with and without JavaScript. Pure and
 // browser-safe: no Node modules, no fetch. Input rows are low-prices/<ORIGIN>.json rows as the
 // contract gives them; every result keeps its row, so its price stays traced to `obs` (D2).
-import type { LowPriceRow, Ponte, SchoolHoliday } from "./contract";
+import type { CalendarDay, LowPriceRow, Ponte, SchoolHoliday } from "./contract";
 import { daysBetween, weekday } from "./dates";
 import { count } from "./format";
 import { lowPricesHtml, type LowPriceItem, type Places } from "./low-prices";
@@ -10,12 +10,16 @@ import { lowPricesHtml, type LowPriceItem, type Places } from "./low-prices";
 export type { Places } from "./low-prices";
 
 export interface Filters {
+  after?: string | null;       // today in Lisbon: a trip that leaves today or left is no result
   maxPrice: number | null;     // euros, inclusive
   month: string | null;        // departure month, YYYY-MM
+  earliest?: string | null;    // inclusive local departure day
+  latest?: string | null;      // inclusive local return day
   minNights: number | null;
   maxNights: number | null;
   directOnly: boolean;         // no stop in either direction (unknown stops are not direct)
   weekendOnly: boolean;
+  fridayEvening?: boolean;
   ponte: string | null;        // a ponte's slug (pontes.json)
   ferias: string | null;       // a school break's slug (school-holidays.json, D61)
 }
@@ -42,6 +46,12 @@ export function isWeekendTrip(dep: string, ret: string): boolean {
   return (out === 4 || out === 5) && (back === 6 || back === 0) && n >= 1 && n <= 3;
 }
 
+/** Two nights only. The return is its departure from the destination, not its arrival home. */
+export function fridayTrip({ dep, ret, times }: Pick<CalendarDay, "dep" | "ret" | "times">): boolean {
+  return !!times && weekday(dep) === 4 && daysBetween(dep, ret) === 2
+    && times[0] >= "17:00" && times[1] >= "16:00";
+}
+
 /** The ponte rule (D31, pontes.schema.json): departure and return both inside the travel
  * window, from the evening before the first day off to the morning after the last one. */
 export function fitsPonte(dep: string, ret: string, p: PonteWindow): boolean {
@@ -53,16 +63,19 @@ export function fitsWindow(dep: string, ret: string, { start, end }: { start: st
   return start <= dep && dep < ret && ret <= end;
 }
 
-function matches(r: LowPriceRow, f: Filters, ponte: PonteWindow | null | undefined,
+export function matches({ price, dep, ret, stops, times }: Pick<CalendarDay, "price" | "dep" | "ret" | "stops" | "times">,
+  f: Filters, ponte: PonteWindow | null | undefined,
   ferias: BreakWindow | null | undefined): boolean {
-  const [, , price, dep, ret, , , , stops] = r;
   const n = daysBetween(dep, ret);
+  if (f.after && dep <= f.after) return false;
   if (f.maxPrice != null && price > f.maxPrice) return false;
   if (f.month && !dep.startsWith(`${f.month}-`)) return false;
+  if ((f.earliest && dep < f.earliest) || (f.latest && ret > f.latest)) return false;
   if (f.minNights != null && n < f.minNights) return false;
   if (f.maxNights != null && n > f.maxNights) return false;
   if (f.directOnly && stops !== 0) return false;
   if (f.weekendOnly && !isWeekendTrip(dep, ret)) return false;
+  if (f.fridayEvening && !fridayTrip({ dep, ret, times })) return false;
   if (f.ponte && !(ponte && fitsPonte(dep, ret, ponte))) return false;
   if (f.ferias && !(ferias && fitsWindow(dep, ret, ferias.window))) return false;
   return true;
@@ -71,23 +84,34 @@ function matches(r: LowPriceRow, f: Filters, ponte: PonteWindow | null | undefin
 /** Destination city code -> passengers per month on the route from the explorer's origin
  * (routes.json `demand.pax_month`, D45); a destination without a figure is absent. */
 export type Demand = Record<string, number>;
+export type Order = "preco" | "data" | "desconto";
+
+/** Whether the displayed set contains at least one actual affiliate CTA. */
+export function hasPartner(results: ExploreResult[]): boolean {
+  return results.some(({ row }) => row[14] !== "airline" && !!row[11]);
+}
 
 /** Destinations whose low prices pass the filters, each at its cheapest, sorted by price; at the
  * same price the busier route first (`demand`, D45), then the earlier departure. */
 export function explore(rows: LowPriceRow[], f: Filters,
   pontes: (PonteWindow & { slug: string })[], demand: Demand = {},
-  ferias: BreakWindow[] = []): ExploreResult[] {
+  ferias: BreakWindow[] = [], order: Order = "preco", times?: Places["times"]): ExploreResult[] {
   const ponte = f.ponte ? pontes.find((p) => p.slug === f.ponte) ?? null : null;
   const feriasWindow = f.ferias ? ferias.find((b) => b.slug === f.ferias) ?? null : null;
   const byDest = new Map<string, ExploreResult>();
   for (const r of rows) {
-    if (!matches(r, f, ponte, feriasWindow)) continue;
+    if (!matches({ price: r[2], dep: r[3], ret: r[4], stops: r[8], times: times?.[r[0]] },
+      f, ponte, feriasWindow)) continue;
     const seen = byDest.get(r[1]);
     if (!seen) byDest.set(r[1], { row: r, more: 0 });
     else if (cheaper(r, seen.row, demand)) byDest.set(r[1], { row: r, more: seen.more + 1 });
     else seen.more += 1;
   }
-  return [...byDest.values()].sort((a, b) => (cheaper(a.row, b.row, demand) ? -1 : 1));
+  return [...byDest.values()].sort((a, b) => {
+    const criterion = order === "data" ? a.row[3].localeCompare(b.row[3])
+      : order === "desconto" ? a.row[2] / a.row[10] - b.row[2] / b.row[10] : 0;
+    return criterion || (cheaper(a.row, b.row, demand) ? -1 : 1);
+  });
 }
 
 function cheaper(a: LowPriceRow, b: LowPriceRow, demand: Demand): boolean {
@@ -101,11 +125,13 @@ function cheaper(a: LowPriceRow, b: LowPriceRow, demand: Demand): boolean {
 // --- HTML of the results -------------------------------------------------------------------
 
 /** The line above the list: "Partida: Lisboa · 2 destinos, do mais barato para o mais caro." */
-export function statusText(n: number, originName: string): string {
+export function statusText(n: number, originName: string, order: Order = "preco"): string {
   if (n === 0) {
     return `Partida: ${originName} · nenhum destino com estes filtros. Experimenta outro orçamento, mês ou datas.`;
   }
-  return `Partida: ${originName} · ${count(n, "destino", "destinos")}, do mais barato para o mais caro.`;
+  const sorted = order === "data" ? "por data de partida"
+    : order === "desconto" ? "por desconto face ao habitual" : "do mais barato para o mais caro";
+  return `Partida: ${originName} · ${count(n, "destino", "destinos")}, ${sorted}.`;
 }
 
 /** The <li> items of a result list (the page wraps them in its <ul>): the shared low-price row

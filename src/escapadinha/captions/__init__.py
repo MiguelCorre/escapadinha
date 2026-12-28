@@ -22,7 +22,7 @@ def _tidy(text: str) -> str:
 
 def deal_hashtags(view: DealView, brand_name: str) -> list[str]:
     tags = [pt.hashtag(view.destination_city), pt.hashtag(view.origin_city),
-            "#voosbaratos", "#viagens", "#promocoesdeviagem", "#ferias", pt.hashtag(brand_name)]
+            "#voosbaratos", "#viagens", pt.hashtag(brand_name)]
     return list(dict.fromkeys(tags))
 
 

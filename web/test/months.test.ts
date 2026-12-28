@@ -55,7 +55,7 @@ describe("pricesByMonth (D68)", () => {
     const judged = route("LIS-DDD", "Dublin", [day("2027-01-10", "2027-01-13", 50, 8)],
       { months: [{ month: "2027-01", typical_low: 80, average: 90, days: det.min_baseline_days, confidence: "medium" }] });
     const [row] = pricesByMonth(withRoutes([judged]), "LIS")[0].rows;
-    expect(row.insight).toEqual({ verdict: "baixo", month: "2027-01", typicalLow: 80 });
+    expect(row.insight).toEqual({ verdict: "baixo", month: "2027-01", typicalLow: 80, days: det.min_baseline_days });
   });
 });
 
@@ -84,7 +84,8 @@ describe("the prices-by-month pages (D68)", () => {
         expect(items.map((li) => li.getAttribute("data-route"))).toEqual(g.rows.map((r) => r.route.key));
         g.rows.forEach((r, j) => {
           const li = items[j];
-          expect(li.querySelector("a")!.getAttribute("href")).toBe(r.route.path);
+          expect(li.querySelector("a")!.getAttribute("href")).toBe(
+            `${r.route.path}?ida=${r.day.dep}&volta=${r.day.ret}#mes-${g.month}`);
           expect(text(li.querySelector(`[data-obs="${r.day.obs}"]`)!)).toBe(eur(r.day.price));
           // The row is the route's cheapest calendar day of the month.
           const inMonth = r.route.calendar.filter((d) => d.dep.startsWith(g.month));
@@ -112,20 +113,20 @@ describe("the prices-by-month pages (D68)", () => {
       const doc = page(origin.months_path!);
       expect(doc.querySelectorAll('a[rel~="sponsored"]')).toHaveLength(0);
       for (const a of doc.querySelectorAll("main a")) expect(a.getAttribute("href")!.startsWith("/") || a.getAttribute("href")!.startsWith("#")).toBe(true);
-      if (pricesByMonth(data, origin.iata).length > 0) expect(text(doc.querySelector("main header")!)).toContain("São os preços de agora, não promoções");
+      if (pricesByMonth(data, origin.iata).length > 0) expect(text(doc.querySelector("main header")!)).toContain("Os preços mudam depressa. Confirma o valor antes de reservar.");
     }
   });
 
-  it("is linked from the origin page, the origins index, the home page's cards and the explorer", () => {
+  it("only links to month pages with current fares from every navigation surface", () => {
     for (const origin of data.origins.origins) {
       const href = origin.months_path!;
-      expect(page(origin.path).querySelector(`[data-months-link] a[href="${href}"]`) !== null, origin.iata).toBe(true);
-      expect(page("/partidas/").querySelector(`a[data-months-link][href="${href}"]`) !== null, origin.iata).toBe(true);
-      expect(page("/").querySelector(`[data-origin-lows="${origin.iata}"] a[data-months-link][href="${href}"]`) !== null, origin.iata).toBe(true);
-      expect(page("/explorar/").querySelector(`[data-month-pages] a[href="${href}"]`) !== null, origin.iata).toBe(true);
-      // And each month page names the other origins' pages.
+      const offered = pricesByMonth(data, origin.iata).length > 0;
+      expect(page(origin.path).querySelector(`[data-months-link] a[href="${href}"]`) !== null, origin.iata).toBe(offered);
+      expect(page("/partidas/").querySelector(`a[data-months-link][href="${href}"]`) !== null, origin.iata).toBe(offered);
+      expect(page("/").querySelector(`[data-origin-lows="${origin.iata}"] a[data-months-link][href="${href}"]`) !== null, origin.iata).toBe(offered);
+      expect(page("/explorar/").querySelector(`[data-month-pages] a[href="${href}"]`) !== null, origin.iata).toBe(offered);
       const others = page(href).querySelectorAll("[data-other-origins] a").map((a) => a.getAttribute("href"));
-      expect(others).toEqual(data.origins.origins.filter((o) => o.iata !== origin.iata).map((o) => o.months_path));
+      expect(others).toEqual(data.origins.origins.filter((o) => o.iata !== origin.iata && pricesByMonth(data, o.iata).length).map((o) => o.months_path));
     }
   });
 });

@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fixtureImages, placeholderSvg } from "../src/lib/fixture-images";
+import { fixtureImages, fixturePhotos, placeholderSvg } from "../src/lib/fixture-images";
 import { expiredByRoute, expiredOnRoute, pagePromotions } from "../src/lib/promotion";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { brokenLinks, builtPages, distDir, page, text } from "./html";
@@ -13,7 +13,7 @@ import { brokenLinks, builtPages, distDir, page, text } from "./html";
 const BASE = "https://pontonomada.pt";
 const LIVE = "/promos/412-porto-milao/";
 const EXPIRED = "/promos/397-lisboa-paris/";
-const SITE_DISCLOSURE = "Publicidade: os botões de reserva são links de afiliado.";
+const SITE_DISCLOSURE = "Publicidade: podemos receber uma comissão se reservares através das ligações de afiliado";
 
 describe("built pages", () => {
   it("are the home page, one page per promotion, the explorer and the ponte pages", () => {
@@ -54,6 +54,15 @@ describe("built pages", () => {
     const slide = fixtureImages(data).find((i) => i.name === "slide_01")!;
     expect([slide.width, slide.height]).toEqual([1080, 1350]);
     expect(placeholderSvg(slide)).toContain('width="1080" height="1350"');
+  });
+
+  it("have stand-in destination photos at every contract size (fixture build only)", () => {
+    const data = loadSiteData(FIXTURES_DIR);
+    const paths = data.destinations.destinations.flatMap((d) => Object.values(d.photo?.images ?? {}));
+    expect(paths.length).toBeGreaterThan(0);
+    for (const src of paths) expect(existsSync(join(distDir(), src)), src).toBe(true);
+    expect(fixturePhotos(data)).toHaveLength(paths.length);
+    expect(fixturePhotos({ ...data, meta: { ...data.meta, fixture: false } })).toEqual([]);
   });
 
   it("only link to pages and files that exist (internal links resolve)", () => {
@@ -141,15 +150,15 @@ describe("/promos/, the record page (D60)", () => {
 describe("live promotion page", () => {
   const doc = () => page(LIVE);
 
-  it("names the arrival city in the headline (no remote airport here)", () => {
-    expect(text(doc().querySelector("h1")!)).toBe("Porto → Milão");
+  it("identifies the remote airport alongside the city in the headline", () => {
+    expect(text(doc().querySelector("h1")!)).toBe("Porto → Milão (Malpensa)");
   });
 
   it("carries the price verdict against the route's month (D58), the typical low on data-route", () => {
     // 58 € departing in February 2027; OPO-MIL's February typical low is 101 € (high confidence).
     const v = doc().querySelector("[data-verdict]")!;
     expect(v.getAttribute("data-verdict")).toBe("baixo");
-    expect(text(v)).toContain("Preço baixo para fevereiro · mínimo habitual 101 €, comparado com");
+    expect(text(v)).toContain("Preço baixo para fevereiro · mínimo habitual 101 €, com base em 14 dias de registos nesta rota");
     expect(text(v.querySelector('[data-route="OPO-MIL"]')!)).toBe("101 €");
     expect(page(EXPIRED).querySelector("[data-verdict]")).toBeNull();
   });
@@ -172,7 +181,7 @@ describe("live promotion page", () => {
     expect(own).not.toContain("Encontrado por um viajante a 01/11/2026 às 23:04");
     const found = doc().querySelector('main [data-found-at="2026-11-01T21:53:44Z"]')!;
     expect(text(found)).toBe("01/11/2026 às 21:53");
-    expect(body).toContain("o preço foi encontrado a 01/11/2026 às 21:53 e verificado por nós a");
+    expect(body).toContain("O preço foi encontrado a 01/11/2026 às 21:53 e verificado na fonte a");
     expect(body).toContain("02/11/2026 às 16:49"); // checked_at 16:49Z: Lisbon time is UTC in November
     expect(body).toContain("101 €"); // the typical low it was measured against
     expect(body).toContain("Wizz Air");
@@ -191,33 +200,39 @@ describe("live promotion page", () => {
     expect(text(summary.querySelector('[data-obs="71428"]')!)).toBe("58\u00a0€");
     const body = text(d.querySelector("main")!);
     expect(body).toContain("Porto – Milão (MXP) – Porto");
-    expect(body).toContain("dezembro de 2026, novembro de 2026 e fevereiro de 2027");   // cheapest typical low first
+    expect(body).toContain("dezembro de 2026 e fevereiro de 2027");  // no elapsed or partial months
     expect(d.querySelector('main a[href="/voos/porto-milao/"]')).not.toBeNull();
     expect(body).toContain("02/11/2026 às 06:20");                                    // approved_at, Lisbon
     const steps = d.querySelectorAll("main #como-reservar ~ ol li");
     expect(steps.length).toBe(3);
     expect(text(steps[0])).toContain("abre a pesquisa do parceiro já com estas datas");
-    expect(text(steps[2])).toContain("encontrado a 01/11/2026 às 21:53 e verificado por nós a 02/11/2026 às 16:49");
-    // #79 (D56): the fixture's `outcomes` (36 approved, 28 % still bookable a day later), live only.
+    expect(text(steps[2])).toContain("encontrado a 01/11/2026 às 21:53 e verificado na fonte a 02/11/2026 às 16:49");
+    expect(text(steps[2])).not.toContain("lugares a este preço são poucos");
+    expect(text(steps[2])).toContain("A disponibilidade só se confirma na reserva.");
+    // #79 (D56): the fixture's `outcomes` (36 approved, 28 % still active a day later), live only.
     expect(text(steps[2].querySelector("[data-outcomes]")!))
-      .toBe("Das últimas 36 promoções que publicámos, 28% ainda estavam disponíveis 24 horas depois.");
+      .toBe("Das últimas 36 promoções aprovadas, 28% ainda estavam ativas 24 horas depois.");
     expect(page(EXPIRED).querySelector("[data-outcomes]")).toBeNull();
   });
 
-  it("has its tracked booking button with the disclosure next to it, on phones right under the price (D66)", () => {
+  it("has its tracked booking button with the disclosure next to it, right under the price (D66, D79)", () => {
     // The promotion's own article (the route's other low prices under it have their own, D67).
     const links = doc().querySelectorAll('article[data-deal="412"] a[rel~="sponsored"]');
-    // The phone's early button under the price block, then the one under the details (D66).
+    // The button in the price panel, then the one that repeats it under the details on phones.
     expect(links.map((a) => a.getAttribute("href"))).toEqual(Array(2).fill("https://example.com/parceiro/site-deal-412"));
     for (const link of links) {
       expect(link.getAttribute("rel")).toContain("nofollow");
       expect(text(link.closest("[data-cta]")!)).toContain(SITE_DISCLOSURE);
     }
     const early = doc().querySelector("[data-cta-early]")!;
-    expect(early.classList.contains("md:hidden")).toBe(true);           // phones only
+    expect(early.classList.contains("md:hidden")).toBe(false);          // every screen (D79)
+    expect(links[0].closest("[data-cta-early]")).not.toBeNull();
+    let repeat = links[1].parentNode;                                   // the second one: phones only
+    while (repeat && !repeat.classList?.contains("md:hidden")) repeat = repeat.parentNode;
+    expect(repeat).not.toBeNull();
     expect(early.querySelector('a[rel~="sponsored"]')!.getAttribute("href")).toBe("https://example.com/parceiro/site-deal-412");
     expect(text(early)).toContain(SITE_DISCLOSURE);
-    // Order in the page: price block, early button, the details table, the lower button.
+    // Order in the page: price block, the button, the details, the lower button.
     const html = doc().querySelector("article")!.innerHTML;
     const at = (needle: string) => html.indexOf(needle);
     expect(at("price-block")).toBeGreaterThan(-1);
@@ -259,8 +274,9 @@ describe("expired promotion page", () => {
   it("says it expired and why, with the price the recheck saw traced to its observation", () => {
     const notice = doc().querySelector("[data-expired]")!;
     expect(text(notice)).toContain("Expirada");
-    expect(text(notice)).toContain("o preço subiu para 67,98 €");
-    expect(notice.getAttribute("data-obs")).toBe("52940");
+    expect(text(notice)).toContain("O preço subiu para 67,98 €");
+    expect(text(notice.querySelector('[data-obs="52940"]')!)).toBe("67,98 €");
+    expect(notice.hasAttribute("data-obs")).toBe(false);
   });
 
   it("keeps the old price, struck through", () => {

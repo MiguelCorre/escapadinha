@@ -15,8 +15,8 @@ interface Props {
 const stay = stayLink(data, Astro.props.destination);
 ---
 {stay && (
-  <aside data-stay={Astro.props.destination.code} class="mt-2xl max-w-measure border-t-2 border-rule bg-surface p-md">
-    <p class="label text-accent">{stay.title}</p>
+  <aside data-stay={Astro.props.destination.code} class="card mt-2xl max-w-measure p-md sm:p-lg">
+    <p class="font-display text-title">{stay.title}</p>
     <p class="mt-xs">{stay.text}</p>
     <p class="mt-sm"><a href={stay.href} rel={stay.rel} target="_blank" class="font-semibold">{stay.cta} →</a></p>
     <p class="mt-xs text-small text-muted">{stay.disclosure}</p>

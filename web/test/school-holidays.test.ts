@@ -80,11 +80,32 @@ describe("the committed calendar (reviewed 2026-11-05)", () => {
     }
   });
 
-  it("the explorer offers the twelve breaks and an origin page links its twelve pages", () => {
+  it("keeps all twelve filter windows but links only the six with current prices from Lisbon", () => {
     const options = page("/explorar/").querySelectorAll("select[name=ferias] option").map((o) => o.getAttribute("value"));
     expect(options).toEqual(["", ...data.schoolHolidays.breaks.map((b) => b.slug)]);
     expect(page("/explorar/").querySelectorAll("#ferias-escolares [data-school-holiday]")).toHaveLength(12);
-    expect(page("/partidas/lisboa/").querySelectorAll("[data-school-holidays] a")).toHaveLength(12);
+    const links = page("/partidas/lisboa/").querySelectorAll("[data-school-holidays] a");
+    expect(links).toHaveLength(6);
+    for (const link of links) {
+      const path = link.getAttribute("href")!;
+      const target = page(path);
+      const rows = target.querySelectorAll("[data-calendar-options] li");
+      if (!rows.length) {
+        expect(target.querySelectorAll("#explorer-results > li").length).toBeGreaterThan(0);
+        continue;
+      }
+      const b = data.schoolHolidays.breaks.find((b) => LISBOA(b.slug) === path)!;
+      expect(target.querySelector("[data-filter-window]")!.getAttribute("href"))
+        .toBe(`/explorar/?origem=LIS&mostrar=todos&ferias=${b.slug}`);
+      for (const row of rows) {
+        const href = row.querySelector("a")!.getAttribute("href")!;
+        const query = new URL(href, "https://example.test/").searchParams;
+        const day = data.routes.routes.find((r) => r.key === row.getAttribute("data-route"))!
+          .calendar.find((d) => d.obs === Number(row.getAttribute("data-obs")))!;
+        expect([query.get("ida"), query.get("volta")]).toEqual([day.dep, day.ret]);
+        expect(fitsWindow(day.dep, day.ret, b.window)).toBe(true);
+      }
+    }
   });
 });
 
@@ -144,9 +165,9 @@ describe("break pages and the explorer's filter (configured build, reviewed cale
     expect(config.ferias.map((b: { slug: string }) => b.slug)).toEqual([WITH_PRICES.slug, EMPTY.slug]);
   });
 
-  it("an origin page links its pages for the upcoming breaks", () => {
+  it("an origin page links only to upcoming breaks with results", () => {
     const links = configured("/partidas/lisboa/").querySelectorAll("[data-school-holidays] a");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([LISBOA(WITH_PRICES.slug), LISBOA(EMPTY.slug)]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([LISBOA(WITH_PRICES.slug)]);
     expect(text(links[0])).toBe("Férias de teste 2026 (Continente)");
   });
 
