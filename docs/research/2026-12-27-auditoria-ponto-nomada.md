@@ -740,8 +740,8 @@ amostra. Nada foi publicado, aprovado ou enviado.
 
 | Verificação | Resultado |
 |---|---|
-| Testes do sistema em Python | 1 295 passaram |
-| Testes do site e da revisão online | 747 passaram, em 54 ficheiros |
+| Testes do sistema em Python | 1 270 passaram |
+| Testes do site e da revisão online | 739 passaram |
 | Reconstrução do site com a amostra | 844 páginas |
 | Preços apresentados face aos dados | 20 199 menções em 524 páginas, sem divergências |
 | Ligações e referências face à base de dados | 3 485 externas, 42 131 internas e 4 280 referências, sem falhas |
@@ -752,11 +752,13 @@ do explorador, ligações antigas, a mudança de dia com a página aberta e a p�
 perfil. Comparou cada resultado com um cálculo feito à parte. As ligações externas
 não foram abertas. Os preços podem ter mudado desde a recolha.
 
+As quatro últimas linhas são de antes de a página do perfil ficar guardada à parte.
+Os testes são da versão a integrar, já sem essa página.
+
 Fica por fazer, e depende de uma decisão humana:
 
-- **Integrar o trabalho.** As alterações estão por registar no ramo local. A primeira
-  execução em produção migra a base de dados para a versão 23. Convém fazê-la com uma
-  cópia de segurança recente à mão.
+- **Acompanhar a primeira execução em produção.** Migra a base de dados para a versão 23.
+  A cópia diária, feita antes da primeira execução de cada dia, permite voltar atrás.
 - **Rever os seis rascunhos** antes de os publicar. O do Dubai continua à parte.
 - **Biblioteca de imagens.** O Pillow 13.0.0 tem um alerta sem correção disponível, numa
   função de cálculo (`ImageMath`) que este projeto não usa. Rever quando sair uma versão.
