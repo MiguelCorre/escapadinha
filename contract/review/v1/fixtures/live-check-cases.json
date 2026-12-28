@@ -213,6 +213,22 @@
       "expected": {"valid": false, "price_eur": 64, "reason": "o preço subiu para 64 €"}
     },
     {
+      "name": "the cheapest of today's prices for the trip, in any order",
+      "items": [{"price": 57.5}, {"price": 56}, {"price": 57}],
+      "expected": {"valid": true, "price_eur": 56, "reason": "continua a 56 €"}
+    },
+    {
+      "name": "a stop on the way back only is not the nonstop trip, even where stops are allowed",
+      "deal": {"rules": {"direct_only": false, "max_transfers": null, "min_nights": 2, "max_nights": 10, "max_offer_age_days": 3}},
+      "items": [{"price": 40, "return_transfers": 1}, {"price": 41, "transfers": 1}, {"price": 58}],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
+      "name": "an answer that leaves out the searched codes and the link still holds the trip",
+      "items": [{"price": 6, "link": 5}, {"price": 58, "origin": null, "destination": null, "link": null}],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
       "name": "invalid rows cannot undercut a valid return price",
       "items": [{"price": true}, {"price": 1, "origin_airport": "OPO"}, {"price": 2, "destination": "PAR"},
         {"price": 3, "transfers": -1}, {"price": 4, "currency": "USD"}, {"price": 5, "return_at": "2026-02-31"}, {"price": 58}],
@@ -786,7 +802,12 @@
       },
       {
         "name": "a different currency is a provider failure, never a euro fare",
-        "payload": {"success": true, "currency": "usd", "data": [{"price": 50}]},
+        "payload": {"success": true, "currency": "usd", "data": [{"price": 50, "departure_at": "2026-11-20T07:05:00+00:00", "return_at": "2026-11-23T19:40:00+00:00"}]},
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts devolveu um erro."
+      },
+      {
+        "name": "fares outside a list are not an empty month",
+        "payload": {"success": true, "currency": "eur", "data": {}},
         "expected": "Não foi possível verificar o preço agora: o Travelpayouts devolveu um erro."
       },
       {
