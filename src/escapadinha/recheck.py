@@ -112,8 +112,8 @@ def recheck(deal_obs: Observation, latest: list[Observation], cfg: DetectorConfi
                  and (not deal_obs.airline or o.airline == deal_obs.airline)
                  and (not deal_obs.destination_airport
                       or o.destination_airport == deal_obs.destination_airport)
-                 and (deal_obs.with_baggage is None or o.with_baggage is None
-                      or o.with_baggage == deal_obs.with_baggage)
+                 # Only a lost bag is a worse fare. More for the same price is no withdrawal.
+                 and not (deal_obs.with_baggage and o.with_baggage is False)
                  and o.departure_date == deal_obs.departure_date
                  and o.return_date == deal_obs.return_date]
     if not same_trip:

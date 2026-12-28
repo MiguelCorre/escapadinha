@@ -43,6 +43,7 @@ BOOKING_URL = "https://www.ryanair.com/pt/pt/trip/flights/select"
 MARKET = "pt-pt"
 CURRENCY = "EUR"
 MAX_PAGES = 4         # pages of one group's answer (D81); up to 24 airports came in one
+MAX_TIMEOUTS = 3      # in a row: a server that hangs costs 90 s, not a pass of 20 requests
 
 
 class RyanairError(RuntimeError):

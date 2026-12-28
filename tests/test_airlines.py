@@ -5,10 +5,11 @@ review snapshot and the site export say about it."""
 from datetime import date, timedelta
 
 import httpx
+import pytest
 import respx
 
 from escapadinha import pipeline, review_snapshot, site_data
-from escapadinha.collector import ryanair
+from escapadinha.collector import answers, ryanair
 from escapadinha.models import Observation
 from escapadinha.storage import db
 from test_pipeline import ctx, mock_api, seed_history  # noqa: F401
@@ -301,3 +302,30 @@ def test_the_promotion_that_waited_longest_for_a_check_is_asked_first(ctx):
                       at if checked else None, deal_id))
     plan = pipeline._hot_plan(ctx, conn, now)
     assert [m.month for _, m in plan.tasks[:plan.n_deal_tasks]] == [12, 11, 1]
+
+
+@pytest.mark.parametrize(("replies", "asked", "status"), [
+    ("TTTTTT", 3, "failed"),      # Ryanair hangs: the pass ends after 90 seconds, not 10 minutes
+    (".TTTTT", 4, "partial"),     # what it answered first is kept
+    ("TT.TT.", 6, "partial"),     # an answer starts the count again
+    ("TT5TT5", 6, "failed"),      # so does a server error: the server is there
+])
+@respx.mock
+def test_a_hanging_airline_cannot_use_the_job_budget(ctx, replies, asked, status):
+    """Three timeouts in a row end the pass. Nobody refused us, so the source is not paused,
+    and what was not asked is neither an answer nor a failure."""
+    conn = pipeline.open_db(ctx)
+    ctx.config.airlines.ryanair.pairs_per_request = 1
+    for airport in ("STN", "LTN"):
+        cache_offer(conn, 120, airport=airport, trip=(date(2026, 11, 10), date(2026, 11, 13)))
+    answer = {"T": httpx.ReadTimeout("hung"), "5": httpx.Response(500, text="down"),
+              ".": httpx.Response(200, json=payload())}
+    route = respx.get(ryanair.API_URL).mock(side_effect=[answer[r] for r in replies])
+    summary = pipeline.run_airlines(ctx, conn)
+    assert (summary.n_requests, route.call_count, summary.status) == (asked, asked, status)
+    assert ("stopped: 3 timeouts in a row" in summary.errors) == (asked < 6)
+    log = answers.read(conn, ryanair.SOURCE)
+    assert len(log["latest"]) == replies[:asked].count(".")
+    assert len(log["failed"]) == asked - replies[:asked].count(".")
+    assert db.get_meta_json(conn, "airlines.ryanair.cursor") == {"cursor": asked % 6}
+    assert pipeline.airline_pause(conn, ryanair.SOURCE, db.utcnow()) is None

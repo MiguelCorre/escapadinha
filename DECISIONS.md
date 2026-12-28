@@ -4869,10 +4869,18 @@ additional dates must use the same checked quote. This changes D66's handling of
 date, airline, baggage and airport. A new fare with unknown baggage cannot inherit a bag
 from the ticket originally detected. A rise also suppresses the claim that the new price
 is the lowest ever observed. Keep the original detection and baseline for the reviewer.
+Only a lost bag withdraws a promotion whose price holds. The same flights with a bag
+added are the same offer or better, and the page shows the new quote's own terms.
 
 Only a copy in memory was migrated for the audit. Before release, retain the previous
 snapshot and update all readers that enforce the schema version. An older binary refuses
 v23. A rollback must account for any writes since the snapshot.
+
+To go back without losing a run: revert the merge, then keep `SCHEMA_VERSION = 23`,
+`MIGRATIONS[23]` and the three columns of `schema.sql`. The older code ignores the
+columns (the independent review collected, rechecked, detected and exported with it on a
+v23 database). A plain `git revert` stops every run with "newer than this code". The
+daily backup is the other way back, and can be a day old.
 
 When an expired legacy reason quotes a price without compatible evidence, keep the
 internal decision and omit that amount from public copy. In the 27 December audit,
@@ -5197,6 +5205,8 @@ Share a request budget across collection workers. Stop starting requests at
 12 minutes, after 16 consecutive timeouts or on a refusal. A skipped scope
 counts as missing evidence and costs no request. Retry missed distant months
 on regular passes. Preserve confirmed airline answers from a partial pass.
+The airline step asks one request at a time, so it stops after 3 timeouts in a
+row (90 seconds, not the 10 minutes of a whole pass) without a pause.
 When degraded, recheck, expire and refresh the site before reporting failure.
 Defer approvals and new posts. Run a full refresh on recovery.
 

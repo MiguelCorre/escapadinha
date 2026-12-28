@@ -709,13 +709,13 @@ def trip_observation_at(conn: sqlite3.Connection, o: Observation, price: float, 
            AND (? IS NULL OR origin_airport = ?)
            AND (? IS NULL OR destination_airport = ?) AND (? IS NULL OR airline = ?)
            AND (? IS NULL OR transfers = ?) AND (? IS NULL OR return_transfers = ?)
-           AND (? IS NULL OR with_baggage IS NULL OR with_baggage = ?)
+           AND (? IS NOT 1 OR with_baggage IS NOT 0)      -- as recheck.recheck: only a lost bag
            ORDER BY CASE WHEN last.id IS NULL THEN o.fetched_at ELSE o.last_seen_at END DESC, o.id DESC LIMIT 1""",
         (o.origin, o.destination, o.departure_date.isoformat(), o.return_date.isoformat(),
          price, o.source, o.currency, *values,
          o.origin_airport, o.origin_airport, o.destination_airport, o.destination_airport,
          o.airline, o.airline, o.transfers, o.transfers, o.return_transfers, o.return_transfers,
-         o.with_baggage, o.with_baggage))
+         o.with_baggage))
     return next(_evidence(rows), None)
 
 

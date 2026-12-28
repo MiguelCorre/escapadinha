@@ -345,6 +345,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   D91 records a timeout as `confirmation_missing` in the same v23 migration.
   Only fresh evidence can revive eligibility. Preserve D53 after a real price change.
   A change in live terms or the removal of a live offer bypasses the website throttle.
+  Of the baggage terms, only a lost bag withdraws a fare (D88): `recheck.recheck` and
+  `db.trip_observation_at` hold the same rule.
 - **Observed drops (D85).** Only `price_drops.find` compares a fare with a previous price.
   Display both observation ids, the observation time and the reference window. A typical
   low is a route statistic. Never cross those two concepts or count a probe as evidence.
@@ -379,6 +381,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   (D112). Every request to Travelpayouts' prices or GraphQL API goes through
   `travelpayouts.request_json` with a `RequestBudget`: no retry on a 403/429 or a
   timeout. A live check is one request (`price_source(ctx, max_attempts=1)`).
+  Ryanair's pass ends after `ryanair.MAX_TIMEOUTS` in a row, without a pause.
   `pauses.cache_refusal(source=)` pauses one API, never both, from the moment of
   the refusal. `pauses.retry_at` ignores a wait over a week. The wait a
   reviewer reads comes only from `pipeline._come_back` and its port `comeBack`

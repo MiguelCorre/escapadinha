@@ -1,12 +1,14 @@
 """An unavailable cache must leave time for a healthy source and site expiry."""
 
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 import respx
+import typer
 
-from escapadinha import pipeline
+from escapadinha import cli, pipeline, run_path
 from escapadinha.collector import answers, ryanair, travelpayouts
 from escapadinha.collector.base import NotAttempted
 from escapadinha.storage import db
@@ -212,3 +214,47 @@ def test_open_promotion_checked_before_the_retry_backlog(project):
         plan = pipeline.collection_plan(project, conn, now.date(), daily=daily, now=now)
         route, month = plan.tasks[0]
         assert (route.key, month) == (obs.route_key, obs.departure_date.replace(day=1))
+
+
+@pytest.mark.parametrize("degraded", [False, True])
+def test_an_outage_updates_the_site_and_releases_nothing_new(monkeypatch, degraded):
+    """The full path still withdraws, renders again and deploys. New slides, partner links,
+    approvals and posts wait for a healthy run, and the job fails so that somebody looks."""
+    calls = []
+
+    def step(name, result=None):
+        def run(*args, **kwargs):
+            calls.append((name, kwargs))
+            return result
+        return run
+
+    for name in ("_warn_if_late", "routes_upkeep", "_warn_if_daily_pass_missed", "recheck_cmd", "detect",
+                 "publish_due", "render_deals", "_rerender_stale", "_site_deploy"):
+        monkeypatch.setattr(cli, name, step(name))
+    for name in ("_airlines", "_probe_import", "_probe_wanted", "_enrich", "_special_offers"):
+        monkeypatch.setattr(cli, name, step(name, name))
+    monkeypatch.setattr(cli, "_auto_approve", step("_auto_approve", []))
+    monkeypatch.setattr(cli, "_export_site_data", lambda out, new_links: calls.append(
+        ("_export_site_data", {"new_links": new_links})))
+    monkeypatch.setattr(cli, "_site_build", step("_site_build", SimpleNamespace(installed=False)))
+    monkeypatch.setattr(cli, "_collect", lambda: SimpleNamespace(
+        run_id=1, status="partial", n_requests=1, n_observations=0, n_new=0, degraded=degraded,
+        errors=[], plan=SimpleNamespace(describe=lambda: "routine")))
+    monkeypatch.setattr(cli, "_ctx", lambda: (None, None))
+    monkeypatch.setattr(cli, "_site_configured", lambda ctx: True)
+    monkeypatch.setattr(cli.pipeline, "mirror_local_files", lambda ctx, conn: [])
+    monkeypatch.setattr(run_path, "decide", lambda *a, **k: run_path.PathDecision(True, "x"))
+    monkeypatch.setattr(run_path, "record_full_path", step("record_full_path"))
+    if degraded:
+        with pytest.raises(typer.Exit) as stopped:
+            cli._pipeline_steps(render=True, full=True, report=[])
+        assert stopped.value.exit_code == 1
+    else:
+        cli._pipeline_steps(render=True, full=True, report=[])
+    done = dict(calls)
+    release = {"_enrich", "_special_offers", "publish_due", "render_deals", "_auto_approve"}
+    assert release & done.keys() == (set() if degraded else release)
+    assert done["_export_site_data"] == {"new_links": not degraded}
+    assert {"_airlines", "recheck_cmd", "detect", "_rerender_stale", "_site_build",
+            "_site_deploy"} <= done.keys()
+    assert done["record_full_path"] == {"degraded": degraded}

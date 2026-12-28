@@ -350,7 +350,8 @@ def run_airlines(ctx: Context, conn: sqlite3.Connection,
     request at a time, each for a group of airport pairs (D81). Its own run row (source `ryanair`, scope `airlines`): detection and
     the recheck read its offers like the collection's (`observations_seen_since` the collection
     run, which is older). The first 403/429/challenge stops the pass and pauses the source for
-    `blocked_hours`. Any other failed request is listed and the pass goes on. Never raises."""
+    `blocked_hours`. Any other failed request is listed and the pass goes on, until
+    `ryanair.MAX_TIMEOUTS` timeouts in a row. Never raises."""
     return run_step(ctx, conn, _Airlines(), now)
 
 
@@ -435,7 +436,7 @@ class _Airlines(RunStep):
     def run(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, now: datetime) -> None:
         answered: set[str] = set()
         failed: set[str] = set()
-        attempted, cut_short = 0, False
+        attempted, cut_short, timeouts = 0, False, 0
         for group, month in self.hot.tasks:
             if self.source.requests >= ctx.config.airlines.ryanair.max_requests_per_run:
                 break
@@ -445,6 +446,7 @@ class _Airlines(RunStep):
             try:
                 fetched = self.source.fetch_group(group, month)
             except RyanairError as exc:
+                timeouts = 0
                 failed.update(scopes)
                 run.fail(label, exc)
                 if exc.kind == "blocked":
@@ -457,9 +459,14 @@ class _Airlines(RunStep):
             except Exception as exc:  # one group must not lose the rest
                 failed.update(scopes)
                 run.fail(label, exc)
+                timeouts = timeouts + 1 if isinstance(exc, httpx.TimeoutException) else 0
+                if timeouts == ryanair.MAX_TIMEOUTS:
+                    run.errors.append(f"stopped: {timeouts} timeouts in a row")
+                    break
                 continue
             finally:
                 run.n_requests = self.source.requests
+            timeouts = 0
             answered.update(scopes)
             run.store(conn, fetched.response, fetched.observations)
             self.confirmed.update(hotlist.confirmed_routes(

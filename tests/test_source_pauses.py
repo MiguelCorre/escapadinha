@@ -128,3 +128,31 @@ def test_a_failing_source_costs_one_request_for_each_waiting_deal(project):
     results = pipeline.run_auto_approve(project, conn)
     assert len(results) == 3 and all("HTTP 503" in r.reason for r in results)
     assert wall.call_count - before == 3
+
+
+@pytest.mark.parametrize(("status", "minutes"), [(403, 30), (429, 1)])
+def test_a_refusal_that_names_no_wait_pauses_for_the_minimum(project, status, minutes):
+    """A 403 waits through the collection cycle, a 429 one rate window (D111)."""
+    conn = pipeline.open_db(project)
+    now = clock.ANCHOR
+    refused = travelpayouts.TravelpayoutsError("no", kind="http", status=status)
+    until = now + timedelta(minutes=minutes)
+    assert pauses.cache_refusal(conn, refused, now) == until
+    assert pauses.active(conn, travelpayouts.SOURCE, until - timedelta(seconds=1)) == until
+    assert pauses.active(conn, travelpayouts.SOURCE, until) is None
+
+
+def test_a_later_refusal_can_only_lengthen_a_pause(project):
+    """Requests already on their way answer after the first refusal."""
+    conn = pipeline.open_db(project)
+    now = clock.ANCHOR
+
+    def refuse(status, wait=None):
+        return pauses.cache_refusal(conn, travelpayouts.TravelpayoutsError(
+            "no", kind="http", status=status, retry_after=wait), now)
+
+    assert refuse(403, "2400") == now + timedelta(minutes=40)
+    assert refuse(429) == now + timedelta(minutes=40)
+    assert pauses.active(conn, travelpayouts.SOURCE, now) == now + timedelta(minutes=40)
+    assert refuse(429, "3600") == now + timedelta(hours=1)
+    assert pauses.active(conn, travelpayouts.SOURCE, now) == now + timedelta(hours=1)

@@ -1,5 +1,6 @@
 """Cross-run fare provenance and failed vs. empty answers, using only fake providers."""
 
+import re
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -631,3 +632,72 @@ def test_unconfirmed_price_cannot_displace_the_only_valid_daily_low(project):
     prices = db.route_history(conn, "LIS", "LON", since=old, exclude_run_id=None)
     assert [o.price for o in prices] == [50]
     assert db.airline_airport_counts(conn, "FR", since=old) == [("LIS", "LON", "STN", 1)]
+
+
+@respx.mock
+def test_a_month_nobody_asked_about_cannot_withdraw_a_promotion(project, collection_clock):
+    """The airline's pass can be paused, cut or fail before it starts. The collection's run is
+    newer than the airline's last answer then, and that answer says nothing about today."""
+    conn = pipeline.open_db(project)
+    start = db.utcnow()
+    seed_history(conn, days=25, price=100)
+    cache_offer(conn, 120, trip=(date(2026, 11, 10), date(2026, 11, 13)))
+    respx.get(travelpayouts.API_URL).mock(return_value=httpx.Response(200, json=EMPTY))
+    mock_ryanair(49.99)
+    pipeline.run_collect(project, conn)
+    pipeline.run_airlines(project, conn)
+    [deal_id] = next(r.deal_ids for r in pipeline.run_detect(project, conn)[1] if r.route == "LIS-LON")
+    db.set_deal_status(conn, deal_id, "approved")
+    collection_clock(start + timedelta(minutes=30))
+    pipeline.run_collect(project, conn)
+    pipeline.run_airlines(project, conn)
+    assert [r.valid for _, _, r in pipeline.run_recheck(project, conn)] == [True]
+    collection_clock(start + timedelta(minutes=60))
+    pipeline.run_collect(project, conn)                     # this cycle never reaches the airline
+    assert pipeline.run_recheck(project, conn) == []
+    kept, _ = db.get_deal(conn, deal_id)
+    assert (kept.status, kept.expired_kind) == ("approved", None), kept.expired_reason
+    assert kept.last_checked_at == start + timedelta(minutes=30)
+
+
+@pytest.mark.parametrize(("sold", "found", "kept"), [
+    (False, False, True), (False, True, True), (False, None, True),
+    (True, True, True), (True, None, True), (None, True, True), (None, False, True),
+    (True, False, False),            # the bag was part of the price we advertised
+])
+@respx.mock
+def test_only_a_lost_bag_withdraws_a_promotion_at_the_same_price(
+        project, collection_clock, sold, found, kept):
+    """The same flights at the same price, found again by another traveller. The enrichment
+    (D43) tells the new quote's bag only after the recheck took it."""
+    conn = pipeline.open_db(project)
+    deal_id = rendered_deal(project, conn)
+    db.set_deal_status(conn, deal_id, "approved")
+    _, original = db.get_deal(conn, deal_id)
+
+    def bag(observation_id, included):
+        db.set_enrichment(conn, observation_id, with_baggage=included, gate=None, found_at=None,
+                          baggage_code={True: "1PC20", False: "0PC", None: None}[included])
+
+    bag(original.id, sold)
+    _, original = db.get_deal(conn, deal_id)
+    start = db.utcnow()
+    collection_clock(start + timedelta(days=1))
+    again = {**FIXTURE, "data": [
+        {**item, "link": re.sub(r"search_date=\d{8}", f"search_date={db.utcnow():%d%m%Y}", item["link"])}
+        for item in FIXTURE["data"]]}
+    respx.get(travelpayouts.API_URL).mock(side_effect=lambda req: httpx.Response(
+        200, json=again if november_lis_lon(req) else EMPTY))
+    pipeline.run_collect(project, conn)
+    pipeline.run_recheck(project, conn)
+    checked, _ = db.get_deal(conn, deal_id)
+    assert checked.status == "approved" and checked.checked_observation_id != original.id
+    bag(checked.checked_observation_id, found)
+    assert pipeline.missing_checked_fare(conn, checked, original) is not kept
+    if kept:                                                # the page shows the new quote's own bag
+        assert pipeline.shown_observation(conn, checked, original).with_baggage is found
+    collection_clock(start + timedelta(days=1, minutes=30))
+    pipeline.run_collect(project, conn)
+    pipeline.run_recheck(project, conn)
+    after, _ = db.get_deal(conn, deal_id)
+    assert (after.status, after.expired_kind) == (("approved", None) if kept else ("expired", "gone"))
