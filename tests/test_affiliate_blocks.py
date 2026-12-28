@@ -12,13 +12,13 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-import yaml
 from pydantic import ValidationError
 
 from escapadinha import articles, pipeline, site_data
 from escapadinha.affiliate import API_URL as LINKS_URL
 from escapadinha.config import AffiliateConfig, AppConfig, Context
 from escapadinha.storage import db
+from project import edit_config, repo_config
 from test_pipeline import REPO, ctx  # noqa: F401
 
 ITINERARY = """---
@@ -47,10 +47,7 @@ PROGRAMMES = {
 
 def configure(ctx, programmes: dict) -> None:
     """Set `affiliate.programmes` in the test project's config.yaml."""
-    path = ctx.root / "config.yaml"
-    config = yaml.safe_load(path.read_text("utf-8"))
-    config["affiliate"]["programmes"] = programmes
-    path.write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
+    edit_config(ctx.root, lambda config: config["affiliate"].update(programmes=programmes))
     ctx.__dict__.pop("config", None)
 
 
@@ -251,7 +248,7 @@ def test_programme_config_takes_known_blocks_and_brand_pages_only(programmes, pr
 
 
 def test_the_repos_config_connects_esim_and_activities_and_no_insurance_yet():
-    aff = AppConfig.model_validate(yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))).affiliate
+    aff = AppConfig.model_validate(repo_config()).affiliate
     assert aff.programme("esim").brand == "Yesim" and aff.programme("activities").brand == "Tiqets"
     assert aff.programme("insurance") is None
 

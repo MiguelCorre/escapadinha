@@ -93,7 +93,7 @@ def promo_slug(deal_id: int, origin_city: str, city_pt: str) -> str:
     return f"{deal_id}-{slugify(origin_city)}-{slugify(city_pt)}"
 
 
-def promotion_path(ctx: Context, conn: sqlite3.Connection, promotion_id: int,
+def promotion_path(conn: sqlite3.Connection, promotion_id: int,
                    origin_city: str, city_pt: str) -> str:
     """The page of a promotion (D53): today's slug with the id of the deal that opened it, so a
     promotion's URL never changes while its dates come and go; every other date of the group

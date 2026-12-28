@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 from urllib.parse import parse_qs, quote_plus, urlsplit
 
-import yaml
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from escapadinha import yamlio
 from escapadinha.posting import CHANNELS as POST_CHANNELS
 
 if TYPE_CHECKING:
@@ -63,10 +63,6 @@ class Brand(BaseModel):
     name: str = "Escapadinha"
     tagline: str = ""
     handle: str = "@escapadinha.pt"   # Instagram handle: CTA slide, hashtag, site links
-
-    @property
-    def instagram_url(self) -> str:
-        return f"https://www.instagram.com/{self.handle.lstrip('@')}/"
 
 
 class CollectorConfig(BaseModel):
@@ -470,7 +466,6 @@ CHANNELS: tuple[str, ...] = ("instagram", "website")
 
 # The affiliate blocks content authors can place in itineraries and tips (D37). Which brand
 # each one links to is config (`affiliate.programmes`), never code.
-Programme = Literal["esim", "insurance", "activities"]
 PROGRAMMES: tuple[str, ...] = ("esim", "insurance", "activities")
 # Destination programmes (D73): one tracked link per destination hub ("Onde ficar"), shown on
 # the hub and on live promotion pages. Never an MDX block: the front matter refuses them.
@@ -768,9 +763,6 @@ class AppConfig(BaseModel):
     def origin_article(self, iata: str) -> str | None:
         return self.origins_article.get(iata)
 
-    def destination_article(self, code: str) -> str | None:
-        return self.destinations_article.get(code)
-
 
 class Context:
     """Everything a command needs: paths, config, secrets. Built once per CLI call."""
@@ -781,7 +773,7 @@ class Context:
     @cached_property
     def config(self) -> AppConfig:
         with open(self.root / "config.yaml", encoding="utf-8") as f:
-            return AppConfig.model_validate(yaml.safe_load(f))
+            return AppConfig.model_validate(yamlio.load(f))
 
     @cached_property
     def secrets(self) -> Secrets:
@@ -846,6 +838,11 @@ class Context:
     def web_photos_dir(self) -> Path:
         """The site's versions of the destination photos (`pipeline.web_photo`, D79)."""
         return self.root / "data" / "photos-web"
+
+    @property
+    def web_promos_dir(self) -> Path:
+        """The site's versions of the promotions' slides (`pipeline.promo_images`, D115)."""
+        return self.root / "data" / "promos-web"
 
     @property
     def assets_dir(self) -> Path:

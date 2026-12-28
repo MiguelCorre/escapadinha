@@ -3,17 +3,16 @@
 // build (test/build-site.ts: a fake hotel programme with a link for Milan and for Paris): on
 // the hub and on live promotion pages only, with the affiliate disclosure, never a price.
 import { describe, expect, inject, it } from "vitest";
-import { parse } from "node-html-parser";
 import { stayLink } from "../src/lib/affiliates";
 import type { SiteData } from "../src/lib/contract";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { FAKE_HOTEL_LINKS, FAKE_HOTELS_BRAND } from "./build-site";
-import { builtPages, builtPagesIn, page, pageSource, text } from "./html";
+import { builtPages, builtPagesIn, page, text } from "./html";
 
 const data = loadSiteData(FIXTURES_DIR);
 const DISCLOSURE = data.labels.disclosure.affiliate!;
 const configuredDist = inject("configuredDistDir");
-const configured = (path: string) => parse(pageSource(path, configuredDist), { comment: false });
+const configured = (path: string) => page(path, configuredDist);
 
 function withHotels(over: Partial<SiteData["affiliates"]>): Pick<SiteData, "affiliates" | "labels"> {
   return {

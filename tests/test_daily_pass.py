@@ -9,15 +9,15 @@ from datetime import date, datetime, time, timedelta, timezone
 import httpx
 import pytest
 import respx
-import yaml
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
-from escapadinha import cli, pipeline, run_path, site_data
+from escapadinha import cli, pipeline, site_data
 from escapadinha.collector.travelpayouts import API_URL
 from escapadinha.config import CollectorConfig, Context
 from escapadinha.i18n_pt import LISBON
 from escapadinha.storage import db
+from project import edit_config
 from test_pipeline import EMPTY, ctx  # noqa: F401 (fixture)
 
 
@@ -27,11 +27,7 @@ def utc(month: int, day: int, hour: int, minute: int = 0) -> datetime:
 
 def configure(ctx: Context, **collector) -> Context:
     """Rewrite the temp project's `collector` section; returns a fresh Context."""
-    path = ctx.root / "config.yaml"
-    data = yaml.safe_load(path.read_text("utf-8"))
-    data["collector"].update(collector)
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), "utf-8")
-    return Context(root=ctx.root)
+    return edit_config(ctx.root, lambda config: config["collector"].update(collector))
 
 
 def offer(params) -> dict:
@@ -191,7 +187,7 @@ def test_a_route_whose_question_failed_is_not_judged_by_its_silence(ctx):
     def answer(request):
         p = request.url.params
         if f"{p['origin']}-{p['destination']}" in broken:
-            return httpx.Response(500)
+            return httpx.Response(400)                      # not retried: no real wait here
         return httpx.Response(200, json=EMPTY)
     respx.get(API_URL).mock(side_effect=answer)
 
@@ -217,9 +213,9 @@ def test_the_site_shows_the_far_months_of_the_last_daily_pass_until_the_next_one
     api(lambda p: offer(p) if p["destination"] == "LON" and p["origin"] == "LIS" else EMPTY)
 
     def lis_lon(now):
-        files = site_data.build_export(ctx, conn, now, new_links=False).files
-        route = next(r for r in files["routes.json"]["routes"] if r["key"] == "LIS-LON")
-        return [day["dep"][:7] for day in route["calendar"]], run_path.site_data_digest(ctx, conn, now)
+        export = site_data.build_export(ctx, conn, now, new_links=False)
+        route = next(r for r in export.files["routes.json"]["routes"] if r["key"] == "LIS-LON")
+        return [day["dep"][:7] for day in route["calendar"]], site_data.shown_digest(export)
 
     pipeline.run_collect(ctx, conn, now=utc(10, 15, 3))     # the day's pass: Oct → Mar
     after_pass, shown = lis_lon(utc(10, 15, 3, 5))

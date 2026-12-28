@@ -48,9 +48,6 @@ app.add_typer(routes_app, name="routes")
 app.add_typer(render_app, name="render")
 app.add_typer(deal_app, name="deal")
 app.add_typer(site_app, name="site")
-design_app = typer.Typer(help="Design exploration pages built from real data (M2).",
-                         no_args_is_help=True)
-app.add_typer(design_app, name="design")
 store_app = typer.Typer(help="Database sync with the R2 bucket (pull, push, status, check).",
                         no_args_is_help=True)
 app.add_typer(store_app, name="store")
@@ -660,6 +657,7 @@ def _site_build(until: float | None):
                   f"{summary.images} promotion images, {summary.photos} destination photos, "
                   f"{summary.redirects} redirects, "
                   f"{summary.size_bytes / 1_000_000:.1f} MB")
+    console.print("  " + ", ".join(f"{stage} {s} s" for stage, s in summary.stages.items()))
     for skipped in summary.skipped_redirects:
         console.print(f"  [yellow]![/] redirect left out: {escape(skipped)}")
     for warning in summary.warnings:
@@ -682,13 +680,14 @@ def export_site_data(
     _export_site_data(out, new_links)
 
 
-def _export_site_data(out: Path | None, new_links: bool):
-    """`export site-data`; returns the `site_data.Export` written (the full path records it)."""
+def _export_site_data(out: Path | None, new_links: bool, prices=None):
+    """`export site-data`; returns the `site_data.Export` written (the full path records it).
+    `prices`: the `site_data.RoutePrices` the path decision read."""
     from escapadinha import site_data
 
     ctx, conn = _ctx()
     out = out or site_data.default_dir(ctx)
-    export = site_data.export_site_data(ctx, conn, out, new_links=new_links)
+    export = site_data.export_site_data(ctx, conn, out, new_links=new_links, prices=prices)
     counts = export.counts
     console.print(f"Site data written to [bold]{out}[/]: {counts['routes']} routes, "
                   f"{counts['origins']} origins, {counts['destinations']} destinations, "
@@ -777,28 +776,6 @@ def _site_deploy(force: bool, until: float | None) -> None:
     ctx, conn = _ctx()
     deployed, message = deploy(ctx, conn, force=force, until=until)
     console.print(("[green]Deployed:[/] " if deployed else "") + message)
-
-
-@design_app.command("directions")
-def design_directions(
-    deal_id: Annotated[int | None, typer.Option(help="Promotion shown on the promotion pages")] = None,
-) -> None:
-    """Three visual directions (home + promotion page each) into ./output/directions/."""
-    import sqlite3
-
-    from escapadinha.design_directions import build_directions
-
-    ctx = Context()
-    if not ctx.db_path.exists():
-        console.print(f"No database at {ctx.db_path}. Run [bold]escapadinha collect[/] first.")
-        raise typer.Exit(1)
-    pipeline.open_db(ctx).close()             # migrate + sync routes first, then read only
-    conn = sqlite3.connect(f"{ctx.db_path.resolve().as_uri()}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    summary = build_directions(ctx, conn, deal_id=deal_id)
-    console.print(f"{len(summary['pages'])} pages, {summary['promos']} promotions, "
-                  f"{summary['lows']} low prices, {summary['photos']} photos")
-    console.print(f"Open [bold]{summary['index']}[/]")
 
 
 def routes_upkeep() -> None:
@@ -1182,7 +1159,7 @@ def _pipeline_steps(render: bool, full: bool, report: list[str]) -> None:
     rendered = not render or _render(report, new_deals=not degraded)
     if not degraded:
         report.extend(_auto_approve())       # D46: what passes the rules goes live in this deploy
-    export = _export_site_data(None, new_links=not degraded)
+    export = _export_site_data(None, new_links=not degraded, prices=decision.prices)
     if _site_build(until).installed:             # the Astro site → web/dist (D35)
         _github_output("npm_ci", "true")         # the workflow saves npm's cache (D35)
     if _site_configured(ctx):

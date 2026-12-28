@@ -10,7 +10,6 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-import yaml
 from PIL import Image
 from typer.testing import CliRunner
 
@@ -25,6 +24,7 @@ from escapadinha.website import astro, node
 from escapadinha.website import deploy as site_deploy
 from escapadinha import auto_review
 from escapadinha.website import is_public
+from project import dump, lay_out, repo_config
 from test_pipeline import REPO, EMPTY, ctx, mock_api, mock_links, seed_history  # noqa: F401
 from test_web_build import npm, web_package  # noqa: F401
 from test_website import approved_deal
@@ -429,17 +429,14 @@ GUIDE = "voos-baratos-dicas"
 
 def project(root: Path) -> Context:
     """A checkout: config (with a website Project), assets without photos, a reviewed guide."""
-    config = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))
+    config = repo_config()
     config["routes"]["long_haul"] = []
     config["affiliate"]["projects"]["website"] = 700001
     config["site"]["search_widget"] = None   # the real widget carries the real Project
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
-    shutil.copytree(REPO / "assets", root / "assets", ignore=shutil.ignore_patterns("photos"))
-    shutil.copytree(REPO / "content", root / "content")
+    ctx = lay_out(root, dump(config))
     guide = root / "content" / "guides" / f"{GUIDE}.yaml"
     guide.write_text(guide.read_text("utf-8").replace("reviewed: false", "reviewed: true"), "utf-8")
-    return Context(root=root)
+    return ctx
 
 
 def slide(path: Path) -> None:
@@ -482,12 +479,11 @@ def test_a_fresh_runner_builds_the_same_site_as_the_pc(tmp_path, bucket, deploym
     web_package(pc.root)
     conn = pipeline.open_db(pc)
     deal_id = approved_deal(pc, conn)
-    # What only the PC has: files written before D25, slides, a photo, a rendered guide.
-    (pc.root / "data" / "site_paths.json").write_text(json.dumps(
-        {f"deal:{deal_id}": [f"/promos/{deal_id}-lisboa-londres-antigo/"]}), "utf-8")
-    (pc.root / "data" / "site_links.json").write_text(json.dumps(
+    pipeline.save_site_paths(conn, {f"deal:{deal_id}": [f"/promos/{deal_id}-lisboa-londres-antigo/"]})
+    db.set_meta(conn, pipeline.SITE_LINKS, json.dumps(
         {"700001": {str(deal_id): {"url": f"https://aviasales.tpo.lu/site-old-{deal_id}",
-                                   "error": None}}}), "utf-8")
+                                   "error": None}}}))
+    # What only the PC has: slides, a photo, a rendered guide.
     (pc.photos_dir).mkdir(parents=True)
     Image.new("RGB", (900, 1200), "#336699").save(pc.photos_dir / "LON.jpg", "JPEG")
     london = (pc.photos_dir / "LON.jpg").read_bytes()
@@ -589,6 +585,70 @@ def test_a_fresh_runners_full_path_downloads_each_slide_once_and_nothing_else(tm
     for path in [*promo["images"]["slides"], promo["images"]["thumb"], promo["images"]["og"]]:
         assert (dist / path.lstrip("/")).is_file(), path
     assert promo["id"] == deal_id
+
+
+@respx.mock
+def test_the_next_runner_converts_no_slide_until_one_is_rendered_again(tmp_path, bucket, monkeypatch):
+    """D115: the first build stores the converted images. The next empty runner downloads those,
+    never a slide. New slides in the same folder (D66) and new settings are other images."""
+    from escapadinha import site_data
+    from escapadinha.website import astro, images
+
+    pc = project(tmp_path / "pc")
+    conn = pipeline.open_db(pc)
+    deal, _ = db.get_deal(conn, approved_deal(pc, conn))
+    pipeline.mirror_local_files(pc, conn)
+    data = tmp_path / "data"
+    site_data.export_site_data(pc, conn, data, now=NOW, new_links=False)
+    first, _ = astro._promotion_images(pc, conn, data, tmp_path / "first")
+    shutil.rmtree(pc.output_dir)
+
+    def files(dist):
+        return {p.relative_to(dist).as_posix(): p.read_bytes() for p in dist.rglob("*.*")}
+
+    def build(name):
+        """An empty machine: only the bucket has the slides and the images."""
+        shutil.rmtree(pc.web_promos_dir)
+        written, missing = astro._promotion_images(pc, conn, data, tmp_path / name)
+        assert (written, missing) == (first, [])
+        return files(tmp_path / name)
+
+    convert, converted = images.write_promo_images, []
+    monkeypatch.setattr(images, "write_promo_images", lambda *a: converted.append(a) or convert(*a))
+    assert build("second") == files(tmp_path / "first") and not converted
+    assert not pc.output_dir.exists()                   # and no slide came down
+
+    rel = f"output/{pipeline.deal_rel(deal.output_path)}"
+    Image.new("RGB", (1080, 1350), "#993366").save(tmp_path / "again.png")
+    bucket.put(f"{rel}/slide_02.png", (tmp_path / "again.png").read_bytes())
+    again = build("third")
+    assert len(converted) == 1
+    changed = {name.rsplit("/", 1)[1] for name, data in again.items() if data != files(tmp_path / "first")[name]}
+    assert changed == {"slide_02.webp", "slide_02.jpg"}
+    monkeypatch.setattr(images, "PROMO_ENCODING", (*images.PROMO_ENCODING, "another quality"))
+    build("fourth")
+    assert len(converted) == 2
+
+
+@respx.mock
+def test_a_download_that_was_cut_short_is_neither_uploaded_nor_published(tmp_path, bucket):
+    """A killed run leaves `.<name>.part` behind (D115). It is no photo, no slide and no page."""
+    from escapadinha import site_data
+    from escapadinha.website import astro
+
+    pc = project(tmp_path / "pc")
+    conn = pipeline.open_db(pc)
+    deal, _ = db.get_deal(conn, approved_deal(pc, conn))
+    data, dist = tmp_path / "data", tmp_path / "dist"
+    site_data.export_site_data(pc, conn, data, now=NOW, new_links=False)
+    made = pipeline.promo_images(pc, deal)
+    pc.photos_dir.mkdir(parents=True, exist_ok=True)
+    for folder in (pc.photos_dir, Path(deal.output_path), made):
+        (folder / ".half.jpg.part").write_bytes(b"half")
+    pipeline.mirror_local_files(pc, conn)
+    written, _ = astro._promotion_images(pc, conn, data, dist)
+    assert written == len(list(made.glob("[!.]*")))
+    assert not [name for name in (*bucket.list(""), *map(str, dist.rglob("*"))) if ".part" in name]
 
 
 @respx.mock

@@ -9,8 +9,8 @@
 2. `npm run build` with `SITE_DATA_DIR` = the export (absolute), so a stray variable pointing at
    the fixtures can't be what gets built; the build validates the data and writes `web/dist`;
 3. the promotion images the contract names (`promotions[].images`), converted from the rendered
-   slides (`pipeline.deal_folder`: downloaded on a runner, each once, D25) into `web/dist/img/`,
-   and the destination photos it names (`destinations[].photo.images`, D79, `pipeline.web_photo`);
+   slides once and kept in the object store (`pipeline.promo_images`, D115), into `web/dist/img/`,
+   and the destination photos it names (`destinations[].photo.images`, D79, `pipeline.photo_sizes`);
 4. `_redirects` and `_headers` (`website.routing`), so every old URL keeps working.
 
 `deploy.deploy` then uploads `web/dist` with the review Function.
@@ -29,10 +29,12 @@ from pathlib import Path
 
 from escapadinha import articles, pipeline, site_data
 from escapadinha.config import Context
+from escapadinha.models import Deal, Photo
 from escapadinha.storage import db
+from escapadinha.storage.mirror import in_threads
 from escapadinha.website import deploy as site_deploy
 from escapadinha.website import node, redirects
-from escapadinha.website.images import write_photo, write_photo_placeholder, write_promo_images
+from escapadinha.website.images import write_photo_placeholder
 from escapadinha.website.node import BuildError
 
 STAMP = ".escapadinha-npm-ci"     # in web/node_modules: what it was installed from (`install_key`)
@@ -49,6 +51,7 @@ class BuildSummary:
     skipped_redirects: list[str] = field(default_factory=list)
     size_bytes: int = 0
     warnings: list[str] = field(default_factory=list)          # e.g. redirects near the limit
+    stages: dict[str, float] = field(default_factory=dict)     # stage -> seconds (`Laps`)
 
 
 def npm() -> str:
@@ -107,20 +110,25 @@ def _promotion_images(ctx: Context, conn: sqlite3.Connection, data: Path, dist: 
                       ) -> tuple[int, list[str]]:
     """Write every image the contract's promotions name; (files written, paths still missing)."""
     promotions = json.loads((data / "promotions.json").read_text("utf-8"))["promotions"]
-    written, missing = 0, []
+    jobs = []
     for promo in promotions:
-        images = promo.get("images")
-        if not images:
-            continue
-        wanted = [*images["slides"], images.get("thumb"), images.get("og")]
-        wanted = [p for p in wanted if p]
-        found = db.get_deal(conn, promo["id"])
-        folder = pipeline.deal_folder(ctx, found[0], pipeline.SLIDES) if found else None
-        if folder is not None:
-            out = dist / Path(wanted[0].lstrip("/")).parent
-            written += len(write_promo_images(folder, out))
-        missing += [p for p in wanted if not (dist / p.lstrip("/")).is_file()]
-    return written, missing
+        if images := promo.get("images"):
+            found = db.get_deal(conn, promo["id"])
+            jobs.append((found[0] if found else None,
+                         [p for p in (*images["slides"], images.get("thumb"), images.get("og")) if p]))
+    pipeline.web_promo_files(ctx)      # opens the object store here: its client is shared, not its making
+
+    def write(job: tuple[Deal | None, list[str]]) -> int:
+        deal, wanted = job
+        made = pipeline.promo_images(ctx, deal) if deal else None
+        if made is None:
+            return 0
+        out = dist / Path(wanted[0].lstrip("/")).parent
+        out.mkdir(parents=True, exist_ok=True)
+        return len([shutil.copyfile(file, out / file.name) for file in made.glob("[!.]*")])
+
+    written = sum(in_threads(write, jobs))
+    return written, [p for _, wanted in jobs for p in wanted if not (dist / p.lstrip("/")).is_file()]
 
 
 def _destination_photos(ctx: Context, conn: sqlite3.Connection, data: Path, dist: Path
@@ -129,7 +137,7 @@ def _destination_photos(ctx: Context, conn: sqlite3.Connection, data: Path, dist
     path whose photo is nowhere to be found gets the pages' own cobalt placeholder, so a page
     never shows the browser's broken-image mark."""
     destinations = json.loads((data / "destinations.json").read_text("utf-8"))["destinations"]
-    written, missing = 0, []
+    jobs = []
     for d in destinations:
         paths = (d["photo"] or {}).get("images")
         if not paths:
@@ -141,19 +149,24 @@ def _destination_photos(ctx: Context, conn: sqlite3.Connection, data: Path, dist
         if photo and (credit.get("source_url", photo.source_url) != photo.source_url
                       or credit.get("photographer", photo.photographer) != photo.photographer):
             photo = None
-        large = pipeline.web_photo(ctx, photo) if photo else None
-        out_large = dist / paths["large"].lstrip("/")
-        out_small = dist / paths["small"].lstrip("/")
-        out_card = dist / paths["card"].lstrip("/") if "card" in paths else None
-        out_wide = dist / paths["wide"].lstrip("/") if "wide" in paths else None
-        if large is None:
-            missing += [paths[key] for key in ("large", "small", "card", "wide") if key in paths]
-            write_photo_placeholder(out_large, out_small, out_card, out_wide=out_wide)
-            continue
-        write_photo(large, out_large, out_small, out_card, out_wide=out_wide,
-                    focus=credit.get("focus_y", 50))
-        written += 1
-    return written, missing
+        jobs.append((photo, credit.get("focus_y", 50),
+                     {size: paths[size] for size in ("large", "small", "card", "wide") if size in paths}))
+    pipeline.web_photo_files(ctx)      # as in `_promotion_images`
+
+    def write(job: tuple[Photo | None, int, dict[str, str]]) -> list[str]:
+        photo, focus, paths = job
+        out = {size: dist / path.lstrip("/") for size, path in paths.items()}
+        out["large"].parent.mkdir(parents=True, exist_ok=True)
+        made = pipeline.photo_sizes(ctx, photo, focus) if photo else None
+        if made is None:
+            write_photo_placeholder(out["large"], out["small"], out.get("card"), out_wide=out.get("wide"))
+            return list(paths.values())
+        for size, path in out.items():
+            shutil.copyfile(made / f"{size}.webp", path)
+        return []
+
+    missing = in_threads(write, jobs)
+    return sum(not paths for paths in missing), [path for paths in missing for path in paths]
 
 
 def page_counts(dist: Path) -> Counter:
@@ -175,7 +188,7 @@ def _article_photos(ctx: Context, conn: sqlite3.Connection, data: Path, web: Pat
     Never pair an older export's credit with a newer replacement photo.
     """
     available = {a.destination for a in articles.published(web, fixture=False) if a.destination}
-    sources = {}
+    credited = {}
     for dest in json.loads((data / "destinations.json").read_text("utf-8"))["destinations"]:
         exported = dest.get("photo")
         if dest["code"] not in available or not exported or not exported.get("images"):
@@ -183,10 +196,10 @@ def _article_photos(ctx: Context, conn: sqlite3.Connection, data: Path, web: Pat
         photo = db.get_photo(conn, dest["code"])
         if (photo and photo.source_url == exported.get("source_url")
                 and photo.photographer == exported.get("photographer")):
-            path = pipeline.web_photo(ctx, photo)
-            if path is not None:
-                sources[dest["code"]] = str(path.resolve())
-    return sources
+            credited[dest["code"]] = photo
+    pipeline.web_photo_files(ctx)      # as in `_promotion_images`
+    paths = in_threads(lambda photo: pipeline.web_photo(ctx, photo), credited.values())
+    return {code: str(path.resolve()) for code, path in zip(credited, paths) if path is not None}
 
 
 def astro_build(web: Path, data: Path, dist: Path | None = None, *,
@@ -206,16 +219,32 @@ def astro_build(web: Path, data: Path, dist: Path | None = None, *,
         raise BuildError(f"npm run build wrote no {out / 'index.html'}")
 
 
-def finish(ctx: Context, conn: sqlite3.Connection, data: Path, dist: Path, *, content: Path
-           ) -> tuple[int, int, list[str], redirects.RedirectPlan]:
+class Laps:
+    """The seconds each stage of a build took, in order: what the next slow build is read from."""
+
+    def __init__(self) -> None:
+        self.seconds: dict[str, float] = {}
+        self._from = time.monotonic()
+
+    def lap(self, stage: str) -> None:
+        now = time.monotonic()
+        self.seconds[stage], self._from = round(now - self._from, 1), now
+
+
+def finish(ctx: Context, conn: sqlite3.Connection, data: Path, dist: Path, *, content: Path,
+           laps: Laps | None = None) -> tuple[int, int, list[str], redirects.RedirectPlan]:
     """What the pipeline adds to a build: promotion images, destination photos, `_redirects`,
     `_headers`; (promotion images, photos, missing paths, redirects).
     `content`: the web package's content collections (itineraries/tips, for `legacy_path`)."""
     from escapadinha.website import routing
 
+    laps = laps or Laps()
     images, missing = _promotion_images(ctx, conn, data, dist)
+    laps.lap("promotion images")
     photos, missing_photos = _destination_photos(ctx, conn, data, dist)
+    laps.lap("photos")
     plan = routing.write(ctx, conn, data, dist, content=content)
+    laps.lap("routing")
     return images, photos, missing + missing_photos, plan
 
 
@@ -233,10 +262,17 @@ def build(ctx: Context, conn: sqlite3.Connection, *, until: float | None = None)
         site_deploy.function_files(web)     # the review Function must bundle without packages
     except site_deploy.DeployError as exc:
         raise BuildError(str(exc)) from None
+    laps = Laps()
     installed = ensure_dependencies(web, until)
+    laps.lap("npm ci" if installed else "packages")
     dist = node.dist_dir(ctx)
-    astro_build(web, data, until=until, article_photos=_article_photos(ctx, conn, data, web))
-    images, photos, missing, plan = finish(ctx, conn, data, dist, content=web / "src" / "content")
+    article_photos = _article_photos(ctx, conn, data, web)
+    laps.lap("article photos")
+    astro_build(web, data, until=until, article_photos=article_photos)
+    laps.lap("astro")
+    images, photos, missing, plan = finish(ctx, conn, data, dist, content=web / "src" / "content",
+                                           laps=laps)
     size = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file())
     return BuildSummary(round(time.monotonic() - started, 1), installed, page_counts(dist),
-                        images, photos, missing, len(plan.rules), plan.skipped, size, plan.warnings)
+                        images, photos, missing, len(plan.rules), plan.skipped, size, plan.warnings,
+                        laps.seconds)

@@ -17,6 +17,7 @@ from escapadinha.config import DetectorConfig
 from escapadinha.models import RouteRules
 from escapadinha.recheck import recheck
 from escapadinha.storage import db
+from project import set_review
 from test_pipeline import ctx  # noqa: F401
 from test_recheck import CFG, DEAL, NOW, obs
 from test_reevaluation import NOV, deal as insert_deal, history
@@ -225,15 +226,19 @@ def test_survival_counts_open_and_superseded_deals_as_surviving_until_their_last
     assert everyone.approval.median_life_h == 15.75          # 2 and 29.5
 
 
+def slice_named(name: str) -> outcomes.Slice:
+    return next(s for s in outcomes.SLICES if s.name == name)
+
+
 def test_survival_groups_by_a_slice_in_its_order_and_keeps_empty_groups():
-    by = {g.name: g for g in outcomes.survival(ROWS, by=outcomes.slice_named("approved by"))}
+    by = {g.name: g for g in outcomes.survival(ROWS, by=slice_named("approved by"))}
     assert list(by) == ["rules", "human", "none"]
     assert shares(by["rules"].detection) == [(0, 1), (1, 1), (1, 1), (1, 1)]
     assert by["none"].approval.deals == 0 and by["none"].approval.horizons[0].share is None
-    lead = outcomes.survival(ROWS, by=outcomes.slice_named("lead time (days)"))
+    lead = outcomes.survival(ROWS, by=slice_named("lead time (days)"))
     assert [(g.name, g.deals) for g in lead] == [("< 14", 0), ("14–29", 0), ("30–59", 4), ("60+", 0)]
     assert lead[0].detection.horizons[2].share is None and lead[0].detection.median_life_h is None
-    found = {g.name: g.deals for g in outcomes.survival(ROWS, by=outcomes.slice_named("found age (h)"))}
+    found = {g.name: g.deals for g in outcomes.survival(ROWS, by=slice_named("found age (h)"))}
     assert found == {"< 2": 3, "2–12": 0, "12+": 0, "unknown": 1}
 
 
@@ -282,13 +287,13 @@ def test_deal_outcomes_reads_each_deal_with_its_approver_lead_time_and_breadth(c
     since = db.utcnow() - timedelta(minutes=1)
     auto = insert_deal(conn, "LIS-LON", NOV + timedelta(days=10), 50, status="rendered",
                        days=12, median=100)
-    db.record_review(conn, auto, status="approved", note=auto_review.NOTE)
+    set_review(conn, auto, status="approved", note=auto_review.NOTE)
     human = insert_deal(conn, "LIS-LON", NOV + timedelta(days=12), 54, status="rendered",
                         days=12, median=100)
-    db.record_review(conn, human, status="approved", note="bom deal")
+    set_review(conn, human, status="approved", note="bom deal")
     rejected = insert_deal(conn, "LIS-LON", NOV + timedelta(days=14), 56, status="rendered",
                            days=12, median=100)
-    db.record_review(conn, rejected, status="rejected", note="datas fracas")
+    set_review(conn, rejected, status="rejected", note="datas fracas")
     rows = {o.deal_id: o for o in pipeline.deal_outcomes(ctx, conn, since=since)}
     assert [rows[i].approver for i in (auto, human, rejected)] == ["rules", "human", "none"]
     assert rows[auto].approved_at is not None and rows[rejected].approved_at is None

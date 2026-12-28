@@ -6,18 +6,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, inject, it } from "vitest";
-import { parse } from "node-html-parser";
 import {
   CONFIGURED_HOME_EXPIRED_MAX, FAKE_ANALYTICS_TOKEN as FAKE_TOKEN, FAKE_POST_URL,
   FAKE_SEARCH_WIDGET as FAKE_WIDGET,
 } from "./build-site";
 import { SEARCH_BUTTON } from "../src/lib/search-widget";
-import { builtPagesIn, pageSource, text } from "./html";
+import { builtPagesIn, page, pageSource, text } from "./html";
 
 // Built by the global setup (test/build-site.ts), after the plain fixture build.
 const distDir = inject("configuredDistDir");
 
-const doc = (path: string) => parse(pageSource(path, distDir), { comment: false });
+const doc = (path: string) => page(path, distDir);
 const pages = () => builtPagesIn(distDir);
 const WIDGET_PAGES = /^\/(voos|destinos)\/[^/]+\/$/;
 
@@ -137,7 +136,7 @@ describe("a promotion published on Instagram (D36)", () => {
   });
 
   it("an unpublished or expired promotion has no post link", () => {
-    const plain = parse(pageSource("/promos/412-porto-milao/", inject("distDir")), { comment: false });
+    const plain = page("/promos/412-porto-milao/", inject("distDir"));
     expect(plain.querySelectorAll("[data-post-link]")).toHaveLength(0);
     expect(doc("/promos/397-lisboa-paris/").querySelectorAll("[data-post-link]")).toHaveLength(0);
   });

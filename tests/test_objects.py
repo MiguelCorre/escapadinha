@@ -1,5 +1,6 @@
 """ObjectStore contract. Every implementation (local directory, S3/R2) must pass these."""
 
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -35,6 +36,18 @@ def test_list_by_prefix_sorted(store):
     assert store.list() == ["a/1", "b/1", "b/2", "c"]
     assert store.list("b/") == ["b/1", "b/2"]
     assert store.list("zzz") == []
+
+
+def test_versions_are_the_md5_of_each_object(store):
+    """What tells the site build that a slide changed, without a download (D115)."""
+    store.put("a/1", b"one")
+    store.put("a/2", b"two")
+    store.put("b/1", b"one")
+    before = store.versions("a/")
+    assert before == {"a/1": hashlib.md5(b"one").hexdigest(), "a/2": hashlib.md5(b"two").hexdigest()}
+    store.put("a/1", b"three")
+    assert store.versions("a/")["a/1"] != before["a/1"]
+    assert store.versions("nothing/") == {}
 
 
 def test_delete_is_idempotent(store):
@@ -88,11 +101,14 @@ def test_same_owner_can_lock_again_after_release(store):
 
 # --- S3 specifics --------------------------------------------------------------
 
-def test_s3_list_follows_continuation_tokens(s3_store):
-    """S3 returns at most 1000 keys per response."""
-    for i in range(1005):
+def test_s3_list_follows_continuation_tokens(s3_store, monkeypatch):
+    """S3 returns at most 1000 keys per response; here moto returns 3."""
+    monkeypatch.setenv("MOTO_S3_DEFAULT_MAX_KEYS", "3")
+    for i in range(7):
         s3_store.client.put_object(Bucket=s3_store.bucket, Key=f"k/{i:04d}", Body=b"")
-    assert len(s3_store.list("k/")) == 1005
+    first = s3_store.client.list_objects_v2(Bucket=s3_store.bucket, Prefix="k/")
+    assert first["IsTruncated"] and first["KeyCount"] == 3
+    assert len(s3_store.list("k/")) == 7
 
 
 def test_s3_expired_lock_takeover_race_has_one_winner(s3_store):

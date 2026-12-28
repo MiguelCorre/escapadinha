@@ -376,10 +376,6 @@ class TravelpayoutsSource:
         self._limiter = limiter
         self._budget = budget or RequestBudget()
 
-    def fetch_round_trips(self, origin: str, destination: str, month: date, *,
-                          rules: RouteRules) -> list[Observation]:
-        return self.fetch(origin, destination, month, rules=rules).observations
-
     def fetch(self, origin: str, destination: str, month: date, *, rules: RouteRules) -> Fetched:
         params = self.request_params(origin, destination, month, rules)
         payload = self._get(params)

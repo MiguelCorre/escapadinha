@@ -48,8 +48,12 @@ const fonts = Object.entries(FONT_FILES).map(([role, files]) => {
 export default defineConfig({
   output: "static",
   outDir: "./dist",
+  // The test builds run side by side, each with its own (test/build-site.ts).
+  cacheDir: process.env.ASTRO_CACHE_DIR || "./node_modules/.astro",
   trailingSlash: "always",
-  build: { format: "directory", inlineStylesheets: "always" },
+  // concurrency (D115): the pages render in one thread either way; the images (share cards,
+  // fixture placeholders) are encoded outside it, one after the other without this.
+  build: { format: "directory", inlineStylesheets: "always", concurrency: 8 },
   fonts,
   // Itineraries and tips (src/content.config.ts, D33); sitemap.xml from the built pages (D34).
   integrations: [mdx(), sitemap()],

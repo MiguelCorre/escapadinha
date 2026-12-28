@@ -234,8 +234,8 @@ def test_an_outage_updates_the_site_and_releases_nothing_new(monkeypatch, degrad
     for name in ("_airlines", "_probe_import", "_probe_wanted", "_enrich", "_special_offers"):
         monkeypatch.setattr(cli, name, step(name, name))
     monkeypatch.setattr(cli, "_auto_approve", step("_auto_approve", []))
-    monkeypatch.setattr(cli, "_export_site_data", lambda out, new_links: calls.append(
-        ("_export_site_data", {"new_links": new_links})))
+    monkeypatch.setattr(cli, "_export_site_data", lambda out, new_links, prices: calls.append(
+        ("_export_site_data", {"new_links": new_links, "prices": prices})))
     monkeypatch.setattr(cli, "_site_build", step("_site_build", SimpleNamespace(installed=False)))
     monkeypatch.setattr(cli, "_collect", lambda: SimpleNamespace(
         run_id=1, status="partial", n_requests=1, n_observations=0, n_new=0, degraded=degraded,
@@ -243,7 +243,7 @@ def test_an_outage_updates_the_site_and_releases_nothing_new(monkeypatch, degrad
     monkeypatch.setattr(cli, "_ctx", lambda: (None, None))
     monkeypatch.setattr(cli, "_site_configured", lambda ctx: True)
     monkeypatch.setattr(cli.pipeline, "mirror_local_files", lambda ctx, conn: [])
-    monkeypatch.setattr(run_path, "decide", lambda *a, **k: run_path.PathDecision(True, "x"))
+    monkeypatch.setattr(run_path, "decide", lambda *a, **k: run_path.PathDecision(True, "x", "prices"))
     monkeypatch.setattr(run_path, "record_full_path", step("record_full_path"))
     if degraded:
         with pytest.raises(typer.Exit) as stopped:
@@ -254,7 +254,7 @@ def test_an_outage_updates_the_site_and_releases_nothing_new(monkeypatch, degrad
     done = dict(calls)
     release = {"_enrich", "_special_offers", "publish_due", "render_deals", "_auto_approve"}
     assert release & done.keys() == (set() if degraded else release)
-    assert done["_export_site_data"] == {"new_links": not degraded}
+    assert done["_export_site_data"] == {"new_links": not degraded, "prices": "prices"}
     assert {"_airlines", "recheck_cmd", "detect", "_rerender_stale", "_site_build",
             "_site_deploy"} <= done.keys()
     assert done["record_full_path"] == {"degraded": degraded}

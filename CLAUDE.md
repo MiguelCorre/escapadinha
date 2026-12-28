@@ -6,14 +6,15 @@ See README.md for usage and DECISIONS.md for rationale and the roadmap. Vocabula
 v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in docs/agents/.
 
 ## Commands
-- `uv run pytest`: all tests. `-m "not browser"` skips the Playwright render test.
+- `uv run pytest`: all tests, in parallel (pytest-xdist, `tests/conftest.py` picks the number;
+  under four files or with `-k`: one process). `-m "not browser"` skips the Playwright render test.
   `.github/workflows/tests.yml` runs all of them on every pull request (D64: no path filter,
   no secret; Chromium through `renderer.ensure_browser`, as in a pipeline run).
 - `uv run escapadinha <cmd>`: CLI (`init-db`, `collect`, `recheck`, `detect`, `enrich`, `stats`, `outcomes`, `routes list|discover`, `photos fetch`,
   `render deals|guide|social`, `run [--full]`, `review`, `deal check|approve|reject|published`, `auto-approve`,
   `special-offers`, `airlines`, `probe setup|run|status` (the PC, D48, D49), `queue list|retry`,
   `instagram token`,
-  `site build|preview|setup|deploy|crawl`, `design directions`, `export site-data|fixtures`,
+  `site build|preview|setup|deploy|crawl`, `export site-data|fixtures`,
   `store status|pull|push|restore|upload-archives|check`).
 - `uv run python scripts/backtest_detector.py data/escapadinha.db [--preset data-reliability|d44|stays|churn|probe]
   [--runs 19-57 | --days 14] [--candidates --state --json out.json]`: the detector backtest (D44),
@@ -30,7 +31,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   makes the A5 copies of the guides from a non-fixture build with its photos.
 - Set `PYTHONIOENCODING=utf-8` in Git Bash on Windows so pt-PT output prints correctly.
 - Web package (`cd web`): `npm ci`, `npm run typecheck` (strict tsc: `tsconfig.functions.json`
-  without Node types, `tsconfig.typecheck.json` for `src/lib` + tests), `npm test` (vitest builds from the fixtures), `npm run
+  without Node types, `tsconfig.typecheck.json` for `src/lib` + tests), `npm test` (vitest: projects `unit`, no built
+  site, `site` and `browser`; its builds are kept by a hash of their sources, `test/site-cache.ts`, D115), `npm run
   build:fixtures` / `dev:fixtures` (the build on a checkout), `npm run build` (reads
   `SITE_DATA_DIR`, default `web/src/data`; fails on purpose until `escapadinha export site-data`
   fills it; `escapadinha site build` does npm ci + build + images + routing), `npm run lhci`,
@@ -404,8 +406,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `site.deployed`, `site.link_budget`, `site.article_links`, the run-path fingerprint,
   `collector.daily_pass`) or goes
   through a `storage.mirror.Mirror` (`pipeline.photo_files` / `output_files`): upload when made,
+  `made_once` for what is slow to make (D115: the key names everything it is made from),
   `file`/`folder` to read (downloads when missing). Never read `output/` or `assets/photos/`
-  directly; use `pipeline.deal_folder` / `guide_folder` (pass `files=` the glob you read, e.g.
+  directly; use `pipeline.deal_folder` (pass `files=` the glob you read, e.g.
   `pipeline.SLIDES`, so a runner downloads only those, once), `deal_slide_names` (names only, no
   download), `deal_view` (its photo).
 - The schedule (D41, D46): `pipeline.yml` has no `schedule`, so every run of it is a real run.
@@ -437,7 +440,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `checked_observation_id` and `rendered_observation_id` when thinning history.
   Then `run_auto_approve` (D46) → `export site-data`
   (D27, → `web/src/data`; keep the
-  returned `Export`) → `site build` (Astro, D35: npm ci if needed, astro build, promotion images,
+  returned `Export`) → `site build` (Astro, D35: npm ci if needed, astro build, promotion images and photos copied from
+  their stored conversions, D115,
   `_redirects`/`_headers` → `web/dist`; the paths it implies go to `site.paths.pending`) →
   `site deploy` (`web/dist` + Functions; refuses a fixture build; on success, or skipped as
   unchanged, commits the pending paths) → `record_full_path(ctx, conn, export)`: the export that
@@ -493,8 +497,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   (paths only from `website.destination_image_paths`), read on the site only through
   `src/lib/photos.ts` and drawn by `DestinationPhoto.astro` (large: with `credit`, D5, and its
   size) or `low-prices.ts` (thumbnail). The files are written by `astro._destination_photos` from
-  `pipeline.web_photo` (converted once, `photos-web/` in the object store, the name carries the
-  source and the crop); a missing or unreadable photo gets `images.write_photo_placeholder` and a
+  `pipeline.photo_sizes` (cut once from `pipeline.web_photo`, `photos-web/` in the object store, the
+  names carry the source and the crop); a missing or unreadable photo gets `images.write_photo_placeholder` and a
   line in `BuildSummary.missing`, never a stopped build. A fixture build has stand-ins
   (`src/lib/fixture-images.ts` `fixturePhotos`). Changing a size: `images.PHOTO_*`,
   `photos.PHOTO_SIZE` and the schema's description together.
@@ -758,8 +762,10 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - `src/escapadinha/storage/objects.py`: `ObjectStore` + `LocalObjectStore` (`data/objects/`); `archive.py`: per-run raw archive
 - `src/escapadinha/storage/s3.py`: `S3ObjectStore` (R2, conditional-write lock); `sync.py`: database
   pull/push, `run_session` (lock → pull → daily backup → push → unlock), restore, `store check`;
-  `mirror.py`: `Mirror` (a local folder also kept under a store prefix: `photos/`, `photos-web/`, `output/`)
-- `src/escapadinha/run_path.py`: fast/full decision (`decide`, `fingerprint` incl. `site_data_digest`,
+  `mirror.py`: `Mirror` (a local folder also kept under a store prefix: `photos/`, `photos-web/`, `promos-web/`, `output/`;
+  `made_once`, `versions` = MD5s from the listing, `in_threads`)
+- `src/escapadinha/run_path.py`: fast/full decision (`decide` → `PathDecision`, its `prices` =
+  `site_data.RoutePrices` reused by the export while `still_true`, D115; `fingerprint` of an export,
   `record_full_path(ctx, conn, export)`: records the export the full path wrote, never a re-read)
 - `.github/workflows/pipeline.yml`: `escapadinha run` on Actions, dispatched every 30 min (D41,
   D46); its only trigger is `workflow_dispatch`, `full` input → `--full` (D25; the review
@@ -878,10 +884,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   validation) behind `virtual:site-data`, `format.ts` (pt-PT), `promotion.ts` (view of a
   promotion), `cta.ts` (booking button + disclosure); `src/layouts/Base.astro`, `src/components/`,
   `src/pages/` (`index`, `promos/[slug]`, `404`, `og-default.png`); `scripts/tokens.mjs`;
-  `test/` (vitest); `lighthouserc.json`; CI in `.github/workflows/web.yml`
+  `test/` (vitest); `lighthouserc.cjs`; CI in `.github/workflows/web.yml`
 - `web/functions/review/index.ts` + `[[path]].ts`: Pages routes `/review` and `/review/*`, both
   `serve` from `web/functions/_lib/review/`: `handler.ts` (routing, decisions), `access.ts` (JWT),
   `live-check.ts` (port of the recheck), `rules.ts` (port of `review.check_decision`),
   `events.ts` (event keys, pending, dispatch), `page.ts` (the queue HTML), `serve.ts` (runtime deps)
-- `src/escapadinha/design_directions/`: M2 visual directions (`build_directions` → `output/directions/`);
-  palettes + fonts in `directions.py` (contrast computed by `contrast.py`), read-only data in `data.py`

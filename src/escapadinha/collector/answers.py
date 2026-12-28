@@ -10,7 +10,7 @@ import json
 import sqlite3
 from datetime import date
 
-from escapadinha.collector.coverage import Receipts, key, scope
+from escapadinha.collector.coverage import Receipts, key, scope  # noqa: F401 (key, scope: read as answers.key)
 from escapadinha.storage import db
 
 

@@ -5308,3 +5308,86 @@ Shown these numbers, Miguel chose "Os 4 roteiros". They have `reviewed: true` an
 `last_checked: 2026-12-28`. The tips `escala-com-bilhetes-separados` and
 `terminal-2-lisboa` stay drafts: 11 of their 12 statements rest on pages of ANA and the
 Lisbon metro that refused the automated read. The instruction covers these four only.
+
+## D115. Faster builds, tests and checks (2026-12-28)
+
+Miguel asked for builds and tests ten times faster, less dead code, and a record of what was
+learned. Each part was profiled first. The old and the new output were then compared.
+
+| What | Before | After | Where |
+|---|---|---|---|
+| Python suite | 171 s | 19–31 s | PC |
+| One web unit test file | 40 s | 1.9 s | PC |
+| Web suite, a source changed | 67 s | 19–24 s | PC |
+| Web suite, no source changed | 67 s | 8 s | PC |
+| Fixture build | 17 s | 9 s | PC |
+| `web.yml`, tests and Lighthouse | 8–10 min | 2–3 min | GitHub |
+| `tests.yml` | 2.5–3 min | 1 min | GitHub |
+
+The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. The
+pipeline's own gain shows from the second full path after the merge: `site build` prints the
+seconds of each stage, and pull request #129 has the numbers.
+
+**Where the time was.**
+- Python tests: half was SQLite's disk flush on each commit. The rest was one process, a new
+  TLS context per HTTP client, `config.yaml` parsed in pure Python for each test, and real
+  sleeps in two tests.
+- Web tests: every run built two sites, also for a file that reads none. Each test parsed its
+  pages again, and the price checker walked each page once per price.
+- Fixture build: 10.4 of 11.8 s went to 360 stand-in images. There are only seven sizes.
+- `web` check: Lighthouse took 7 of 9 minutes, three visits per page. In 234 reports the
+  scores of a page never moved by more than 0.04, and the lowest was 0.95 for a limit of 0.90.
+- Site build in production: 171 s of a 6 min run. Most of it converted the same 189 slides and
+  156 photos again (60 s of CPU on the PC, more on a runner). The price history was also read twice, 21 s and 23 s.
+
+**What changed.**
+- `tests/conftest.py`: no disk flush, one TLS context, one parsed config, up to 8 processes.
+  `yamlio.load` reads YAML with libyaml, in production too.
+- `web/vitest.config.ts`: the projects `unit`, `site` and `browser`. `web/test/build-site.ts`
+  builds three sites side by side and `web/test/site-cache.ts` keeps them under a hash of
+  every file they read. The hash is taken again after the build: an edit in between would
+  store a site under the wrong name, and a later run would call a broken page good.
+- `web.yml`: the tests and Lighthouse are two jobs, and Lighthouse has four machines. One visit
+  decides at 0.94, which is the limit plus the noise. Under it, `web/scripts/lhci.mjs` visits
+  that page three times more, and the median must reach 0.90. The first two runs showed why. On a
+  machine that just started, the home page got 0.82 and the explorer 0.89, with 695 and 412 ms
+  of blocked time. Three visits a minute later gave the explorer 0.99 and 1, with 0 ms.
+- `pipeline.promo_images` and `pipeline.photo_sizes` keep the conversions in the bucket
+  (`promos-web/`, `photos-web/`). The name is a hash of the slides' MD5s and of the encoder's
+  settings, so slides rendered again (D66) are converted again. The MD5s come from the
+  bucket's listing, without a download. A bucket that refuses one leaves a line in the log:
+  the site goes out, and the next run makes that image again.
+- `site_data.RoutePrices`: the export of a full path uses the prices its decision just read.
+  It reads them again if a run stored any since, on a new Lisbon day, or after 15 minutes.
+
+**Removed.** The M2 visual directions (D20 chose one, D79 replaced it): package, command and
+tests. The reader of the `data/*.json` state files from before D25: CI never had them, and the
+database has held that state since. Functions that nothing or only a test used:
+`guide_folder`, `deal_whatsapp_text`, `fetch_round_trips`, `read_archive`, `known_at`,
+`slice_named`, `instagram_url`, `destination_article`, `record_review`,
+`set_deal_promotion`, `site_data_digest`. The CSS class `field-big`. Git history has them all.
+A search for near-copies among the 1,300 Python tests found six pairs, and each pair checks
+two different rules. So only the tests of removed code went.
+
+**Kept on purpose.** `scripts/register-task.ps1`: the README names it as the emergency path.
+The migrations from v5: an old backup still needs them.
+
+**Tried and dropped.** A faster reader of price rows: SQLite itself is half of the time, and
+five variants gained nothing. Python's garbage collector off: 2 %. A cache of
+`node_modules` in CI: `npm ci` takes 4 s there.
+
+**Learned.**
+- Profile before you change. The slow part of the Astro build was stand-in images, not Astro. The
+  slow part of the site build was image conversion, not `npm ci`.
+- A cache key must name everything the result is made from, the settings too. Then nothing
+  has to delete an entry to stay right.
+- Two Astro builds need two cache folders, and the second must start after the first writes
+  its content.
+- Parallel tests on Linux are not the same as here. `readline` in the main process gives the
+  workers `COLUMNS=80`, and three tests of the CLI's text failed only on the runner.
+- `AGENTS.md` has the rest of the traps, for the next session.
+
+**Known limits.** `output/` in the bucket is never pruned: about 2 MB for each rendered deal,
+and `promos-web/` adds about 1 MB. The first full path after this change converts
+everything once more. The collection (about 60 s, the API's rate limit) and the upload of the
+365 MB database (17 s) stay as they were.

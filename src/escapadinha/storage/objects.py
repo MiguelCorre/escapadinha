@@ -7,6 +7,7 @@ contract tests (tests/test_objects.py).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -17,6 +18,10 @@ from pathlib import Path
 from typing import Protocol
 
 from escapadinha.storage.db import utcnow
+
+# Transfers (and the image encoding between them) at the same time: `mirror.in_threads` starts
+# as many threads, and the bucket's client keeps as many connections (`s3.r2_client`).
+THREADS = 16
 
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
 
@@ -38,6 +43,11 @@ class ObjectStore(Protocol):
         """Keys starting with `prefix`, sorted."""
         ...
 
+    def versions(self, prefix: str = "") -> dict[str, str]:
+        """Those keys with the MD5 of their bytes, without a download: it changes when the
+        object does (D115)."""
+        ...
+
     def delete(self, key: str) -> None:
         """Remove an object; a missing key is not an error."""
         ...
@@ -54,6 +64,11 @@ def check_key(key: str) -> str:
     if not _KEY.match(key) or ".." in key.split("/"):
         raise ValueError(f"Invalid object key: {key!r}")
     return key
+
+
+def md5(data: bytes) -> str:
+    """A content tag, never a security check."""
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
 
 
 class LocalObjectStore:
@@ -82,6 +97,9 @@ class LocalObjectStore:
         keys = (p.relative_to(self.root).as_posix() for p in self.root.rglob("*")
                 if p.is_file() and not p.name.startswith("."))
         return sorted(k for k in keys if k.startswith(prefix))
+
+    def versions(self, prefix: str = "") -> dict[str, str]:
+        return {key: md5(self._path(key).read_bytes()) for key in self.list(prefix)}
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)

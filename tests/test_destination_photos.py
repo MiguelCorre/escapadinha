@@ -3,11 +3,13 @@ photo (made once, kept under `photos-web/`), the build's derivatives, and what a
 photo does: a placeholder and a line in the build's report, never a stopped build."""
 
 import json
+import shutil
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from botocore.exceptions import ClientError
 from PIL import Image
 
 from escapadinha import pipeline
@@ -153,6 +155,64 @@ def test_a_runner_takes_the_stored_version_not_the_original(ctx, monkeypatch, tm
     made.unlink()                                               # a fresh machine: only the store
     (ctx.photos_dir / "ROM.jpg").unlink()
     assert pipeline.web_photo(ctx, rome()).read_bytes() == content
+
+
+def test_a_runner_cuts_no_photo_twice_and_another_focus_is_another_cut(ctx, conn, tmp_path, monkeypatch):
+    """D115: the four sizes are kept in the store under what they were made from."""
+    store = LocalObjectStore(tmp_path / "bucket")
+    monkeypatch.setattr(Context, "remote_store", property(lambda self: True))
+    monkeypatch.setattr(Context, "object_store", property(lambda self: store))
+    picture(ctx.photos_dir / "ROM.jpg")
+    d = destination("ROM", "roma")
+    first, second, third = (tmp_path / name for name in ("first", "second", "third"))
+    assert astro._destination_photos(ctx, conn, contract(tmp_path / "data", d), first) == (1, [])
+    write_photo, cuts = images.write_photo, []
+    monkeypatch.setattr(images, "write_photo", lambda *a, **k: cuts.append(k["focus"]) or write_photo(*a, **k))
+
+    def empty_machine():
+        shutil.rmtree(ctx.web_photos_dir)
+        (ctx.photos_dir / "ROM.jpg").unlink(missing_ok=True)
+
+    empty_machine()
+    assert astro._destination_photos(ctx, conn, tmp_path / "data", second) == (1, [])
+    assert not cuts
+    files = [p.relative_to(first) for p in first.rglob("*.webp")]
+    assert len(files) == 4 and all((first / f).read_bytes() == (second / f).read_bytes() for f in files)
+    empty_machine()
+    d["photo"]["focus_y"] = 10
+    assert astro._destination_photos(ctx, conn, contract(tmp_path / "moved", d), third) == (1, [])
+    assert cuts == [10]
+
+
+@pytest.mark.parametrize("name, value", [
+    ("PHOTO_LARGE", (700, 875)), ("PHOTO_QUALITY", 60), ("PHOTO_CARD", (320, 400)),
+    ("PHOTO_WIDE", (640, 320)), ("PHOTO_SMALL", (96, 96))])
+def test_another_size_or_quality_is_another_cut(ctx, monkeypatch, name, value):  # noqa: F811
+    """D115: a kept cut is found by its name, so a setting that is not in it would never change."""
+    picture(ctx.photos_dir / "ROM.jpg")
+    before = pipeline.photo_sizes(ctx, rome(), 50)
+    monkeypatch.setattr(images, name, value)
+    assert pipeline.photo_sizes(ctx, rome(), 50) != before
+
+
+def test_a_store_that_refuses_a_photo_costs_time_and_not_the_site(ctx, conn, tmp_path, monkeypatch, caplog):  # noqa: F811
+    """D115: what was cut can be cut again, so a failed upload never stops a build."""
+    store = LocalObjectStore(tmp_path / "bucket")
+    monkeypatch.setattr(Context, "remote_store", property(lambda self: True))
+    monkeypatch.setattr(Context, "object_store", property(lambda self: store))
+    picture(ctx.photos_dir / "ROM.jpg")
+    data = contract(tmp_path / "data", destination("ROM", "roma"))
+    with monkeypatch.context() as refusing:
+        def put(self, key, data):
+            raise ClientError({"Error": {"Code": "SlowDown"}}, "PutObject")
+        refusing.setattr(LocalObjectStore, "put", put)
+        assert astro._destination_photos(ctx, conn, data, tmp_path / "first") == (1, [])
+    assert len(list((tmp_path / "first").rglob("*.webp"))) == 4
+    assert "photos-web/ROM" in caplog.text and "SlowDown" in caplog.text
+    assert not store.list("photos-web/")
+    shutil.rmtree(ctx.web_photos_dir)
+    assert astro._destination_photos(ctx, conn, data, tmp_path / "second") == (1, [])
+    assert len(store.list("photos-web/")) == 5                  # the large one and its four sizes
 
 
 def test_the_build_writes_all_sizes_and_reports_what_is_missing(ctx, conn, tmp_path):  # noqa: F811

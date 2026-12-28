@@ -9,7 +9,6 @@ from typing import get_args
 
 import pytest
 import respx
-import yaml
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
@@ -18,6 +17,7 @@ from escapadinha.config import AppConfig, ProbeEngine, ProbeExpiryConfig
 from escapadinha.models import Observation
 from escapadinha.recheck import CACHE_SOURCES, probe_contradiction
 from escapadinha.storage import db
+from project import repo_config, set_review
 from test_pipeline import REPO, ctx, mock_api, mock_links, seed_history, set_publishers  # noqa: F401
 
 UTC = timezone.utc
@@ -169,7 +169,7 @@ def test_the_reason_names_the_engines_and_the_lisbon_search_time():
 # --- config -------------------------------------------------------------------------------
 
 def test_the_config_block_and_its_validation():
-    config = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))
+    config = repo_config()
     cfg = AppConfig.model_validate(config).detector.probe_expiry
     assert (cfg.enabled, cfg.min_rise_pct, cfg.min_rise_eur, cfg.max_age_hours, cfg.engines) == (
         True, 0.10, 5, 12, [GF, KAYAK])
@@ -229,7 +229,7 @@ def detected_deal(ctx, conn) -> tuple[int, Observation]:
 def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     conn = pipeline.open_db(ctx)
     approved, obs = detected_deal(ctx, conn)
-    db.record_review(conn, approved, status="approved", note=None)     # on the site
+    set_review(conn, approved, status="approved", note=None)     # on the site
     promotion = db.get_deal(conn, approved)[0].promotion_id
     at = db.utcnow()                                   # the probe searched after the first fetch
     now = at + 2 * H
@@ -243,7 +243,7 @@ def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     waiting = deal_on(conn, cache_id, "rendered")
     airline = deal_on(conn, airline_id, "rendered")
     probe_rows(conn, obs, {GF: 75, KAYAK: 72}, at)
-    before = run_path.fingerprint(ctx, conn, now)
+    before = run_path.fingerprint(ctx, conn, site_data.build_export(ctx, conn, now, new_links=False))
 
     expired = pipeline.run_probe_expiry(ctx, conn, now)
 
@@ -255,7 +255,7 @@ def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     assert db.get_deal(conn, airline)[0].status == "rendered"   # the seller's own price stands
     closed = db.get_promotion(conn, promotion)
     assert closed.closed_at == now and closed.closed_reason.startswith("a data expirou: o Google")
-    after = run_path.fingerprint(ctx, conn, now)
+    after = run_path.fingerprint(ctx, conn, site_data.build_export(ctx, conn, now, new_links=False))
     assert before["promotions"] != after["promotions"] and before["site_data"] != after["site_data"]
     assert pipeline.run_probe_expiry(ctx, conn, now) == []      # an expiry is final
 

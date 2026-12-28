@@ -101,7 +101,6 @@ def test_replay_includes_one_off_airline_steps_and_ignores_comparison_engines(co
     rows = backtest.observations_by_route(conn)["LIS-LON"]
     assert not any(o.source == "kayak" for o in rows)
     assert [o.price for o in backtest.present_at(rows, last) if o.source == "ryanair"] == [29]
-    assert backtest.known_at(rows, last)[-1].source == "ryanair"
     failed = db.start_run(conn, "travelpayouts")
     db.finish_run(conn, failed, status="failed", n_requests=1, n_observations=0, error="timeout")
     later = db.start_run(conn, "ryanair", scope="airlines")

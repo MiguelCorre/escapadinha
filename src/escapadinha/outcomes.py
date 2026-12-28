@@ -148,10 +148,6 @@ SLICES = (
 APPROVAL_SLICES = ("approved by", "source")     # the approval clock's tables
 
 
-def slice_named(name: str) -> Slice:
-    return next(s for s in SLICES if s.name == name)
-
-
 @dataclass(frozen=True)
 class Horizon:
     hours: int

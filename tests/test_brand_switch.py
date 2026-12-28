@@ -3,7 +3,6 @@
 import json
 
 import pytest
-import yaml
 import respx
 from pydantic import ValidationError
 
@@ -13,6 +12,7 @@ from escapadinha.config import AffiliateConfig, SiteConfig
 from escapadinha.storage import db
 from escapadinha.website.redirects import (MAX_STATIC_REDIRECTS, headers_text, plan_redirects,
                                            update_history)
+from project import repo_config
 from test_pipeline import REPO, ctx  # noqa: F401
 from test_website import approved_deal
 
@@ -26,9 +26,8 @@ def link_requests():
 def test_repo_config_has_final_domain_and_channel_projects(ctx):
     cfg = ctx.config
     assert cfg.brand.name == "Ponto Nómada"
-    assert cfg.brand.instagram_url == f"https://www.instagram.com/{cfg.brand.handle.lstrip('@')}/"
     assert cfg.affiliate.project_for("instagram") == 584711
-    assert yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))["affiliate"]["projects"]["website"] == 585209
+    assert repo_config()["affiliate"]["projects"]["website"] == 585209
     assert cfg.site.domain == "pontonomada.pt"
     assert "ondestaanocas.pages.dev" in cfg.site.legacy_hosts
     assert cfg.site.on_final_domain and cfg.site.base_url == "https://pontonomada.pt"
@@ -161,7 +160,7 @@ def test_failed_website_link_falls_back_to_the_deals_tracked_link(ctx, tmp_path)
     ctx.secrets.travelpayouts_marker = ""            # PartnerLinksClient refuses: no request
     deal, _ = db.get_deal(conn, deal_id)
     assert booking_link(ctx, conn, tmp_path, deal_id) == deal.affiliate_url
-    entry = pipeline.site_links(ctx, conn)["700001"][str(deal_id)]
+    entry = pipeline.site_links(conn)["700001"][str(deal_id)]
     assert entry["url"] is None and "MARKER" in entry["error"]          # recorded, not hidden
     ctx.secrets.travelpayouts_marker = "424242"      # retried on the next export
     assert booking_link(ctx, conn, tmp_path, deal_id) == f"https://aviasales.tpo.lu/site-deal-{deal_id}"

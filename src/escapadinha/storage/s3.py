@@ -20,7 +20,7 @@ from typing import Any
 from botocore.exceptions import BotoCoreError, ClientError
 
 from escapadinha.storage.db import utcnow
-from escapadinha.storage.objects import LockHeld, check_key
+from escapadinha.storage.objects import THREADS, LockHeld, check_key
 
 # What a store call raises when the bucket (or the disk under `LocalObjectStore`) fails: for
 # steps that report the failure and go on instead of failing the run.
@@ -54,6 +54,7 @@ def r2_client(endpoint: str, access_key_id: str, secret_access_key: str) -> Any:
         "s3", endpoint_url=endpoint, aws_access_key_id=access_key_id,
         aws_secret_access_key=secret_access_key, region_name="auto",
         config=Config(signature_version="s3v4", retries={"max_attempts": 5, "mode": "standard"},
+                      max_pool_connections=THREADS,
                       request_checksum_calculation="when_required",
                       response_checksum_validation="when_required"))
 
@@ -84,12 +85,15 @@ class S3ObjectStore:
         self.client.put_object(Bucket=self.bucket, Key=check_key(key), Body=data)
 
     def list(self, prefix: str = "") -> list[str]:
-        keys: list[str] = []
+        return sorted(self.versions(prefix))
+
+    def versions(self, prefix: str = "") -> dict[str, str]:
+        """The listing's ETags: S3 and R2 give the MD5 for an object written by one PUT, as
+        `put` does."""
         pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket,
                                                                        Prefix=prefix)
-        for page in pages:
-            keys.extend(item["Key"] for item in page.get("Contents", []))
-        return sorted(keys)
+        return {item["Key"]: item["ETag"].strip('"')
+                for page in pages for item in page.get("Contents", [])}
 
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=check_key(key))   # 204 even if missing

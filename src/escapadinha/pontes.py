@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
-import yaml
+from escapadinha import yamlio
 
 ONE_DAY = timedelta(days=1)
 
@@ -85,7 +85,7 @@ def pontes(holidays: list[Holiday]) -> list[Ponte]:
 
 def load_calendar(path: Path) -> list[Holiday]:
     """The holidays in a calendar file, by date. A day listed twice is an error."""
-    doc = yaml.safe_load(path.read_text("utf-8"))
+    doc = yamlio.load(path.read_text("utf-8"))
     out: list[Holiday] = []
     for entry in doc["holidays"]:
         for day in entry["dates"]:

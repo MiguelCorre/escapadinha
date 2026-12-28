@@ -4,17 +4,16 @@
 // committed fixture is the real draft (unreviewed), so the fixture build has no break page.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parse } from "node-html-parser";
 import { describe, expect, inject, it } from "vitest";
 import type { LowPriceRow } from "../src/lib/contract";
 import { NO_FILTERS, explore, fitsWindow } from "../src/lib/explorer";
 import { schoolHolidayName, schoolHolidayTitle } from "../src/lib/format";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { SCHOOL_BREAKS } from "./build-site";
-import { builtPages, builtPagesIn, page, pageSource, text } from "./html";
+import { builtPages, builtPagesIn, page, text } from "./html";
 
 const configuredDist = inject("configuredDistDir");
-const configured = (path: string) => parse(pageSource(path, configuredDist), { comment: false });
+const configured = (path: string) => page(path, configuredDist);
 const [WITH_PRICES, PAST, EMPTY] = SCHOOL_BREAKS;
 const LISBOA = (slug: string) => `/ferias-escolares/${slug}/lisboa/`;
 

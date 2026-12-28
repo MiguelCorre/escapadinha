@@ -7,6 +7,7 @@ from __future__ import annotations
 import gzip
 import json
 import re
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from typer.testing import CliRunner
 from escapadinha import cli, detector, pipeline, routes, site_data
 from escapadinha.models import Photo
 from escapadinha.storage import db
+from project import set_promotion
 from test_pipeline import ctx, mock_links, seed_history  # noqa: F401
 from test_traceability import (
     Refs, build_scenario, cents, history, offer, store_run, untraceable,
@@ -772,7 +774,7 @@ def test_destination_slugs_stay_put_across_exports_and_changes_get_a_301(exporte
     from escapadinha.website import redirects
     ctx, conn, _, out, _ = exported
     assert route(out, "LIS-LON") and _dest(out, "LON")["path"] == "/destinos/londres/"
-    assert pipeline.site_paths(ctx, conn)["destination:LON"] == ["/destinos/londres/"]
+    assert pipeline.site_paths(conn)["destination:LON"] == ["/destinos/londres/"]
     db.insert_route(conn, origin="LIS", destination="XLO", city_pt="Londres", kind="europe",
                     discovered_at=db.utcnow())
     conn.commit()
@@ -785,7 +787,7 @@ def test_destination_slugs_stay_put_across_exports_and_changes_get_a_301(exporte
     site_data.export_site_data(ctx, conn, out, new_links=False)
     new = _dest(out, "LON")["path"]
     assert new == "/destinos/londres-reino-unido/"
-    history = pipeline.site_paths(ctx, conn)
+    history = pipeline.site_paths(conn)
     assert history["destination:LON"] == ["/destinos/londres/", new]
     plan = redirects.plan_redirects({"destination:LON": new}, history, extra={}, aliases={})
     assert ("/destinos/londres/", new) in plan.rules
@@ -1080,7 +1082,7 @@ def test_a_second_live_date_of_the_same_route_joins_the_promotions_page(exported
     cheaper = insert_deal(conn, "LIS-LON", NOV + timedelta(days=22), 55, status="approved",
                           days=12, median=100)
     for deal_id in (dearer, cheaper):
-        db.set_deal_promotion(conn, deal_id, live.promotion_id)
+        set_promotion(conn, deal_id, live.promotion_id)
         conn.execute("UPDATE deals SET affiliate_url = 'https://aviasales.tpo.lu/x', reviewed_at = ? "
                      "WHERE id = ?", (db._ts(db.utcnow()), deal_id))
     conn.commit()
@@ -1106,7 +1108,7 @@ def test_archived_lead_is_the_lowest_original_price_even_if_it_rose_most(exporte
     live, obs = db.get_deal(conn, s.live_deal)
     cheaper = insert_deal(conn, "LIS-LON", obs.departure_date + timedelta(days=1), 55,
                           status="approved", days=12, median=100)
-    db.set_deal_promotion(conn, cheaper, live.promotion_id)
+    set_promotion(conn, cheaper, live.promotion_id)
     conn.execute("UPDATE deals SET reviewed_at = ?, affiliate_url = 'https://aviasales.tpo.lu/t' "
                  "WHERE id = ?", (db._ts(db.utcnow()), cheaper))
     for deal_id, rise in ((s.live_deal, 80), (cheaper, 110)):
@@ -1182,12 +1184,44 @@ def test_the_run_decision_reads_the_export_without_asking_for_partner_links(expo
     from escapadinha import run_path
 
     ctx, conn, s, _, _ = exported
+    db.set_meta(conn, run_path.FINGERPRINT, "{}")
     conn.execute("DELETE FROM partner_links")
     conn.execute("UPDATE deals SET affiliate_url = NULL WHERE id = ?", (s.live_deal,))
     links = mock_links()
     before = links.call_count
-    run_path.fingerprint(ctx, conn)
+    assert run_path.decide(ctx, conn).full
     assert links.call_count == before
+
+
+def test_a_full_path_reads_the_price_history_once(exported, monkeypatch):
+    """D115: the export takes the prices its decision read, unless a run stored any since, the
+    Lisbon day changed, or they are old."""
+    from escapadinha import run_path
+
+    ctx, conn, _, _, _ = exported
+    now = db.utcnow()
+    db.set_meta(conn, run_path.FINGERPRINT, "{}")
+    prices = run_path.decide(ctx, conn, now=now).prices
+    route_prices, reads = site_data.route_prices, []
+    monkeypatch.setattr(site_data, "route_prices", lambda *a: reads.append(a[2]) or route_prices(*a))
+
+    def export(at):
+        return site_data.build_export(ctx, conn, at, new_links=False, prices=prices).files
+
+    soon = now + timedelta(minutes=2)
+    shared = export(soon)
+    assert not reads
+    assert shared == site_data.build_export(ctx, conn, soon, new_links=False).files and reads.pop()
+    export(now + timedelta(minutes=16))
+    export(now - timedelta(minutes=1))
+    assert len(reads) == 2
+    assert not replace(prices, at=datetime(2026, 10, 24, 22, 59, tzinfo=timezone.utc)).still_true(
+        conn, datetime(2026, 10, 24, 23, 1, tzinfo=timezone.utc))              # midnight in Lisbon
+    run = db.start_run(conn, "ryanair", scope="airlines")
+    export(soon)
+    db.finish_run(conn, run, status="ok", n_requests=1, n_observations=0, n_new=0, error=None)
+    again = site_data.route_prices(ctx, conn, soon)
+    assert len(reads) == 4 and not prices.still_true(conn, soon) and again.still_true(conn, soon)
 
 
 def test_only_the_routes_of_an_export_bring_their_promotions(exported):
@@ -1214,7 +1248,7 @@ def test_missing_recheck_cannot_turn_the_original_ticket_into_a_live_offer(expor
 def test_a_live_promotion_shows_the_latest_verified_price_on_its_own_observation(exported, tmp_path):
     """D53: after a recheck within the tolerance the item carries `latest {obs, price}` (the
     stored observation of the trip at that price); a trip two deals share is listed once."""
-    from test_reevaluation import NOV, deal as insert_deal
+    from test_reevaluation import deal as insert_deal
     ctx, conn, s, _, _ = exported
     live, obs = db.get_deal(conn, s.live_deal)
     twin = insert_deal(conn, "LIS-LON", obs.departure_date, 62, status="approved", days=12,
@@ -1224,7 +1258,7 @@ def test_a_live_promotion_shows_the_latest_verified_price_on_its_own_observation
                  "airline = ?, destination_airport = ? WHERE id = "
                  "(SELECT observation_id FROM deals WHERE id = ?)",
                  (obs.return_date.isoformat(), obs.source, obs.currency, obs.airline, obs.destination_airport, twin))
-    db.set_deal_promotion(conn, twin, live.promotion_id)
+    set_promotion(conn, twin, live.promotion_id)
     conn.execute("UPDATE deals SET affiliate_url = 'https://aviasales.tpo.lu/t', reviewed_at = ? "
                  "WHERE id = ?", (db._ts(db.utcnow()), twin))
     # A recheck saw the trip at 62 € (a stored observation has that price): within 5 % of 60.

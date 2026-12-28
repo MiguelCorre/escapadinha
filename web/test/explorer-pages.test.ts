@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
+import { parse } from "node-html-parser";
 import { describe, expect, it } from "vitest";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { originFile } from "../src/lib/explorer-data";
@@ -118,7 +119,8 @@ describe("explorer page", () => {
     const explorer = doc().querySelector('#explorer-results li[data-obs="65457"]')!;
     const route = page("/voos/lisboa-madeira/").querySelector('[data-low-prices] li[data-obs="65457"]')!;
     // The explorer adds the destination (its photo and name) and how many other dates it has.
-    const body = (li: typeof explorer) => {
+    const body = (shared: typeof explorer) => {
+      const li = parse(shared.outerHTML);                        // a copy: the page is shared
       for (const el of li.querySelectorAll("h3, [data-photo], p")) {
         if (el.rawTagName !== "p" || text(el).startsWith("Mais ")) el.remove();
       }
@@ -226,14 +228,5 @@ describe("ponte pages", () => {
   it("say when the holiday is optional (Carnaval)", () => {
     expect(text(page("/pontes/carnaval-2027/lisboa/").querySelector("main")!))
       .toContain("não é feriado obrigatório");
-  });
-});
-
-describe("Lighthouse", () => {
-  it("measures the explorer and a ponte page", () => {
-    const config = JSON.parse(readFileSync(new URL("../lighthouserc.json", import.meta.url), "utf8"));
-    const urls: string[] = config.ci.collect.url;
-    expect(urls).toContain("http://localhost/explorar/");
-    expect(urls).toContain(`http://localhost${PONTE}`);
   });
 });

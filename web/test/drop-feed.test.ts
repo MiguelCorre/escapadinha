@@ -1,4 +1,3 @@
-import { parse } from "node-html-parser";
 import { describe, expect, inject, it } from "vitest";
 import type { PriceDrop } from "../src/lib/contract";
 import { changedAlert } from "../src/lib/drop-alert";
@@ -9,7 +8,7 @@ import { DROP_PREVIOUS_OBS, DROP_ROUTE } from "./build-site";
 import { page, pageSource, text } from "./html";
 
 const data = loadSiteData(FIXTURES_DIR);
-const configured = (path: string) => parse(pageSource(path, inject("configuredDistDir")));
+const configured = (path: string) => page(path, inject("configuredDistDir"));
 const route = data.routes.routes.find((r) => r.key === DROP_ROUTE)!;
 const fixture = route.cheapest!;
 const general = dropFeed();

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from escapadinha import yamlio
 from escapadinha.config import PROGRAMMES
 
 CONTENT = "src/content"                  # under the web package
@@ -30,14 +31,14 @@ class ArticleError(ValueError):
     pass
 
 
-class _Yaml12Loader(yaml.SafeLoader):
+class _Yaml12Loader(yamlio.SafeLoader):
     """SafeLoader with YAML 1.2 core booleans (true/false only), as js-yaml in Astro reads them:
     PyYAML's YAML 1.1 would turn `reviewed: yes` into True where the site refuses it."""
 
 
 _Yaml12Loader.yaml_implicit_resolvers = {
     first: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:bool"]
-    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+    for first, resolvers in yamlio.SafeLoader.yaml_implicit_resolvers.items()
 }
 _Yaml12Loader.add_implicit_resolver(
     "tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))

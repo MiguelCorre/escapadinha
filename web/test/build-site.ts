@@ -1,22 +1,25 @@
-// vitest globalSetup: build the site once from the committed fixtures (contract/site/v1/fixtures)
-// into a temporary folder; the HTML tests read it through inject("distDir"). Then, one after the
-// other (two astro builds of one project must not run at once: they share .astro/), the same
-// fixtures with the third-party settings filled in with fake values (D34: analytics token and
-// search widget) and the live promotion published on Instagram with a fake post URL (D36), read
-// through inject("configuredDistDir"). The configured build also connects an insurance programme
-// (fake brand and link, D37), so the block that renders nothing on the fixtures renders there, and
-// drops the activities link (configured, link not created yet: nothing rendered, a warning). Both
-// builds' output is kept for the tests of their warnings (inject("buildLog"), "configuredBuildLog").
-import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+// The three sites the HTML tests read, built by the globalSetup of the "site" project
+// (vitest.config.ts) and kept between runs while no source changes (site-cache.ts, D115):
+// - the committed fixtures (contract/site/v1/fixtures): inject("distDir");
+// - the same fixtures with the third-party settings filled in with fake values (D34: analytics
+//   token and search widget) and the live promotion published on Instagram with a fake post URL
+//   (D36): inject("configuredDistDir"). It also connects an insurance programme (fake brand and
+//   link, D37), so the block that renders nothing on the fixtures renders there, and drops the
+//   activities link (configured, link not created yet: nothing rendered, a warning);
+// - the synthetic dataset the size of the real data (#14): inject("scale").
+// The builds' output is kept for the tests of their warnings (inject("buildLog"),
+// "configuredBuildLog").
+import { spawn } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
 import type { Offer, PriceDrop } from "../src/lib/contract";
+import { cachedSites, siteKey } from "./site-cache";
+import { writeSyntheticData } from "./synthetic-data";
 
 const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const FIXTURES = "../contract/site/v1/fixtures";
+const FIXTURES = resolve(WEB_DIR, "../contract/site/v1/fixtures");
 
 /** Clearly fake values for the configured build: never a real token or widget. */
 export const FAKE_ANALYTICS_TOKEN = "fakeTestToken0000000000000000000";
@@ -93,27 +96,68 @@ export function observedDrop(cheapest: Offer): PriceDrop {
   };
 }
 
-function build(dataDir: string, outDir: string): string {
-  const result = spawnSync(
+interface Build { synced: Promise<void>; done: Promise<void> }
+
+/** `astro build` of `dataDir` into `<dir>/<name>`, its output in `<name>.log`, the seconds it took
+ * in `<name>.seconds`. Its own cache folder: two builds must not share the content store. */
+function build(dir: string, name: string, dataDir: string): Build {
+  const started = performance.now();
+  let synced = () => {};
+  const child = spawn(
     process.execPath,
     // --force: Astro's content cache ignores front matter schema changes (D37).
-    [join(WEB_DIR, "node_modules/astro/bin/astro.mjs"), "build", "--force", "--outDir", outDir],
-    { cwd: WEB_DIR, encoding: "utf8", env: { ...process.env, SITE_DATA_DIR: dataDir, ASTRO_TELEMETRY_DISABLED: "1" } },
+    [join(WEB_DIR, "node_modules/astro/bin/astro.mjs"), "build", "--force", "--outDir", join(dir, name)],
+    { cwd: WEB_DIR, env: { ...process.env, SITE_DATA_DIR: dataDir, SITE_ARTICLE_PHOTOS: "{}",
+      ASTRO_CACHE_DIR: join(dir, `${name}.cache`), ASTRO_TELEMETRY_DISABLED: "1" } },
   );
-  if (result.status !== 0) {
-    throw new Error(`astro build failed:\n${result.stdout}\n${result.stderr}`);
+  let log = "";
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding("utf8").on("data", (text: string) => {
+      log += text;
+      if (log.includes("Synced content")) synced();
+    });
   }
-  return `${result.stdout}\n${result.stderr}`;
+  const done = new Promise<void>((finished, failed) => {
+    child.on("error", failed).on("close", (code) => {
+      if (code !== 0) return failed(new Error(`astro build (${name}) failed:\n${log}`));
+      writeFileSync(join(dir, `${name}.log`), log);
+      writeFileSync(join(dir, `${name}.seconds`), String((performance.now() - started) / 1000));
+      rmSync(join(dir, `${name}.cache`), { recursive: true, force: true });
+      finished();
+    });
+  });
+  return { done, synced: Promise.race([done, new Promise<void>((resolve) => { synced = resolve; })]) };
 }
 
-export default function setup(project: TestProject) {
-  const distDir = mkdtempSync(join(tmpdir(), "pn-web-dist-"));
-  project.provide("buildLog", build(FIXTURES, distDir));
-  project.provide("distDir", distDir);
+async function buildSites(dir: string): Promise<void> {
+  mkdirSync(dir, { recursive: true });
+  configureData(join(dir, "configured-data"));
+  writeFileSync(join(dir, "scale.json"), JSON.stringify(writeSyntheticData(join(dir, "scale-data"))));
+  // The first build writes the content modules in web/.astro/, which the others find unchanged
+  // and leave alone: from there on they run side by side.
+  const first = build(dir, "dist", FIXTURES);
+  await first.synced;
+  const others = [build(dir, "configured", join(dir, "configured-data")), build(dir, "scale", join(dir, "scale-data"))];
+  // Every build is over before a failure is reported: the folder is deleted then.
+  for (const result of await Promise.allSettled([first, ...others].map((b) => b.done))) {
+    if (result.status === "rejected") throw result.reason;
+  }
+}
 
-  const configuredData = mkdtempSync(join(tmpdir(), "pn-configured-data-"));
-  const configuredDist = mkdtempSync(join(tmpdir(), "pn-configured-dist-"));
-  cpSync(resolve(WEB_DIR, FIXTURES), configuredData, { recursive: true });
+export default async function setup(project: TestProject) {
+  const dir = await cachedSites(siteKey, buildSites);
+  const read = (file: string) => readFileSync(join(dir, file), "utf8");
+  project.provide("distDir", join(dir, "dist"));
+  project.provide("buildLog", read("dist.log"));
+  project.provide("configuredDistDir", join(dir, "configured"));
+  project.provide("configuredBuildLog", read("configured.log"));
+  project.provide("scale", { distDir: join(dir, "scale"), dataDir: join(dir, "scale-data"),
+    seconds: Number(read("scale.seconds")), data: join(dir, "scale.json") });
+}
+
+/** The fixtures with fake third parties and the states no committed fixture has, into `configuredData`. */
+function configureData(configuredData: string): void {
+  cpSync(FIXTURES, configuredData, { recursive: true });
   const routesFile = join(configuredData, "routes.json");
   const routes = JSON.parse(readFileSync(routesFile, "utf8"));
   const paris = routes.routes.find((r: { key: string }) => r.key === "LIS-PAR");
@@ -178,12 +222,6 @@ export default function setup(project: TestProject) {
   affiliates.destinations = Object.entries(FAKE_HOTEL_LINKS)
     .map(([destination, url]) => ({ destination, programme: "hotels", url }));
   writeFileSync(join(configuredData, "affiliates.json"), JSON.stringify(affiliates));
-  project.provide("configuredBuildLog", build(configuredData, configuredDist));
-  project.provide("configuredDistDir", configuredDist);
-
-  return () => {
-    for (const dir of [distDir, configuredData, configuredDist]) rmSync(dir, { recursive: true, force: true });
-  };
 }
 
 declare module "vitest" {
@@ -192,5 +230,6 @@ declare module "vitest" {
     configuredDistDir: string;
     buildLog: string;
     configuredBuildLog: string;
+    scale: { distDir: string; dataDir: string; seconds: number; data: string };
   }
 }

@@ -33,7 +33,6 @@ from escapadinha.storage.db import utcnow
 API_URL = "https://api.travelpayouts.com/graphql/v1/query"
 SOURCE = "travelpayouts-graphql"
 PAGE_LIMIT = 400          # the API's maximum `paging.limit` ("limit must be equal or less than 400")
-REQUESTS_PER_MINUTE = 60  # the API's limit (`X-Rate-Limit: 60`); config caps below it
 MINUTES = 3               # a pass's time: 60 queries under the limit take a minute (D112)
 FIELDS = ("departure_at return_at origin_airport_iata destination_airport_iata destination_city_iata "
           "value currency number_of_changes main_airline found_at with_baggage baggage_code gate "

@@ -32,7 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -57,6 +57,8 @@ WEB_SKIP = ("src/data",)
 class PathDecision:
     full: bool
     reason: str
+    # What the decision read of the prices, for the full path's export; None when it read none.
+    prices: site_data.RoutePrices | None = field(default=None, repr=False, compare=False)
 
     @property
     def name(self) -> str:
@@ -103,12 +105,6 @@ def _code_files(ctx: Context) -> list[Path]:
     return files + ([config] if config.is_file() else [])
 
 
-def site_data_digest(ctx: Context, conn: sqlite3.Connection, now: datetime) -> str:
-    """The site data as the next build would see it (stored partner links only, nothing
-    written), minus the run's bookkeeping (`site_data.PER_RUN`, `shown_digest`)."""
-    return site_data.shown_digest(site_data.build_export(ctx, conn, now, new_links=False))
-
-
 def _live_terms(export: site_data.Export) -> list[tuple]:
     """Rebuild immediately if a publicly bookable promotion changed price or terms.
 
@@ -125,15 +121,10 @@ def _live_terms(export: site_data.Export) -> list[tuple]:
     return sorted(terms)
 
 
-def fingerprint(ctx: Context, conn: sqlite3.Connection, now: datetime | None = None, *,
-                export: site_data.Export | None = None) -> dict[str, str]:
-    """The components now, or, with `export`, as of that export (its data and its day)."""
-    if export is not None:
-        now = export.generated_at
-    now = now or db.utcnow()
+def fingerprint(ctx: Context, conn: sqlite3.Connection, export: site_data.Export) -> dict[str, str]:
+    """The components as of `export` (its data and its day)."""
+    now = export.generated_at
     all_routes = routes.all_routes(conn, ctx.config.routes)
-    if export is None:
-        export = site_data.build_export(ctx, conn, now, new_links=False)
     return {
         "promotions": _digest((db.deal_states(conn), _live_terms(export))),
         "site_data": site_data.shown_digest(export),
@@ -154,19 +145,21 @@ def decide(ctx: Context, conn: sqlite3.Connection, *, force: bool = False,
     before = json.loads(stored)
     if before.get("degraded") and not degraded:
         return PathDecision(True, "cache collection recovered")
-    current = fingerprint(ctx, conn, now)
+    now = now or db.utcnow()
+    prices = site_data.route_prices(ctx, conn, now)
+    current = fingerprint(ctx, conn, site_data.build_export(ctx, conn, now, new_links=False, prices=prices))
     changed = [LABELS[k] for k in current if before.get(k) != current[k]]
     if changed == [LABELS["site_data"]]:
         gap = timedelta(minutes=ctx.config.site.refresh_min_gap_minutes)
         last = last_full_path(conn)
-        since = (now or db.utcnow()) - last if last else None
+        since = now - last if last else None
         if since is not None and since < gap:
             minutes = int(since.total_seconds() // 60)
             return PathDecision(False, f"site data changed, rebuilt at most every "
                                        f"{ctx.config.site.refresh_min_gap_minutes} min "
                                        f"(last full path {minutes} min ago)")
     if changed:
-        return PathDecision(True, "changed: " + ", ".join(changed))
+        return PathDecision(True, "changed: " + ", ".join(changed), prices)
     return PathDecision(False, "nothing the site shows changed")
 
 
@@ -183,7 +176,7 @@ def record_full_path(ctx: Context, conn: sqlite3.Connection, export: site_data.E
     is the site data that was written and built (and deployed): its digest and its day are
     recorded, not the database's state at a later moment (an offer that went stale, or a new
     Lisbon day, between the export and now must still take the next run's full path)."""
-    state = fingerprint(ctx, conn, export=export)
+    state = fingerprint(ctx, conn, export)
     if degraded:
         # This build withdrew stale fares, but did not approve, render new deals
         # or convert links. Finish that work on the first healthy pass.

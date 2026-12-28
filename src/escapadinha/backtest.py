@@ -247,11 +247,6 @@ def _cache_at(rows: list[Observation], run: Run) -> list[Observation]:
             and o.source not in ryanair.AIRLINE_SOURCES and o.source not in probe.SOURCES]
 
 
-def known_at(rows: list[Observation], run: Run) -> list[Observation]:
-    """The history stored when the run ran: every offer first seen at or before it."""
-    return [o for o in rows if o.run_id <= run.end and o.source not in probe.SOURCES]
-
-
 @dataclass(frozen=True)
 class _Held:
     """A candidate since its last confirmation, as `recheck.scheduled_recheck` follows a deal."""
@@ -1247,10 +1242,6 @@ def _t(dt: datetime | None) -> str:
 
 def _h(hours: float | None) -> str:
     return "–" if hours is None else f"{hours:.0f}"
-
-
-def _shares(values: list[float]) -> str:
-    return "–" if not values else f"{statistics.median(values):+.0%} ({min(values):+.0%} … {max(values):+.0%})"
 
 
 def _cadence(searches: list[ProbeSearch]) -> float | None:
