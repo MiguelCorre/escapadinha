@@ -1264,6 +1264,10 @@ npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.t
   breaks the fixture build, the web tests or the committed fixtures. The old "guia rápido" is now
   the tip `web/src/content/tips/voos-baratos.mdx` (`/dicas/voos-baratos/`, approved 2026-10-15;
   `legacy_path: /guias/voos-baratos-dicas/`).
+- **The D114 articles:** four itineraries (`alicante-em-2-dias`, `breslavia-em-2-dias`,
+  `catania-em-2-dias`, `memmingen-em-2-dias`), checked against every source by an independent
+  read (75 statements: 69 confirmed, none wrong, 6 not confirmed and removed or reworded) and
+  published on Miguel's instruction of 2026-12-28. Sixty-eight itineraries and nine tips in all.
 - **The D78 articles:** twelve itineraries (`sao-paulo-em-3-dias`, `toronto-em-3-dias`,
   `boston-em-3-dias`, `rio-de-janeiro-em-3-dias`, `washington-em-3-dias`,
   `birmingham-em-2-dias`, `eindhoven-em-2-dias`, `miami-em-3-dias`, `dusseldorf-em-2-dias`,
