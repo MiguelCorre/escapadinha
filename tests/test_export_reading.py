@@ -5,6 +5,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from escapadinha import renderer
 from escapadinha.config import Context
 
 
@@ -30,8 +31,11 @@ def test_print_resources_only_come_from_the_selected_build(tmp_path):
 
 
 @pytest.mark.browser
-def test_only_public_articles_are_printed_and_an_incomplete_build_keeps_the_old_zip(tmp_path):
+def test_only_public_articles_are_printed_and_an_incomplete_build_keeps_the_old_zip(tmp_path, monkeypatch):
     script = reading_script()
+    prepared = []                    # a machine without Chromium (CI, D64) gets it first
+    install = renderer.ensure_browser
+    monkeypatch.setattr(renderer, "ensure_browser", lambda: prepared.append(install()))
     ctx = Context(root=tmp_path)
     (tmp_path / "config.yaml").write_text((Context().root / "config.yaml").read_text("utf-8"), "utf-8")
     articles = tmp_path / "web/src/content/tips"
@@ -49,6 +53,7 @@ def test_only_public_articles_are_printed_and_an_incomplete_build_keeps_the_old_
     html.write_text(public, "utf-8")
     output = tmp_path / "pdfs/viagem.zip"
     assert script.export(ctx, site, output) == 1
+    assert len(prepared) == 1
     with ZipFile(output) as bundle:
         assert bundle.namelist() == ["dicas/publicado.pdf"]
         pdf = bundle.read("dicas/publicado.pdf")

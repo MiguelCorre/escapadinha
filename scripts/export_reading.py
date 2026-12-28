@@ -17,7 +17,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from playwright.sync_api import Page, Route, sync_playwright
 
-from escapadinha import articles
+from escapadinha import articles, renderer
 from escapadinha.config import Context
 
 SECTIONS = {"itineraries": "roteiros", "tips": "dicas"}
@@ -81,6 +81,7 @@ def export(ctx: Context, site: Path, output: Path) -> int:
         route.fulfill(path=path, content_type=mime or "application/octet-stream")
 
     output.parent.mkdir(exist_ok=True, parents=True)
+    renderer.ensure_browser()
     with TemporaryDirectory(dir=output.parent) as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
