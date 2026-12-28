@@ -37,6 +37,10 @@ def test_drop_notice_checks_both_prices_the_entry_id_and_the_destination():
     ]:
         assert feeds.problems(xml.replace(old, new, 1), BASE, path, notices)[0][0] == why
     assert feeds.problems(xml, BASE, path, [])[0][0] == "feed_count"
+    # An amount with no observation behind it, in the text or in the title.
+    for old, new in [("&lt;/span&gt;.", "&lt;/span&gt;, ou 40 €."), ("volta</title>", "volta, era 70 €</title>")]:
+        assert xml.count(old) == 1
+        assert feeds.problems(xml.replace(old, new), BASE, path, notices)[0][0] == "feed_price"
 
 
 def test_only_the_live_lead_appears_at_its_rechecked_price():
@@ -56,3 +60,5 @@ def test_only_the_live_lead_appears_at_its_rechecked_price():
     assert not feeds.problems(xml, BASE, path, notices)
     assert feeds.problems(xml.replace("59", "58"), BASE, path, notices)[0][0] == "feed_price"
     assert feeds.problems(xml, BASE, "/other.xml", notices)[0][0] == "feed_identity"
+    [unchecked] = feeds.promotions(BASE, [{**p, "latest": None}])       # not rechecked yet: as found
+    assert (unchecked.obs, unchecked.price) == (2, 58)

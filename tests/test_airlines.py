@@ -283,3 +283,21 @@ def test_old_days_keep_each_trips_cheapest_price_and_what_a_deal_points_to(ctx):
     left = [r[0] for r in conn.execute("SELECT price FROM price_observations ORDER BY price")]
     assert left == [40, 45, 55, 60, 63, 64, 70, 80, 90]      # detection, check and cover retained
     assert db.thin_airline_history(conn, ryanair.SOURCE, before=now - timedelta(days=14)) == 0
+
+
+def test_the_promotion_that_waited_longest_for_a_check_is_asked_first(ctx):
+    """One never checked yet waits since it was found."""
+    conn = pipeline.open_db(ctx)
+    now = db.utcnow()
+    for month, hours, checked in ((11, 3, True), (12, 5, False), (1, 1, True)):
+        trip = tuple(date(2027 if month == 1 else 2026, month, d) for d in (19, 22))
+        run = cache_offer(conn, 50, source="ryanair", trip=trip)
+        [obs] = db.observations_seen_since(conn, run)
+        deal_id = db.insert_deal(conn, observation_id=obs.id, rule="median", baseline_median=100,
+                                 sample_size=20, discount_pct=0.5, threshold=0.3)
+        at = (now - timedelta(hours=hours)).isoformat()
+        conn.execute("UPDATE deals SET detected_at = ?, last_checked_at = ? WHERE id = ?",
+                     (at if not checked else (now - timedelta(days=2)).isoformat(),
+                      at if checked else None, deal_id))
+    plan = pipeline._hot_plan(ctx, conn, now)
+    assert [m.month for _, m in plan.tasks[:plan.n_deal_tasks]] == [12, 11, 1]

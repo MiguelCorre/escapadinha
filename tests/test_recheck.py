@@ -2,8 +2,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from escapadinha.config import DetectorConfig
 from escapadinha.detector import Baseline
-from escapadinha.models import Observation, RouteRules
-from escapadinha.recheck import promotion_expiry, recheck
+from escapadinha.models import Deal, Observation, RouteRules
+from escapadinha.recheck import comparison_quotes, promotion_expiry, recheck, scheduled_recheck
 
 NOW = datetime(2026, 10, 12, 20, 0, tzinfo=timezone.utc)
 CFG = DetectorConfig(max_offer_age_days=3)
@@ -154,3 +154,30 @@ def test_the_price_cap_only_keeps_the_promotions_it_made():
     assert promotion_expiry(obs(51), "price_cap", MATURE, PROMO, 55) is None
     assert promotion_expiry(obs(60), "price_cap", MATURE, PROMO, 65).startswith(
         "já não é promoção")
+
+
+def test_a_trip_outside_its_routes_rules_expires_without_waiting_for_the_source():
+    """The rules need no answer: a silent source must not keep such a trip on sale for hours."""
+    kept = Deal(id=1, observation_id=1, rule="median", baseline_median=100, sample_size=20,
+                discount_pct=0.4, threshold=0.3, detected_at=NOW, status="approved", affiliate_url=None)
+
+    def judged(rules):
+        return scheduled_recheck(kept, DEAL, [], CFG, rules, NOW, confirmed_at=None)
+    assert judged(RouteRules(min_nights=2, max_nights=10)) is None      # nothing known yet: it waits
+    verdict, at, timed_out = judged(RouteRules(min_nights=4, max_nights=10))
+    assert not verdict.valid and verdict.kind == "rules" and "4–10 noites" in verdict.reason
+    assert (at, timed_out) == (NOW, False)
+
+
+def test_a_comparison_is_a_day_old_at_most_in_euros_at_the_same_airport():
+    from dataclasses import replace
+    seen = replace(obs(58), source="kayak", found_date=None)
+    day = timedelta(days=1)
+
+    def kept(**change):
+        return bool(comparison_quotes(DEAL, [replace(seen, **change)], NOW))
+    assert kept()                                                       # no found day is no reason to hide it
+    assert kept(fetched_at=NOW - day) and not kept(fetched_at=NOW - day - timedelta(seconds=1))
+    assert kept(fetched_at=NOW - 3 * day, last_seen_at=NOW) and not kept(last_seen_at=NOW - 2 * day)
+    assert kept(found_date=(NOW - day).date()) and not kept(found_date=(NOW - 2 * day).date())
+    assert not kept(currency="GBP") and not kept(destination_airport="ORY") and not kept(source=DEAL.source)

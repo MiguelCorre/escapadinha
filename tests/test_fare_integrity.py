@@ -365,6 +365,34 @@ def test_cache_transport_failure_retries_under_the_same_budget():
     assert not result.observations and calls.call_count == 2 and waits == [1]
 
 
+def test_another_cache_fare_replaces_only_one_that_left_from_the_same_airport():
+    gone = replace(offer(), id=17, run_id=1)
+    other = replace(gone, id=43, run_id=5, airline="FR")
+    missing = detector.MissingFares({17: NOW}, {5: NOW, 4: NOW - timedelta(minutes=1)})
+    assert missing.replaced(gone, other)
+    assert missing.replaced(gone, replace(gone, id=43, run_id=5, destination_airport="STN"))
+    assert not missing.replaced(gone, replace(gone, id=43, run_id=5))       # the same ticket came back
+    for change in ({"origin_airport": "OPO"}, {"source": "ryanair"}, {"currency": "USD"},
+                   {"destination": "PAR"}, {"run_id": 4}, {"last_run_id": 4}):
+        assert not missing.replaced(gone, replace(other, **change)), change
+
+
+@pytest.mark.parametrize("change", [
+    {"departure_at": None}, {"return_at": 20261122}, {"transfers": -1}, {"origin": "OPO"},
+    {"currency": "usd"}, {"link": 7},
+])
+def test_a_cache_fare_with_an_unreadable_field_is_left_out_and_the_others_stay(change):
+    good = FIXTURE["data"][0]
+    def prices(*rows):
+        return [o.price for o in travelpayouts.parse_response(
+            {**EMPTY, "data": list(rows)}, origin="LIS", destination="LON", fetched_at=NOW,
+            min_nights=2, max_nights=10)]
+    assert prices(good) == [good["price"]]
+    assert prices({**good, "price": 1, **change}, good) == [good["price"]]
+    with pytest.raises(travelpayouts.TravelpayoutsError):
+        prices({**good, **change})
+
+
 @pytest.mark.parametrize("bad", [None, {}, {"price": True}, {"price": float("inf")}, {"price": -1}])
 def test_malformed_cache_list_is_a_failure_instead_of_a_successful_empty_response(bad):
     with pytest.raises(travelpayouts.TravelpayoutsError):
