@@ -1,9 +1,12 @@
 // Limits for one item under the seat, on flights operated by the named carrier.
 // Recheck the linked sources with the article. The overhead locker is a different product.
+// `kg: null`: no weight limit confirmed on the carrier's own page, and the page says so.
+/** The oldest day one of the three pages was read: Ryanair and easyJet refuse automated reads. */
+export const LIMITS_READ = "2026-10-14";
 export const personalItems = [
   { code: "FR", name: "Ryanair", cm: [40, 30, 20], kg: null,
     source: "https://help.ryanair.com/hc/pt/articles/12888036565521-Pol%C3%ADtica-de-bagagem-da-Ryanair" },
-  { code: "U2", name: "easyJet", cm: [45, 36, 20], kg: 15,
+  { code: "U2", name: "easyJet", cm: [45, 36, 20], kg: null,
     source: "https://www.easyjet.com/pt/ajuda/bagagem/malas-de-cabine" },
   { code: "TP", name: "TAP", cm: [40, 30, 15], kg: 2,
     source: "https://www.flytap.com/pt-pt/informacoes/bagagem/bagagem-mao" },

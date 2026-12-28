@@ -1,6 +1,6 @@
 ---
 import { dayMonthYear } from "../lib/format";
-import { fields, personalItems } from "../lib/luggage";
+import { fields, LIMITS_READ, personalItems } from "../lib/luggage";
 
 const labels = ["Altura", "Largura", "Profundidade", "Peso"];
 ---
@@ -55,7 +55,7 @@ const labels = ["Altura", "Largura", "Profundidade", "Peso"];
     </ul>
   </div>
   <p class="sr-only" role="status" data-announcement></p>
-  <p class="mt-md text-small text-muted">Limites consultados a {dayMonthYear("2026-12-27")}. Confirma as condições da tua reserva com quem opera cada voo, incluindo o regresso. A mala do compartimento superior tem regras próprias.</p>
+  <p class="mt-md text-small text-muted">Limites consultados a {dayMonthYear(LIMITS_READ)}. Confirma as condições da tua reserva com quem opera cada voo, incluindo o regresso. A mala do compartimento superior tem regras próprias.</p>
 </section>
 <script>
   import { bagFit, fields, personalItems, readBag } from "../lib/luggage";
