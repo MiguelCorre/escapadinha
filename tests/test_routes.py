@@ -6,7 +6,6 @@ from pathlib import Path
 
 import httpx
 import respx
-import yaml
 from typer.testing import CliRunner
 
 from escapadinha import cli, pipeline, routes
@@ -14,6 +13,7 @@ from escapadinha.collector.travelpayouts import API_URL
 from escapadinha.config import Context
 from escapadinha.models import Observation
 from escapadinha.storage import db
+from project import edit_config
 from test_pipeline import EMPTY, FIXTURE, ctx, mock_api, seed_history  # noqa: F401 (fixture)
 
 SEEDED = ["LIS-LON", "LIS-PAR", "LIS-ROM", "LIS-BCN", "LIS-AMS",
@@ -32,11 +32,7 @@ def v5_database(path) -> sqlite3.Connection:
 
 def configure(ctx: Context, **routes_cfg) -> Context:
     """Rewrite the temp project's config.yaml `routes` section; returns a fresh Context."""
-    path = ctx.root / "config.yaml"
-    data = yaml.safe_load(path.read_text("utf-8"))
-    data["routes"].update(routes_cfg)
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), "utf-8")
-    return Context(root=ctx.root)
+    return edit_config(ctx.root, lambda config: config["routes"].update(routes_cfg))
 
 
 def test_fresh_database_is_seeded_once_as_europe(ctx):

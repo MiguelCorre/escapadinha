@@ -9,7 +9,6 @@ from typing import get_args
 
 import pytest
 import respx
-import yaml
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
@@ -18,6 +17,7 @@ from escapadinha.config import AppConfig, ProbeEngine, ProbeExpiryConfig
 from escapadinha.models import Observation
 from escapadinha.recheck import CACHE_SOURCES, probe_contradiction
 from escapadinha.storage import db
+from project import repo_config
 from test_pipeline import REPO, ctx, mock_api, mock_links, seed_history, set_publishers  # noqa: F401
 
 UTC = timezone.utc
@@ -169,7 +169,7 @@ def test_the_reason_names_the_engines_and_the_lisbon_search_time():
 # --- config -------------------------------------------------------------------------------
 
 def test_the_config_block_and_its_validation():
-    config = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))
+    config = repo_config()
     cfg = AppConfig.model_validate(config).detector.probe_expiry
     assert (cfg.enabled, cfg.min_rise_pct, cfg.min_rise_eur, cfg.max_age_hours, cfg.engines) == (
         True, 0.10, 5, 12, [GF, KAYAK])

@@ -10,11 +10,11 @@ from datetime import datetime, time, timezone, timedelta
 
 import pytest
 import respx
-import yaml
 
 from escapadinha import pipeline, posting
 from escapadinha.presentation import DISCLOSURE
 from escapadinha.storage import db
+from project import edit_config
 from test_pipeline import ctx, mock_links, set_publishers  # noqa: F401
 from test_review import rendered_deal
 from test_web_build import npm  # noqa: F401
@@ -32,10 +32,7 @@ def dry_run_channels(request):
         ctx = request.getfixturevalue("ctx")
         dry = {channel: "dry-run" for channel in posting.CHANNELS}
         ctx.config.posting.publishers = dry
-        path = ctx.root / "config.yaml"
-        config = yaml.safe_load(path.read_text("utf-8"))
-        config["posting"]["publishers"] = dry
-        path.write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
+        edit_config(ctx.root, lambda config: config["posting"].update(publishers=dry))
 
 
 def utc(*args) -> datetime:

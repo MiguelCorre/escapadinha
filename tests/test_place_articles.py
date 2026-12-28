@@ -4,12 +4,12 @@ exported in destinations.json for the site's "para a Madeira", "na Madeira", "do
 import json
 from pathlib import Path
 
-import yaml
 
 from escapadinha.config import AppConfig
+from project import repo_config
 
 REPO = Path(__file__).resolve().parents[1]
-CONFIG = AppConfig.model_validate(yaml.safe_load((REPO / "config.yaml").read_text("utf-8")))
+CONFIG = AppConfig.model_validate(repo_config())
 FIXTURES = REPO / "contract" / "site" / "v1" / "fixtures"
 
 

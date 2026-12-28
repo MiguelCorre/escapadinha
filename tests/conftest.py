@@ -1,53 +1,81 @@
-import shutil
-from pathlib import Path
+"""Shared fixtures, and what keeps the suite fast (D115): SQLite without waiting for the disk,
+one TLS context, a worker per core. None of it changes what a test checks."""
 
-import boto3
+import contextlib
+import os
+import sqlite3
+from functools import cache
+
+import httpx
 import pytest
-import yaml
-from moto import mock_aws
 
 import clock
-from escapadinha.config import Context
-from escapadinha.storage.s3 import S3ObjectStore
+import project as test_project
+
+_connect = sqlite3.connect
+
+
+def _connect_in_memory_journal(*args, **kwargs) -> sqlite3.Connection:
+    """The same database file, without the two fsyncs and the journal file of every commit. A
+    test never survives a power cut, and rollback works the same."""
+    conn = _connect(*args, **kwargs)
+    with contextlib.suppress(sqlite3.DatabaseError):     # not a database: the code under test says so
+        conn.execute("PRAGMA synchronous = OFF")
+        conn.execute("PRAGMA journal_mode = MEMORY")
+    return conn
 
 
 def pytest_configure(config):
     """Pin the clock before collection, so module-level dates (`FIXTURE`'s found date, `NOW`)
     read the same clock as the tests (D54, `clock.py`)."""
     clock.pin()
+    sqlite3.connect = _connect_in_memory_journal
+    # Every httpx.Client loads the CA bundle again (8 ms on this PC); no test opens a connection.
+    transports = httpx._transports.default
+    transports.create_ssl_context = cache(transports.create_ssl_context)
 
 
 def pytest_unconfigure(config):
+    sqlite3.connect = _connect
     clock.unpin()
 
 
-@pytest.fixture
-def project(tmp_path, monkeypatch):
-    """A complete isolated project. Never inherit live storage or publisher settings."""
-    root = Path(__file__).resolve().parents[1]
+def pytest_xdist_auto_num_workers(config):
+    """`-n auto` (pyproject.toml): no workers for a file or a `-k`, where starting them costs
+    more than they save; else one per core, at most 8, since other sessions share the PC."""
+    chosen = [arg for arg in config.args if arg not in config.getini("testpaths")]
+    if config.option.keyword or (chosen and len(chosen) < 4):
+        return 0
+    return min(os.cpu_count() or 1, 8)
+
+
+@cache
+def _project_config() -> str:
     # The real config, minus the curated long-haul list: tests that need long-haul routes
     # add their own, so route counts here stay the 10 seeded routes. No website Project either:
     # tests that need one set it, so link assertions don't follow the repo's real Project id
     # (nor the search widget, which must carry that Project). The day's pass asks the same months
     # as every run, so a run here is routes × 3 requests (the far months: test_daily_pass.py).
-    config = yaml.safe_load((root / "config.yaml").read_text("utf-8"))
+    config = test_project.repo_config()
     config["routes"]["long_haul"] = []
     config["routes"]["overrides"] = {}       # the per-destination stays (D52): tests set their own
     config["collector"]["daily_months_ahead"] = config["collector"]["months_ahead"]
     config["affiliate"]["projects"]["website"] = None
     config["site"]["search_widget"] = None   # the real widget carries the real Project
     config["photos"]["pins"] = {}            # the photos chosen by hand (D80): test_photo_pins.py
-    (tmp_path / "config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
-    shutil.copytree(root / "assets", tmp_path / "assets",
-                    ignore=shutil.ignore_patterns("photos"))   # logos + self-hosted fonts
-    shutil.copytree(root / "content", tmp_path / "content")
+    return test_project.dump(config)
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A complete isolated project. Never inherit live storage or publisher settings."""
     monkeypatch.setenv("TRAVELPAYOUTS_TOKEN", "test-token")
     monkeypatch.setenv("TRAVELPAYOUTS_MARKER", "424242")
     for name in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET",
                  "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "PIXABAY_API_KEY",
                  "INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_ACCOUNT_ID", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHANNEL"):
         monkeypatch.delenv(name, raising=False)
-    return Context(root=tmp_path)
+    return test_project.lay_out(tmp_path, _project_config())
 
 
 @pytest.fixture
@@ -68,6 +96,11 @@ def collection_clock(monkeypatch):
 def s3_store():
     """S3ObjectStore on moto's in-process S3 mock (no network). moto honours the
     conditional headers (If-None-Match / If-Match) the lock relies on."""
+    import boto3                    # here, not above: moto and boto3 take 1.7 s to import
+    from moto import mock_aws
+
+    from escapadinha.storage.s3 import S3ObjectStore
+
     with mock_aws():
         client = boto3.client("s3", region_name="us-east-1", aws_access_key_id="test",
                               aws_secret_access_key="test")

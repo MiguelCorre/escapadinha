@@ -15,6 +15,7 @@ import yaml
 
 from escapadinha import pipeline
 from escapadinha.storage import db
+from project import repo_config
 
 REPO = Path(__file__).parent.parent
 WORKER = REPO / "workers" / "scheduler"
@@ -80,7 +81,7 @@ def test_the_worker_needs_no_package_and_deploys_with_the_pinned_wrangler():
     same wrangler version as the site's deploy (config `site.wrangler_version`)."""
     package = json.loads((WORKER / "package.json").read_text("utf-8"))
     assert not package.get("dependencies") and not package.get("devDependencies")
-    pinned = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))["site"]["wrangler_version"]
+    pinned = repo_config()["site"]["wrangler_version"]
     assert package["scripts"]["deploy"] == f"npx --yes wrangler@{pinned} deploy"
     for path in (WORKER / "src").glob("*.js"):
         for spec in re.findall(r"""^import .*?from\s+["']([^"']+)["']""",
@@ -98,7 +99,7 @@ def test_every_wrangler_version_in_the_repository_is_the_configs():
     that version, and so must `SiteConfig`'s default. Bump the config, then every place this
     lists."""
     from escapadinha.config import SiteConfig
-    pinned = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))["site"]["wrangler_version"]
+    pinned = repo_config()["site"]["wrangler_version"]
     assert SiteConfig().wrangler_version == pinned
     tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True,
                              check=True).stdout.decode("utf-8").split("\0")

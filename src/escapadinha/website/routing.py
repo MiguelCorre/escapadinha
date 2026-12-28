@@ -29,9 +29,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-import yaml
-
-from escapadinha import pipeline
+from escapadinha import pipeline, yamlio
 from escapadinha.config import Context
 from escapadinha.storage import db
 from escapadinha.website import DESTINATION_KEY, redirects
@@ -82,7 +80,7 @@ def _front_matter(text: str) -> dict:
     if not text.startswith("---"):
         return {}
     end = text.find("\n---", 3)
-    return (yaml.safe_load(text[3:end]) or {}) if end > 0 else {}
+    return (yamlio.load(text[3:end]) or {}) if end > 0 else {}
 
 
 def legacy_paths(content: Path) -> dict[str, str]:

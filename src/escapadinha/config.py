@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 from urllib.parse import parse_qs, quote_plus, urlsplit
 
-import yaml
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from escapadinha import yamlio
 from escapadinha.posting import CHANNELS as POST_CHANNELS
 
 if TYPE_CHECKING:
@@ -781,7 +781,7 @@ class Context:
     @cached_property
     def config(self) -> AppConfig:
         with open(self.root / "config.yaml", encoding="utf-8") as f:
-            return AppConfig.model_validate(yaml.safe_load(f))
+            return AppConfig.model_validate(yamlio.load(f))
 
     @cached_property
     def secrets(self) -> Secrets:

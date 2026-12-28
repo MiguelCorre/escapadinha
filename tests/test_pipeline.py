@@ -8,7 +8,6 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-import yaml
 
 from escapadinha import pipeline
 from escapadinha.affiliate import API_URL as LINKS_URL
@@ -17,6 +16,7 @@ from escapadinha.collector.travelpayouts import API_URL
 from escapadinha.models import Observation
 from escapadinha.presentation import DISCLOSURE
 from escapadinha.storage import db
+from project import edit_config
 
 REPO = Path(__file__).parent.parent
 
@@ -45,10 +45,7 @@ def set_publishers(ctx, **names: str) -> None:
     config.yaml (a CLI call builds its own Context from the file). config.yaml pauses both
     real publishers (D46), so their own tests switch them on here."""
     ctx.config.posting.publishers.update(names)
-    path = ctx.root / "config.yaml"
-    config = yaml.safe_load(path.read_text("utf-8"))
-    config.setdefault("posting", {}).setdefault("publishers", {}).update(names)
-    path.write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
+    edit_config(ctx.root, lambda config: config["posting"]["publishers"].update(names))
 
 
 def seed_history(conn, *, days: int, price: float):

@@ -10,7 +10,6 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-import yaml
 from PIL import Image
 from typer.testing import CliRunner
 
@@ -25,6 +24,7 @@ from escapadinha.website import astro, node
 from escapadinha.website import deploy as site_deploy
 from escapadinha import auto_review
 from escapadinha.website import is_public
+from project import dump, lay_out, repo_config
 from test_pipeline import REPO, EMPTY, ctx, mock_api, mock_links, seed_history  # noqa: F401
 from test_web_build import npm, web_package  # noqa: F401
 from test_website import approved_deal
@@ -429,17 +429,14 @@ GUIDE = "voos-baratos-dicas"
 
 def project(root: Path) -> Context:
     """A checkout: config (with a website Project), assets without photos, a reviewed guide."""
-    config = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))
+    config = repo_config()
     config["routes"]["long_haul"] = []
     config["affiliate"]["projects"]["website"] = 700001
     config["site"]["search_widget"] = None   # the real widget carries the real Project
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
-    shutil.copytree(REPO / "assets", root / "assets", ignore=shutil.ignore_patterns("photos"))
-    shutil.copytree(REPO / "content", root / "content")
+    ctx = lay_out(root, dump(config))
     guide = root / "content" / "guides" / f"{GUIDE}.yaml"
     guide.write_text(guide.read_text("utf-8").replace("reviewed: false", "reviewed: true"), "utf-8")
-    return Context(root=root)
+    return ctx
 
 
 def slide(path: Path) -> None:

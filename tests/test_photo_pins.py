@@ -4,24 +4,20 @@ run, also for a destination with dormant routes only, and `null` leaves the dest
 import httpx
 import pytest
 import respx
-import yaml
 
 from escapadinha import pipeline, routes
 from escapadinha.config import Context, PhotosConfig
 from escapadinha.models import Photo
 from escapadinha.photos import SEARCH_URL
 from escapadinha.storage import db
+from project import edit_config, repo_config
 from test_pipeline import REPO, ctx  # noqa: F401
 
 OLD = "https://pixabay.com/photos/old-1/"
 
 
 def pinned(ctx, pins: dict, **photos) -> Context:  # noqa: F811
-    path = ctx.root / "config.yaml"
-    data = yaml.safe_load(path.read_text("utf-8"))
-    data["photos"] |= {"pins": pins, **photos}
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), "utf-8")
-    return Context(root=ctx.root)
+    return edit_config(ctx.root, lambda config: config["photos"].update(pins=pins, **photos))
 
 
 def store(ctx, conn, *codes: str) -> None:  # noqa: F811
@@ -130,7 +126,7 @@ def test_photos_fetch_takes_the_pin_too(ctx, conn):  # noqa: F811
 def test_the_repos_pins_are_destinations_with_one_photo_each():
     """config.yaml's own list: IATA codes, and no photo for two places (seven Azores islands
     showed one photo of São Jorge until D80)."""
-    pins = PhotosConfig(**yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))["photos"]).pins
+    pins = PhotosConfig(**repo_config()["photos"]).pins
     numbers = [n for n in pins.values() if n is not None]
     assert pins and all(len(code) == 3 and code.isalpha() and code.isupper() for code in pins)
     assert len(numbers) == len(set(numbers))

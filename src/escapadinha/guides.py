@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import yaml
 from pydantic import BaseModel, Field
+
+from escapadinha import yamlio
 
 
 class Tip(BaseModel):
@@ -34,4 +35,4 @@ def load_guide(guides_dir: Path, slug: str) -> Guide:
         available = ", ".join(sorted(p.stem for p in guides_dir.glob("*.yaml"))) or "none"
         raise FileNotFoundError(f"No guide '{slug}' in {guides_dir} (available: {available})")
     with open(path, encoding="utf-8") as f:
-        return Guide.model_validate(yaml.safe_load(f))
+        return Guide.model_validate(yamlio.load(f))

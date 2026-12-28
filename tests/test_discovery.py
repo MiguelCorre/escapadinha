@@ -9,7 +9,6 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-import yaml
 from typer.testing import CliRunner
 
 from escapadinha import cli, discovery, pipeline, routes
@@ -21,6 +20,7 @@ from escapadinha.i18n_pt import LISBON
 from escapadinha.models import Observation
 from escapadinha.photos import SEARCH_URL
 from escapadinha.storage import db
+from project import edit_config, repo_config
 from test_pipeline import EMPTY, FIXTURE, REPO, ctx  # noqa: F401 (fixture)
 from test_routes import configure, v5_database
 
@@ -212,10 +212,8 @@ def test_dry_run_and_failed_supplement(dctx):
 
 @respx.mock
 def test_new_destinations_get_a_photo_with_english_query_and_overrides(dctx):
-    data = yaml.safe_load((dctx.root / "config.yaml").read_text("utf-8"))
-    data["photos"]["max_per_run"] = 45                      # all fixture destinations at once
-    (dctx.root / "config.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), "utf-8")
-    dctx = Context(root=dctx.root)
+    # All fixture destinations at once.
+    dctx = edit_config(dctx.root, lambda config: config["photos"].update(max_per_run=45))
     conn = pipeline.open_db(dctx)
     mock_catalogue()
     search = mock_pixabay()
@@ -236,10 +234,7 @@ def test_new_destinations_get_a_photo_with_english_query_and_overrides(dctx):
 
 @respx.mock
 def test_photos_are_capped_per_run_and_failures_retried(dctx):
-    data = yaml.safe_load((dctx.root / "config.yaml").read_text("utf-8"))
-    data["photos"]["max_per_run"] = 3
-    (dctx.root / "config.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), "utf-8")
-    ctx = Context(root=dctx.root)
+    ctx = edit_config(dctx.root, lambda config: config["photos"].update(max_per_run=3))
     conn = pipeline.open_db(ctx)
     mock_catalogue()
     respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"hits": []}))
@@ -443,7 +438,7 @@ def test_rate_limiter_waits_only_when_the_minute_is_full():
 
 
 def test_config_long_haul_list_is_curated_for_lisbon_and_porto():
-    cfg = AppConfig.model_validate(yaml.safe_load((REPO / "config.yaml").read_text("utf-8")))
+    cfg = AppConfig.model_validate(repo_config())
     dests = [d.destination for d in cfg.routes.long_haul]
     assert 15 <= len(dests) <= 25 and len(set(dests)) == len(dests)
     assert all(d.origins == ["LIS", "OPO"] and d.city_pt for d in cfg.routes.long_haul)

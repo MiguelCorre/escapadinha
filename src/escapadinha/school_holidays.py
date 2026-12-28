@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
-import yaml
+from escapadinha import yamlio
 
 ONE_DAY = timedelta(days=1)
 
@@ -73,7 +73,7 @@ def _day(value) -> date:
 def load_calendar(path: Path) -> Calendar:
     """The calendar file. A break whose end precedes its start, a slug listed twice in a network
     or a source that is not https is an error."""
-    doc = yaml.safe_load(path.read_text("utf-8"))
+    doc = yamlio.load(path.read_text("utf-8"))
     networks: list[Network] = []
     breaks: list[Break] = []
     for n in doc["networks"]:
