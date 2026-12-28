@@ -1,19 +1,18 @@
 // The route page's price-drop notice (D85), on the configured build: build-site.ts gives one
 // route a drop, since no committed fixture has one. Every link of the drop feed must land on it.
-import { parse } from "node-html-parser";
 import { describe, expect, inject, it } from "vitest";
 import type { PriceDrop } from "../src/lib/contract";
 import { fareWeek } from "../src/lib/fare-week";
 import { dropEntries } from "../src/lib/feed";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { DROP_PREVIOUS_OBS, DROP_PREVIOUS_PRICE, DROP_ROUTE, observedDrop } from "./build-site";
-import { page, pageSource, text } from "./html";
+import { page, text } from "./html";
 import { traceableAmounts, untraceable } from "./trace";
 
 const data = loadSiteData(FIXTURES_DIR);
 const route = data.routes.routes.find((r) => r.key === DROP_ROUTE)!;
 const current = route.cheapest!;
-const built = (path: string) => parse(pageSource(path, inject("configuredDistDir")), { comment: false });
+const built = (path: string) => page(path, inject("configuredDistDir"));
 const notice = () => built(route.path).querySelector("[data-price-drop]")!;
 
 describe("the price-drop notice on a route page (D85)", () => {

@@ -5,12 +5,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, inject, it } from "vitest";
-import { parse } from "node-html-parser";
 import { GROUP_MEMBER_ID, GROUP_MEMBER_LATEST_OBS, GROUP_MEMBER_LATEST_PRICE, GROUP_MEMBER_LINK } from "./build-site";
-import { builtPagesIn, pageSource, text } from "./html";
+import { builtPagesIn, page, text } from "./html";
 
 const distDir = inject("configuredDistDir");
-const doc = (path: string) => parse(pageSource(path, distDir), { comment: false });
+const doc = (path: string) => page(path, distDir);
 const LEAD = "/promos/412-porto-milao/";
 const promoPages = (dir: string) => builtPagesIn(dir).filter((p) => p.startsWith("/promos/"));
 
@@ -62,7 +61,7 @@ describe("a promotion of one live date", () => {
   it("has its page, without a dates list", () => {
     const plain = inject("distDir");
     expect(promoPages(plain)).toContain(LEAD);
-    const d = parse(pageSource(LEAD, plain), { comment: false });
+    const d = page(LEAD, plain);
     expect(d.querySelector("main [data-dates]")).toBeNull();
     expect(d.querySelector("#promocoes [data-dates]")).toBeNull();
   });

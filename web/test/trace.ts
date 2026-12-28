@@ -82,9 +82,9 @@ function allowed(refs: HTMLElement | null, amounts: Amounts): { ok: Set<number>;
   return { ok, unknown };
 }
 
-/** Untraceable prices on one page: "<price> in <where>: <why>". */
-export function untraceable(html: string, amounts: Amounts): { checked: number; problems: string[] } {
-  const root = parse(html, { comment: false });
+/** Untraceable prices on one page (its HTML, or the page already parsed): "<price> in <where>: <why>". */
+export function untraceable(page: string | HTMLElement, amounts: Amounts): { checked: number; problems: string[] } {
+  const root = typeof page === "string" ? parse(page, { comment: false }) : page;
   const problems: string[] = [];
   let checked = 0;
   const check = (value: string, owner: HTMLElement, where: string) => {
@@ -122,14 +122,15 @@ export function untraceable(html: string, amounts: Amounts): { checked: number; 
     };
     visit(JSON.parse(el.textContent));
   };
-  const walk = (el: HTMLElement) => {
-    if (el.rawTagName === "script" && el.getAttribute("type") === "application/ld+json") return checkJsonLd(el);
-    if (el.rawTagName === "script" || el.rawTagName === "style") return;
+  /** Checks `el` and what is inside it; returns its text, without scripts and styles. */
+  const walk = (el: HTMLElement): string => {
+    if (el.rawTagName === "script" && el.getAttribute("type") === "application/ld+json") checkJsonLd(el);
+    if (el.rawTagName === "script" || el.rawTagName === "style") return "";
     for (const [name, value] of Object.entries(el.attributes ?? {})) check(value, el, `${name} of <${el.rawTagName}>`);
     const spans: { start: number; end: number; element: boolean }[] = [];
     let text = "";
     for (const child of el.childNodes) {
-      const t = child.nodeType === 1 && ["script", "style"].includes((child as HTMLElement).rawTagName) ? "" : child.text;
+      const t = child.nodeType === 1 ? walk(child as HTMLElement) : child.text;
       spans.push({ start: text.length, end: text.length + t.length, element: child.nodeType === 1 });
       text += t;
     }
@@ -139,7 +140,7 @@ export function untraceable(html: string, amounts: Amounts): { checked: number; 
       if (spans.some((s) => s.element && s.start <= start && end <= s.end)) continue; // a child's
       check(m[0], el, `text of <${el.rawTagName}>`);
     }
-    for (const child of el.childNodes) if (child.nodeType === 1) walk(child as HTMLElement);
+    return text;
   };
   walk(root);
   return { checked, problems };

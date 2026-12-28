@@ -5,11 +5,10 @@
 // The configured build gives insurance a fake brand and link, so its block renders, and drops the
 // activities link (configured, not created yet): that block renders nothing and warns.
 import { describe, expect, inject, it } from "vitest";
-import { parse } from "node-html-parser";
 import { affiliateBlock } from "../src/lib/affiliates";
 import { CTA_REL } from "../src/lib/cta";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
-import { page, pageSource, text } from "./html";
+import { page, text } from "./html";
 import { FAKE_INSURANCE_BRAND, FAKE_INSURANCE_LINK } from "./build-site";
 
 const ITINERARY = "/roteiros/paris-em-3-dias/";
@@ -18,7 +17,7 @@ const DATA = loadSiteData(FIXTURES_DIR);
 const DISCLOSURE = DATA.labels.disclosure.affiliate!;
 
 const blocks = (root: ReturnType<typeof page>) => root.querySelectorAll("[data-affiliate]");
-const configuredPage = () => parse(pageSource(ITINERARY, inject("configuredDistDir")), { comment: false });
+const configuredPage = () => page(ITINERARY, inject("configuredDistDir"));
 
 describe("affiliate blocks", () => {
   it("renders the configured programmes' blocks inside the article, with the tracked link", () => {

@@ -4,8 +4,9 @@
 // data's times are in November, when Lisbon time is UTC).
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { fixtureImages, fixturePhotos, placeholderSvg } from "../src/lib/fixture-images";
+import { fixtureImages, fixturePhotos } from "../src/lib/fixture-images";
 import { expiredByRoute, expiredOnRoute, pagePromotions } from "../src/lib/promotion";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { brokenLinks, builtPages, distDir, page, text } from "./html";
@@ -45,7 +46,7 @@ describe("built pages", () => {
     }
   });
 
-  it("have stand-in promotion images (fixture build only), so Lighthouse measures the LCP image", () => {
+  it("have stand-in promotion images (fixture build only), so Lighthouse measures the LCP image", async () => {
     const data = loadSiteData(FIXTURES_DIR);
     const paths = data.promotions.promotions.flatMap((p) => [p.images!.thumb!, p.images!.og!, ...p.images!.slides]);
     expect(paths.length).toBeGreaterThan(0);
@@ -53,7 +54,8 @@ describe("built pages", () => {
     expect(fixtureImages({ ...data, meta: { ...data.meta, fixture: false } })).toEqual([]);
     const slide = fixtureImages(data).find((i) => i.name === "slide_01")!;
     expect([slide.width, slide.height]).toEqual([1080, 1350]);
-    expect(placeholderSvg(slide)).toContain('width="1080" height="1350"');
+    const { width, height } = await sharp(join(distDir(), "img", "promos", slide.id, "slide_01.webp")).metadata();
+    expect([width, height]).toEqual([1080, 1350]);
   });
 
   it("have stand-in destination photos at every contract size (fixture build only)", () => {

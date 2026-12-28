@@ -15,7 +15,7 @@ import { expiredByRoute, expiryParts, pagePromotions } from "../src/lib/promotio
 import { routeLowPrices } from "../src/lib/routes";
 import { spotlight } from "../src/lib/spotlight";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
-import { builtPages, pageSource } from "./html";
+import { builtPages, page, pageSource } from "./html";
 import { traceableAmounts, untraceable } from "./trace";
 
 describe("traceability of prices", () => {
@@ -47,7 +47,7 @@ describe("traceability of prices", () => {
     const checked = new Map<string, number>();
     const problems: string[] = [];
     for (const path of builtPages()) {
-      const result = untraceable(pageSource(path), amounts);
+      const result = untraceable(page(path), amounts);
       checked.set(path, result.checked);
       problems.push(...result.problems.map((p) => `${path}: ${p}`));
     }

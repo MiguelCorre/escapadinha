@@ -16,7 +16,7 @@
     "audit:prices": "node scripts/audit-prices.mjs",
     "typecheck": "tsc -p tsconfig.functions.json && tsc -p tsconfig.typecheck.json",
     "test": "vitest run",
-    "lhci": "npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json"
+    "lhci": "npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.cjs"
   },
   "dependencies": {
     "@astrojs/mdx": "8.2.1",

@@ -34,7 +34,7 @@ export function pageSource(path: string, dir = distDir()): string {
 export function brokenLinks(dir: string): string[] {
   const broken: string[] = [];
   for (const path of builtPagesIn(dir)) {
-    const doc = parse(pageSource(path, dir), { comment: false });
+    const doc = page(path, dir);
     for (const a of doc.querySelectorAll("a[href^='/'], link[href^='/'], img[src^='/']")) {
       // The selected return trip lives in the query, the route is the static file.
       const target = (a.getAttribute("href") ?? a.getAttribute("src"))!.split(/[?#]/)[0];
@@ -45,8 +45,14 @@ export function brokenLinks(dir: string): string[] {
   return broken;
 }
 
-export function page(path: string): HTMLElement {
-  return parse(pageSource(path), { comment: false });
+const parsed = new Map<string, HTMLElement>();
+
+/** A built page, parsed once per test file: read it, never change it (`parse` your own copy). */
+export function page(path: string, dir = distDir()): HTMLElement {
+  const key = `${dir}\0${path}`;
+  let doc = parsed.get(key);
+  if (!doc) parsed.set(key, doc = parse(pageSource(path, dir), { comment: false }));
+  return doc;
 }
 
 /** Visible text with whitespace collapsed (no-break spaces kept). */

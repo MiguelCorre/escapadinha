@@ -5,6 +5,7 @@
 // never measures it, so a fixture build draws a placeholder at each path (the photo placeholder
 // gradient, from the tokens, generated with sharp: no binary in the repository). A build from real
 // data gets none of these routes: the cutover (#23) brings the real files.
+import sharp from "sharp";
 import type { SiteData } from "./contract";
 import { PHOTO_SIZE } from "./photos";
 import { TOKENS } from "./tokens";
@@ -53,8 +54,22 @@ export function fixturePhotos(data: SiteData): FixturePhoto[] {
   }));
 }
 
+const encoded = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
+/** The placeholder encoded at one size, once per build: every photo of a size is the same. */
+export function placeholder({ width, height }: Pick<FixtureImage, "width" | "height">, ext: FixtureImage["ext"]): Promise<Uint8Array<ArrayBuffer>> {
+  const key = `${width}x${height}.${ext}`;
+  let image = encoded.get(key);
+  if (!image) {
+    const drawn = sharp(Buffer.from(placeholderSvg({ width, height })));
+    image = (ext === "jpg" ? drawn.jpeg({ quality: 70 }) : drawn.webp({ quality: 60 })).toBuffer().then((b) => new Uint8Array(b));
+    encoded.set(key, image);
+  }
+  return image;
+}
+
 /** The placeholder's SVG: cobalt to photo scrim, like `.photo-placeholder`. */
-export function placeholderSvg({ width, height }: Pick<FixtureImage, "width" | "height">): string {
+function placeholderSvg({ width, height }: Pick<FixtureImage, "width" | "height">): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
     + `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">`
     + `<stop offset="0" stop-color="${TOKENS.themes.light.hero}"/><stop offset="1" stop-color="${TOKENS.photo.scrim}"/>`

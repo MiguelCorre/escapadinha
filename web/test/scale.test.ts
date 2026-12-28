@@ -1,52 +1,27 @@
 // The site at full size (#14 acceptance: ~300 route pages, 6 origin pages, ~150 destination pages
 // build within the build-time budget): a synthetic contract dataset the size of the real data
-// (test/synthetic-data.ts, 360 routes, 6 origins, 156 destinations, fixture data) is built once
-// into a temporary folder; the build time is measured and printed, and the pages are checked like
-// the fixture build: counts, dormant notice, months without enough data, internal links, prices.
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parse } from "node-html-parser";
+// (test/synthetic-data.ts, 360 routes, 6 origins, 156 destinations, fixture data), built with the
+// other test sites (build-site.ts, which times it). The pages are checked like the fixture build:
+// counts, dormant notice, months without enough data, internal links, prices.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, inject, it } from "vitest";
 import { cheapestTo } from "../src/lib/highlights";
 import { routeIndexable } from "../src/lib/indexable";
 import { MONTH_ROWS_SHOWN, pricesByMonth } from "../src/lib/months";
 import { loadSiteData } from "../src/lib/site-data";
-import { brokenLinks, builtPagesIn, pageSource, text } from "./html";
-import { AIRLINE_PAGE, writeSyntheticData, type Synthetic } from "./synthetic-data";
+import { brokenLinks, builtPagesIn, page, pageSource, text } from "./html";
+import { AIRLINE_PAGE, type Synthetic } from "./synthetic-data";
 import { traceableAmounts, untraceable } from "./trace";
 
-const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-/** Build-time budget for the full-size site (D30): ~5 s measured on Miguel's PC (~18 s cold). */
-export const BUILD_BUDGET_SECONDS = 120;
+/** Build-time budget for the full-size site (D30): ~10 s measured on Miguel's PC, with the other
+ * two test builds running (D115). */
+const BUILD_BUDGET_SECONDS = 60;
 
-let dataDir = "";
-let distDir = "";
-let synthetic: Synthetic;
-let seconds = 0;
+const { distDir, dataDir, seconds, data: made } = inject("scale");
+const synthetic: Synthetic = JSON.parse(readFileSync(made, "utf8"));
 
-beforeAll(() => {
-  dataDir = mkdtempSync(join(tmpdir(), "pn-scale-data-"));
-  distDir = mkdtempSync(join(tmpdir(), "pn-scale-dist-"));
-  synthetic = writeSyntheticData(dataDir);
-  const started = performance.now();
-  const result = spawnSync(
-    process.execPath,
-    [join(WEB_DIR, "node_modules/astro/bin/astro.mjs"), "build", "--outDir", distDir],
-    { cwd: WEB_DIR, encoding: "utf8", env: { ...process.env, SITE_DATA_DIR: dataDir, ASTRO_TELEMETRY_DISABLED: "1" } },
-  );
-  seconds = (performance.now() - started) / 1000;
-  if (result.status !== 0) throw new Error(`astro build failed:\n${result.stdout}\n${result.stderr}`);
-  console.info(`scale build: ${builtPagesIn(distDir).length} pages in ${seconds.toFixed(1)} s`);
-}, 600_000);
-
-afterAll(() => {
-  for (const dir of [dataDir, distDir]) if (dir) rmSync(dir, { recursive: true, force: true });
-});
-
-const doc = (path: string) => parse(pageSource(path, distDir), { comment: false });
+const doc = (path: string) => page(path, distDir);
 const noindex = (path: string) =>
   doc(path).querySelector('meta[name="robots"]')?.getAttribute("content")?.includes("noindex") ?? false;
 
@@ -307,7 +282,7 @@ describe("full-size build (synthetic data)", () => {
     const problems: string[] = [];
     let checked = 0;
     for (const path of builtPagesIn(distDir)) {
-      const result = untraceable(pageSource(path, distDir), amounts);
+      const result = untraceable(doc(path), amounts);
       checked += result.checked;
       problems.push(...result.problems.map((p) => `${path}: ${p}`));
     }
