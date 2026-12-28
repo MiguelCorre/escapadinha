@@ -145,7 +145,7 @@ async function buildSites(dir: string): Promise<void> {
 }
 
 export default async function setup(project: TestProject) {
-  const dir = await cachedSites(siteKey(), buildSites);
+  const dir = await cachedSites(siteKey, buildSites);
   const read = (file: string) => readFileSync(join(dir, file), "utf8");
   project.provide("distDir", join(dir, "dist"));
   project.provide("buildLog", read("dist.log"));

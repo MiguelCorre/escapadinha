@@ -31,6 +31,7 @@ Read `CLAUDE.md` before changing code: it holds the project rules, for every age
 - A test can pass here and fail on the Linux runner. There, pytest's workers inherit `COLUMNS=80` from the main process, and `COLUMNS=80 LINES=24 uv run pytest` shows the same failure here.
 - Two Astro builds at once need a different `ASTRO_CACHE_DIR` each, or one reads the other's half-written cache. The second must also start after the first logs "Synced content" (`web/test/build-site.ts` does both).
 - Web tests share one parsed document per page (`page()` in `web/test/html.ts`): read it, or copy the node before you change it. The `site` project runs without isolation, so a test must undo its global changes.
+- "a source changed while the test sites were built" means that: run `npm test` again. Restore a line you broke on purpose only after the tests end.
 - In a `browser` (jsdom) test, `new URL("..", import.meta.url)` is not a file URL. Use `fileURLToPath(import.meta.url)`.
 - `boto3.client()` is not thread-safe, the client is. Read `ctx.object_store` once before `in_threads`, and never the database inside it.
 - This PC is often busy with other programs. Compare CPU time, or repeat, before you call a change faster or slower.

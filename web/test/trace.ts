@@ -140,7 +140,7 @@ export function untraceable(page: string | HTMLElement, amounts: Amounts): { che
       if (spans.some((s) => s.element && s.start <= start && end <= s.end)) continue; // a child's
       check(m[0], el, `text of <${el.rawTagName}>`);
     }
-    return text;
+    return el.rawTagName === "br" ? "\n" : text;      // "1<br>86 €" is not 186 €
   };
   walk(root);
   return { checked, problems };

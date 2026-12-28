@@ -184,6 +184,17 @@ def test_a_runner_cuts_no_photo_twice_and_another_focus_is_another_cut(ctx, conn
     assert cuts == [10]
 
 
+@pytest.mark.parametrize("name, value", [
+    ("PHOTO_LARGE", (700, 875)), ("PHOTO_QUALITY", 60), ("PHOTO_CARD", (320, 400)),
+    ("PHOTO_WIDE", (640, 320)), ("PHOTO_SMALL", (96, 96))])
+def test_another_size_or_quality_is_another_cut(ctx, monkeypatch, name, value):  # noqa: F811
+    """D115: a kept cut is found by its name, so a setting that is not in it would never change."""
+    picture(ctx.photos_dir / "ROM.jpg")
+    before = pipeline.photo_sizes(ctx, rome(), 50)
+    monkeypatch.setattr(images, name, value)
+    assert pipeline.photo_sizes(ctx, rome(), 50) != before
+
+
 def test_a_store_that_refuses_a_photo_costs_time_and_not_the_site(ctx, conn, tmp_path, monkeypatch, caplog):  # noqa: F811
     """D115: what was cut can be cut again, so a failed upload never stops a build."""
     store = LocalObjectStore(tmp_path / "bucket")

@@ -590,7 +590,7 @@ def test_a_fresh_runners_full_path_downloads_each_slide_once_and_nothing_else(tm
 @respx.mock
 def test_the_next_runner_converts_no_slide_until_one_is_rendered_again(tmp_path, bucket, monkeypatch):
     """D115: the first build stores the converted images. The next empty runner downloads those,
-    never a slide. New slides in the same folder (D66) are other images."""
+    never a slide. New slides in the same folder (D66) and new settings are other images."""
     from escapadinha import site_data
     from escapadinha.website import astro, images
 
@@ -625,6 +625,9 @@ def test_the_next_runner_converts_no_slide_until_one_is_rendered_again(tmp_path,
     assert len(converted) == 1
     changed = {name.rsplit("/", 1)[1] for name, data in again.items() if data != files(tmp_path / "first")[name]}
     assert changed == {"slide_02.webp", "slide_02.jpg"}
+    monkeypatch.setattr(images, "PROMO_ENCODING", (*images.PROMO_ENCODING, "another quality"))
+    build("fourth")
+    assert len(converted) == 2
 
 
 @respx.mock

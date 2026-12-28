@@ -5321,7 +5321,7 @@ learned. Each part was profiled first. The old and the new output were then comp
 | Web suite, a source changed | 67 s | 19–24 s | PC |
 | Web suite, no source changed | 67 s | 8 s | PC |
 | Fixture build | 17 s | 9 s | PC |
-| `web.yml`, tests and Lighthouse | 8–10 min | 1–2 min | GitHub |
+| `web.yml`, tests and Lighthouse | 8–10 min | 2–3 min | GitHub |
 | `tests.yml` | 2.5–3 min | 1 min | GitHub |
 
 The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. The
@@ -5345,7 +5345,8 @@ seconds of each stage, and pull request #129 has the numbers.
   `yamlio.load` reads YAML with libyaml, in production too.
 - `web/vitest.config.ts`: the projects `unit`, `site` and `browser`. `web/test/build-site.ts`
   builds three sites side by side and `web/test/site-cache.ts` keeps them under a hash of
-  every file they read.
+  every file they read. The hash is taken again after the build: an edit in between would
+  store a site under the wrong name, and a later run would call a broken page good.
 - `web.yml`: the tests and Lighthouse are two jobs, and Lighthouse has four machines. One visit
   decides at 0.94, which is the limit plus the noise. Under it, `web/scripts/lhci.mjs` visits
   that page three times more, and the median must reach 0.90. The first two runs showed why. On a

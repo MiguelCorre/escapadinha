@@ -111,10 +111,11 @@ describe("traceability of prices", () => {
       <p data-deal="999">Desde 86 €</p>
       <p data-deal="397"><span>Habitual: 111,50&nbsp;€</span></p>
       <p>Por <b>99<span>&nbsp;€</span></b></p>
+      <p data-obs="71428">Voo 5<br>8 €</p>
     </body></html>`;
     const { checked, problems } = untraceable(bad, amounts);
-    expect(checked).toBe(5);
-    expect(problems).toHaveLength(4);
+    expect(checked).toBe(6);
+    expect(problems).toHaveLength(5);          // 71428 is 58 €: a line break is not nothing
   });
 
   it("checks JSON-LD prices too: a number, an amount of the block's own reference", () => {
