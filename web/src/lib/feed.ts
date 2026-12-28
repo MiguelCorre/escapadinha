@@ -7,7 +7,8 @@
 // (src/pages/promos/feed.xml.ts) only serves the string.
 import type { Origin, Promotion, SiteData } from "./contract";
 import { BRAND } from "./brand";
-import { baggageText, dayMonthYear, eur, flightTimes, fromPlace, lisbonTimestamp, nights } from "./format";
+import { dropPath } from "./drop-alert";
+import { airportLabel, baggageText, dayMonthYear, eur, flightTimes, fromPlace, lisbonTimestamp, nights } from "./format";
 import { pagePromotions, promotionView, type PromotionView } from "./promotion";
 
 export const FEED_PATH = "/promos/feed.xml";
@@ -88,14 +89,18 @@ export function dropEntries(data: SiteData, origin?: Origin): DropEntry[] {
     const carrier = data.labels.airlines[current.airline ?? ""] ?? "Ryanair";
     const price = eur(current.price);
     const dates = `${dayMonthYear(current.departure)} a ${dayMonthYear(current.return)}`;
-    const trip = [`${route.origin} → ${current.arrival_airport ?? route.destination}`,
+    const airport = current.arrival_airport;
+    const arrival = airportLabel(airport, data.labels.airports,
+      data.destinations.destinations.find((d) => d.code === route.destination));
+    const remote = airport && data.labels.airports[airport]?.remote ? "longe do centro" : "";
+    const trip = [`${route.origin} → ${arrival || route.destination}`, remote,
       dates, nights(current.nights), flightTimes(current.times)].filter(Boolean).join(" · ");
     const details = [carrier, "Direto", baggageText(current.baggage, true)].filter(Boolean).join(" · ");
     const referenceAt = drop.previous_seen_at ?? previous.fetched_at;
     return [{
       obs: current.obs, reference: previous.obs,
       id: `${base}${dropFeed().path}#obs-${current.obs}`,
-      url: `${base}${route.path}?descida=${current.obs}&anterior=${previous.obs}#descida`,
+      url: base + dropPath(route.path, current.obs, previous.obs),
       title: `${from} → ${route.city} · Baixou ${drop.percent}% para ${price} ida e volta`,
       updated: drop.seen_at,
       html: `<p>${esc(trip)}.</p><p>${esc(details)}.</p>`

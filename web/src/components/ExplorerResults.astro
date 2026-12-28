@@ -18,7 +18,12 @@ interface Props {
 const { heading, results, places, disclosure, status, alternatives } = Astro.props;
 ---
 <div data-cta class="mt-xl">
-  <h2 class="section-title">{heading}</h2>
+  {status !== undefined ? (
+    <div class="flex flex-wrap items-baseline justify-between gap-xs">
+      <h2 class="section-title" id="destinos-encontrados" tabindex="-1">{heading}</h2>
+      <a class="inline-flex min-h-11 items-center text-small font-semibold" href="#explorer" data-back-filters hidden>Editar filtros ↑</a>
+    </div>
+  ) : <h2 class="section-title">{heading}</h2>}
   {status !== undefined && (
     <p id="explorer-status" class="mt-2xs font-semibold" role="status" aria-live="polite">{status}</p>
   )}
@@ -29,6 +34,7 @@ const { heading, results, places, disclosure, status, alternatives } = Astro.pro
   )}
   {status !== undefined && (
     <div id="explorer-empty" hidden={results.length > 0} class="notice mt-md">
+      <button class="btn" type="submit" form="explorer" data-retry hidden>Tentar de novo</button>
       <button class="btn" hidden={!alternatives?.months} type="button" data-broaden>Incluir preços do calendário</button>
       <a class="inline-flex min-h-[44px] items-center px-md" data-nearby href={alternatives?.months ?? alternatives?.path ?? "/partidas/"}>
         {alternatives?.months ? "Ver os meses disponíveis" : "Ver destinos e outras formas de pesquisar"}

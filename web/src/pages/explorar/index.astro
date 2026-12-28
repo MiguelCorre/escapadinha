@@ -12,6 +12,7 @@ import TravelWindows from "../../components/TravelWindows.astro";
 import { BRAND } from "../../lib/brand";
 import { NO_FILTERS, explore, statusText } from "../../lib/explorer";
 import { breakItems, defaultOrigin, demandFor, islandConfig, months, placesFor, ponteItems } from "../../lib/explorer-data";
+import { jumpLabel } from "../../lib/explorer-nav";
 import { monthYear } from "../../lib/format";
 import { lisbonDay } from "../../lib/dates";
 import { hasMonthPrices } from "../../lib/months";
@@ -47,7 +48,7 @@ const alternatives = { path: initial.path, months: monthPages.find((o) => o.iata
     <style is:inline>#explorer, [data-broaden]{display:none}</style>
     <p class="notice mt-md">Os filtros precisam de JavaScript. Esta lista mostra a partida de {originName} sem filtros. Podes consultar os preços mês a mês nas páginas de <a href="/partidas/">partidas</a>.</p>
   </noscript>
-  <form id="explorer" class="card mt-lg grid grid-cols-2 items-end gap-x-sm gap-y-md p-md sm:gap-md sm:p-lg lg:grid-cols-4 [&>*]:min-w-0">
+  <form id="explorer" tabindex="-1" class="card mt-lg grid grid-cols-2 items-end gap-x-sm gap-y-md p-md sm:gap-md sm:p-lg lg:grid-cols-4 [&>*]:min-w-0">
     <div class="notice notice-warning col-span-full" data-old-search hidden>
       <p role="status"></p>
       <button type="button" class="btn mt-sm">Usar os filtros disponíveis</button>
@@ -86,47 +87,55 @@ const alternatives = { path: initial.path, months: monthPages.find((o) => o.iata
         <input name="noites_max" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="Noites, no máximo" placeholder="máx." class="field min-w-0 flex-1" />
       </div>
     </fieldset>
-    <details class="col-span-2 border-y border-rule py-2xs lg:col-span-4" data-travel-dates>
-      <summary class="cursor-pointer py-xs text-small font-semibold text-accent">Datas, horários, pontes{ferias.length > 0 ? " e férias escolares" : " e feriados"}</summary>
-      <div class="my-sm grid gap-sm sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
-        <label class="flex flex-col gap-2xs text-small font-semibold">Partida a partir de
-          <input class="field w-full min-w-0" name="ida" type="date" min={today} />
-        </label>
-        <label class="flex flex-col gap-2xs text-small font-semibold">Regresso até
-          <input class="field w-full min-w-0" name="volta" type="date" min={today} />
-        </label>
-        <label class="flex flex-col gap-2xs text-small font-semibold">Pontes e feriados
-          <select name="ponte" class="field">
-            <option value="">Todas as datas</option>
-            {pontes.map((p) => <option value={p.slug}>{p.label} ({p.range})</option>)}
-          </select>
-        </label>
-        {ferias.length > 0 && (
-          <label class="flex flex-col gap-2xs text-small font-semibold">Férias escolares
-            <select name="ferias" class="field">
+    <button type="button" class="more" data-more-filters aria-controls="mais-filtros" aria-expanded="false">
+      <Icon name="down" size={16} /><span>Mais filtros</span>
+    </button>
+    <div id="mais-filtros">
+      <details class="col-span-2 border-y border-rule py-2xs lg:col-span-4" data-travel-dates>
+        <summary class="cursor-pointer py-xs text-small font-semibold text-accent">Datas, horários, pontes{ferias.length > 0 ? " e férias escolares" : " e feriados"}</summary>
+        <div class="my-sm grid gap-sm sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
+          <label class="flex flex-col gap-2xs text-small font-semibold">Partida a partir de
+            <input class="field w-full min-w-0" name="ida" type="date" min={today} />
+          </label>
+          <label class="flex flex-col gap-2xs text-small font-semibold">Regresso até
+            <input class="field w-full min-w-0" name="volta" type="date" min={today} />
+          </label>
+          <label class="flex flex-col gap-2xs text-small font-semibold">Pontes e feriados
+            <select name="ponte" class="field">
               <option value="">Todas as datas</option>
-              {ferias.map((b) => <option value={b.slug}>{b.label} ({b.range})</option>)}
+              {pontes.map((p) => <option value={p.slug}>{p.label} ({p.range})</option>)}
             </select>
           </label>
-        )}
+          {ferias.length > 0 && (
+            <label class="flex flex-col gap-2xs text-small font-semibold">Férias escolares
+              <select name="ferias" class="field">
+                <option value="">Todas as datas</option>
+                {ferias.map((b) => <option value={b.slug}>{b.label} ({b.range})</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        <p class="mb-sm text-caption text-muted"><span data-window-rule>Nas pontes e nas férias escolares contam as viagens com partida a partir da véspera do primeiro dia livre e regresso até ao dia seguinte ao último.</span> Se também indicares datas, a ida e a volta têm de caber nos dois intervalos.</p>
+        <label class="check mb-sm">
+          <input name="sexta" type="checkbox" class="size-5 flex-none accent-accent" />
+          <span><strong>De sexta a domingo</strong> <span class="text-muted">· Duas noites. Partida na sexta a partir das 17h e voo de volta no domingo a partir das 16h. Só voos com as duas horas indicadas.</span></span>
+        </label>
+      </details>
+      <div class="col-span-2 flex flex-wrap gap-x-xl lg:col-span-3">
+        <label class="check"><input name="diretos" type="checkbox" class="size-5 flex-none accent-accent" /> Só voos diretos</label>
+        <label class="check"><input name="fim_de_semana" type="checkbox" class="size-5 flex-none accent-accent" /> <span>Só fins de semana <span class="text-muted">(partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)</span></span></label>
       </div>
-      <p class="mb-sm text-caption text-muted"><span data-window-rule>Nas pontes e nas férias escolares contam as viagens com partida a partir da véspera do primeiro dia livre e regresso até ao dia seguinte ao último.</span> Se também indicares datas, a ida e a volta têm de caber nos dois intervalos.</p>
-      <label class="check mb-sm">
-        <input name="sexta" type="checkbox" class="size-5 flex-none accent-accent" />
-        <span><strong>De sexta a domingo</strong> <span class="text-muted">· Duas noites. Partida na sexta a partir das 17h e voo de volta no domingo a partir das 16h. Só voos com as duas horas indicadas.</span></span>
+      <label class="col-span-2 flex flex-col gap-2xs text-small font-semibold lg:col-span-1">Ordenar por
+        <select class="field" name="ordem">
+          <option value="preco">Preço mais baixo</option>
+          <option value="data">Data de partida</option>
+          <option value="desconto">Maior desconto</option>
+        </select>
       </label>
-    </details>
-    <div class="col-span-2 flex flex-wrap gap-x-xl lg:col-span-3">
-      <label class="check"><input name="diretos" type="checkbox" class="size-5 flex-none accent-accent" /> Só voos diretos</label>
-      <label class="check"><input name="fim_de_semana" type="checkbox" class="size-5 flex-none accent-accent" /> <span>Só fins de semana <span class="text-muted">(partida sexta ou sábado, regresso domingo ou segunda, até 3 noites)</span></span></label>
     </div>
-    <label class="col-span-2 flex flex-col gap-2xs text-small font-semibold lg:col-span-1">Ordenar por
-      <select class="field" name="ordem">
-        <option value="preco">Preço mais baixo</option>
-        <option value="data">Data de partida</option>
-        <option value="desconto">Maior desconto</option>
-      </select>
-    </label>
+    <button class="btn results-jump" type="submit" data-results-jump aria-controls="explorer-results">
+      {jumpLabel(results.length)}
+    </button>
   </form>
 
   <ExplorerResults heading="Destinos" results={results} places={placesFor(data, origin)} disclosure={data.labels.disclosure.site}
@@ -164,6 +173,22 @@ const alternatives = { path: initial.path, months: monthPages.find((o) => o.iata
 </script>
 
 <style>
+  #mais-filtros { display: contents; }
+  .more, .results-jump { display: none; }
+  @media (width < 48rem) {
+    .more, .results-jump {
+      display: flex; align-items: center; justify-content: center; min-height: 2.875rem;
+      padding: 0.5rem 0.375rem; gap: 0.375rem; line-height: 1.25; font-weight: 650;
+      font-size: 0.9375rem; border-radius: var(--radius-md);
+    }
+    .more { color: var(--pn-accent); border: 1px solid var(--pn-rule); }
+    .more[aria-expanded="false"] + #mais-filtros { display: none; }
+    .more[aria-expanded="true"], .more[aria-expanded="true"] ~ .results-jump { grid-column: 1 / -1; }
+    .more[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
+    /* Switch foreground and background together when results arrive. */
+    .results-jump { transition: none; }
+    .results-jump:disabled { background: var(--pn-bg); color: var(--pn-muted); cursor: default; }
+  }
   .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--pn-rule); padding-bottom: 1rem; }
   .scope { display: flex; margin: 0; padding: 0.25rem; background: var(--pn-bg); border-radius: var(--radius-md); }
   .scope label, .action { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }

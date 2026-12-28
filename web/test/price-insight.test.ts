@@ -32,8 +32,8 @@ describe("price verdict", () => {
     const route = { months: [{ ...MONTH, month: "2026-11", typical_low: 50 }, MONTH] };
     expect(monthOf(route, "2026-12-12")).toBe(MONTH);
     expect(monthOf(route, "2027-01-03")).toBeUndefined();
-    expect(priceInsight(85, route, "2026-12-12", DET)).toEqual({ verdict: "baixo", month: "2026-12", typicalLow: 100 });
-    expect(priceInsight(85, route, "2026-11-12", DET)).toEqual({ verdict: "alto", month: "2026-11", typicalLow: 50 });
+    expect(priceInsight(85, route, "2026-12-12", DET)).toEqual({ verdict: "baixo", month: "2026-12", typicalLow: 100, days: 7 });
+    expect(priceInsight(85, route, "2026-11-12", DET)).toEqual({ verdict: "alto", month: "2026-11", typicalLow: 50, days: 7 });
     expect(priceInsight(85, route, "2027-01-03", DET)).toBeNull();
   });
 

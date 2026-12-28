@@ -12,7 +12,7 @@ import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, page, text } from "./html";
 
 const data = loadSiteData(FIXTURES_DIR);
-const DISCLOSURE = "Publicidade: os botões de reserva são links de afiliado.";
+const DISCLOSURE = "Publicidade: podemos receber uma comissão se reservares através das ligações de afiliado";
 
 describe("page set", () => {
   it("has a page at every route, origin and destination path of the contract", () => {
@@ -66,7 +66,7 @@ describe("price verdict on route pages (D58)", () => {
     // LIS-PAR: 88 € departing in November, typical low 96 € (high confidence): between the bands.
     const v = page("/voos/lisboa-paris/").querySelector("[data-verdict]")!;
     expect(v.getAttribute("data-verdict")).toBe("habitual");
-    expect(text(v)).toBe("Preço habitual para novembro · mínimo habitual 96 €, comparado com o mínimo habitual que medimos nesta rota para esse mês");
+    expect(text(v)).toBe("Preço habitual para novembro · mínimo habitual 96 €, com base em 21 dias de registos nesta rota");
     expect(text(v.querySelector('[data-route="LIS-PAR"]')!)).toBe("96 €");
     // LIS-FNC: 40 € in December against 55,50 € (medium): the low-price rule.
     const low = page("/voos/lisboa-madeira/").querySelector("[data-verdict]")!;
@@ -198,7 +198,9 @@ describe("destination hub", () => {
     expect(lis.querySelector('a[href="/partidas/lisboa/"]')).not.toBeNull();
     const best = lis.querySelector("[data-best-months]")!;
     expect(best.getAttribute("data-route")).toBe("LIS-PAR");
-    expect(text(best)).toMatch(/novembro de 2026.*96 €.*dezembro de 2026.*106 €/);
+    // At the November export only December is a full upcoming month with data.
+    expect(text(best)).toBe("dezembro de 2026 106 €");
+    expect(text(lis)).toContain("Mínimo habitual");
     // By the cheapest price found now (OPO 49 €, LIS 88 €), then demand (D45), then the
     // contract's origin order.
     expect(doc().querySelectorAll("main [data-origin]").map((e) => e.getAttribute("data-origin")))

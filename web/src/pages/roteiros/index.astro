@@ -3,7 +3,7 @@
 // search engines while it is empty.
 import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
-import ContentList from "../../components/ContentList.astro";
+import ReadingFinder from "../../components/ReadingFinder.astro";
 import { itineraries } from "../../collections";
 import { BRAND } from "../../lib/brand";
 import { itineraryItem } from "../../lib/content-list";
@@ -22,7 +22,7 @@ const items = (await itineraries()).map((e) => itineraryItem(data, e));
   </header>
   <section class="mt-xl" aria-label="Roteiros">
     {items.length
-      ? <ContentList items={items} />
+      ? <ReadingFinder items={items} kind="roteiros" />
       : <p class="notice max-w-measure">Ainda não há roteiros publicados.</p>}
   </section>
 </Base>

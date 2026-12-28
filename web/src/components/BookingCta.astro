@@ -5,11 +5,12 @@ import type { Cta } from "../lib/cta";
 
 interface Props {
   cta: Cta;
+  departure: string;
 }
 
-const { cta } = Astro.props;
+const { cta, departure } = Astro.props;
 ---
-<div data-cta class="mt-md">
+<div data-cta data-book-before={departure} class="mt-md">
   <a class="btn w-full text-lead" href={cta.href} rel={cta.rel} target="_blank">{cta.text} →</a>
   <p class="mt-xs text-small text-muted">{cta.note}</p>
   <p class="mt-2xs text-small text-muted">{cta.disclosure}</p>

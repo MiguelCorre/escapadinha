@@ -15,6 +15,7 @@ import DestinationPhoto from "../../components/DestinationPhoto.astro";
 import PromotionGrid from "../../components/PromotionGrid.astro";
 import StayLink from "../../components/StayLink.astro";
 import TripPlanning from "../../components/TripPlanning.astro";
+import BagLink from "../../components/BagLink.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import PriceBlock from "../../components/PriceBlock.astro";
 import PriceVerdict from "../../components/PriceVerdict.astro";
@@ -22,11 +23,12 @@ import TripDates from "../../components/TripDates.astro";
 import type { Promotion } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
 import { bookingCta } from "../../lib/cta";
-import { atPlace, eur, publishedText } from "../../lib/format";
+import { atPlace, capitalized, eur, lisbonTimestamp, publishedText } from "../../lib/format";
 import { otherPromotions } from "../../lib/highlights";
 import { photoOf } from "../../lib/photos";
 import { airportLabel, pagePromotions, promotionDates, promotionView } from "../../lib/promotion";
 import { bestMonths, routeLowPrices } from "../../lib/routes";
+import { lisbonDay } from "../../lib/dates";
 import { promotionLd } from "../../lib/structured-data";
 
 export const getStaticPaths = (() => {
@@ -50,6 +52,8 @@ const dates = promotion.live ? promotionDates(data, promotion).map((d) => ({
   item: d, view: promotionView(data, d),
   cta: bookingCta(d.booking_link, d.live, data.labels, d.link_kind ?? "partner", d.seller ?? null),
 })) : [];
+// A date can come from a different seller or even a different airport from the lead.
+const partnerDates = dates.some(({ item, cta }) => cta && item.link_kind !== "airline");
 const linkKind = promotion.link_kind ?? "partner";
 const cta = bookingCta(promotion.booking_link, promotion.live, data.labels, linkKind, promotion.seller ?? null);
 // D47: the same trip's newest price at every other source, each on its observation.
@@ -61,13 +65,14 @@ const arrival = airportLabel(view);
 const photo = photoOf(data, promotion.route.split("-")[1]);
 // The route behind it (D46): its cheapest months and its page, where every day's price is traced.
 const route = data.routes.routes.find((r) => r.key === promotion.offer.route) ?? null;
-const months = route ? bestMonths(route).map((m) => m.label) : [];
+const months = route ? bestMonths(route, lisbonDay(data.meta.generated_at).slice(0, 7)).map((m) => m.label) : [];
 const monthsText = months.length < 2 ? months.join("") : `${months.slice(0, -1).join(", ")} e ${months.at(-1)}`;
 // D67: the route's other low prices while the promotion is live (never the dates the promotion
 // lists itself; an expired page has no booking link, so none there), and the other promotions.
 const origin = route ? data.origins.origins.find((o) => o.iata === route.origin) ?? null : null;
 const destination = route ? data.destinations.destinations.find((d) => d.code === route.destination) ?? null : null;
-const promoted = new Set(data.promotions.promotions.filter((p) => p.live && p.route === promotion.route).map((p) => p.offer.obs));
+const promoted = new Set(data.promotions.promotions.filter((p) => p.live && p.route === promotion.route)
+  .flatMap((p) => p.latest ? [p.offer.obs, p.latest.obs] : [p.offer.obs]));
 const moreDates = promotion.live && route ? routeLowPrices(data, route, promoted) : [];
 const others = otherPromotions(data, promotion).map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
 const routeName = route && origin
@@ -99,7 +104,7 @@ const trip = promotionLd(data, promotion, view, description);
     hrefs={{ "/": "/#promocoes" }} />
 
   <article data-deal={view.id} class="mt-sm grid gap-lg md:mt-lg md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-2xl">
-    <DestinationPhoto photo={photo} alt={`Fotografia de ${view.city}`} eager credit
+    <DestinationPhoto photo={photo} alt={`Fotografia de ${view.city}`} eager mobileCover credit
       class={`aspect-[2/1] rounded-lg sm:aspect-[5/2] md:sticky md:top-[6.5rem] md:aspect-[4/5] md:self-start${view.live ? "" : " photo-past"}`} />
 
     <div class="min-w-0">
@@ -110,8 +115,10 @@ const trip = promotionLd(data, promotion, view, description);
       )}
 
       {!view.live && (
-        <div class="notice notice-expired mt-lg text-ink" data-expired data-obs={view.expiredObs ?? undefined}>
-          <p><strong>Expirada.</strong> Esta promoção já expirou{view.expiredReason ? `: ${view.expiredReason}` : ""}. Fica aqui como registo, sem ligação de reserva. Vê as <a href="/#promocoes">promoções ativas</a>.</p>
+        <div class="notice notice-expired mt-lg text-ink" data-expired>
+          <p><strong>Expirada.</strong> {view.expiredReason && <>{view.expiredReason.map((part, i) => (
+            part.obs ? <span data-obs={part.obs}>{part.text}</span> : i === 0 ? capitalized(part.text) : part.text
+          ))}. </>}Fica aqui como registo, sem ligação de reserva. Vê as <a href="/#promocoes">promoções ativas</a>.</p>
         </div>
       )}
 
@@ -124,7 +131,7 @@ const trip = promotionLd(data, promotion, view, description);
           <PriceVerdict price={view.priceEur} route={route}
             departure={promotion.offer.departure} det={data.meta.detector} />
         )}
-        {cta && <div data-cta-early><BookingCta cta={cta} /></div>}
+        {cta && <div data-cta-early><BookingCta cta={cta} departure={promotion.offer.departure} /></div>}
       </div>
 
       {view.remote && view.arrivalName && (
@@ -151,7 +158,7 @@ const trip = promotionLd(data, promotion, view, description);
         )}
         {view.baggage && (
           <div class="fact">
-            <dt>Bagagem</dt><dd>{view.baggage}</dd>
+            <dt>Bagagem</dt><dd>{view.baggage}{view.live && <div><BagLink airline={promotion.offer.airline} /></div>}</dd>
           </div>
         )}
         {arrival && (
@@ -164,14 +171,15 @@ const trip = promotionLd(data, promotion, view, description);
             <dt>Preço habitual em {view.month}</dt><dd class="num">{view.typicalLow}</dd>
           </div>
         )}
-        {monthsText && route && (
+        {months.length >= 2 && route && (
           <div class="fact">
             <dt>Melhores meses</dt><dd>{monthsText} · <a href={route.path} class="underline">todos os preços da rota</a></dd>
           </div>
         )}
         {alsoSeen.map((a) => (
           <div class="fact" data-also-seen={a.source}>
-            <dt>Também visto</dt><dd>{a.label} · <span class="num" data-obs={a.obs}>{eur(a.eur)}</span></dd>
+            <dt>Também visto</dt><dd>{a.label} · <span class="num" data-obs={a.obs}>{eur(a.eur)}</span>
+              {a.seen_at && <time datetime={a.seen_at}> · {lisbonTimestamp(a.seen_at)}</time>}</dd>
           </div>
         ))}
         <div class="fact">
@@ -185,15 +193,15 @@ const trip = promotionLd(data, promotion, view, description);
       </dl>
       <p class="mt-xs text-small text-muted">O preço habitual é o mínimo típico da rota para o mês de partida. As horas são de Lisboa.</p>
 
-      {cta && <div class="md:hidden"><BookingCta cta={cta} /></div>}
+      {cta && <div class="md:hidden"><BookingCta cta={cta} departure={promotion.offer.departure} /></div>}
 
       {view.live && (
         <section class="mt-xl" aria-labelledby="como-reservar">
           <h2 id="como-reservar" class="font-display text-title">Como reservar</h2>
           <ol class="steps mt-sm">
             <li>Carrega em <strong>{cta?.text ?? "Reservar"}</strong>: abre {opens} já com estas datas.</li>
-            <li>Confirma o preço final antes de pagar. Mala de porão, lugar marcado e seguro são extras.</li>
-            <li>Os lugares a este preço são poucos: o preço foi encontrado a <span class="num" data-found-at={view.foundAtUtc ?? undefined}>{view.foundOn ?? "—"}</span> e verificado por nós a <span class="num">{view.checkedAt}</span>; pode mudar a qualquer momento, e esta página expira quando mudar.{outcomes && <> <span data-outcomes>{publishedText(outcomes.approved_n, outcomes.still_valid_pct, outcomes.hours)}</span></>}</li>
+            <li>Confirma o preço final para todas as pessoas, com as malas e os lugares que queres.</li>
+            <li>O preço foi encontrado a <span class="num" data-found-at={view.foundAtUtc ?? undefined}>{view.foundOn ?? "—"}</span> e verificado na fonte a <span class="num">{view.checkedAt}</span>. A disponibilidade só se confirma na reserva.{outcomes && <> <span data-outcomes>{publishedText(outcomes.approved_n, outcomes.still_valid_pct, outcomes.hours)}</span></>}</li>
           </ol>
         </section>
       )}
@@ -201,20 +209,26 @@ const trip = promotionLd(data, promotion, view, description);
       {dates.length > 1 && (
         <section class="mt-xl" aria-labelledby="titulo-datas" data-dates>
           <h2 id="titulo-datas" class="font-display text-title">Datas em promoção</h2>
-          <p class="mt-xs text-small text-muted">Todas as datas desta rota ainda a preço de promoção, cada uma verificada por nós. A mais barata está no topo.</p>
+          <p class="mt-xs text-small text-muted">Datas para as quais a fonte ainda indicava um preço de promoção na última verificação. A mais barata está no topo.</p>
           <ul class="rows mt-xs">
             {dates.map(({ item, view: dv, cta: dc }) => (
               <li class="flex flex-wrap items-baseline justify-between gap-x-md gap-y-2xs py-sm" data-deal={item.id}>
-                <span class="num font-semibold"><TripDates dates={dv.dates} nights={dv.nights} /></span>
+                <span>
+                  <span class="num font-semibold"><TripDates dates={dv.dates} nights={dv.nights} /></span>
+                  {airportLabel(dv) && <span class="block text-small text-muted">Aeroporto de chegada · {airportLabel(dv)}</span>}
+                </span>
                 <span class="flex flex-wrap items-baseline gap-x-md gap-y-2xs">
                   {dv.baggage && <span class="text-small text-muted">{dv.baggage}</span>}
                   <span class="num text-figure" data-obs={dv.obs}>{dv.price.text}</span>
-                  {dc && <a href={dc.href} rel={dc.rel} target="_blank" class="inline-flex min-h-[44px] items-center font-semibold md:min-h-7">{dc.text}</a>}
+                  {dc && <a href={dc.href} data-book-before={item.offer.departure} rel={dc.rel} target="_blank" class="inline-flex min-h-[44px] items-center font-semibold md:min-h-7">
+                    {item.link_kind === "airline" ? `Ver na ${item.seller ?? "companhia"}` : "Ver no Aviasales"}
+                  </a>}
                 </span>
+                {dc && item.link_kind === "airline" && <span class="w-full text-small text-muted">{dc.disclosure}</span>}
               </li>
             ))}
           </ul>
-          {dates[0].cta && <p class="notice mt-sm text-muted">{dates[0].cta.disclosure}</p>}
+          {partnerDates && <p class="notice mt-sm text-muted">{data.labels.disclosure.site}</p>}
         </section>
       )}
 

@@ -57,10 +57,11 @@ export interface BestMonth {
   typicalLow: string;
 }
 
-/** The months with the lowest typical low, cheapest first (ties: the earlier month). */
-export function bestMonths(route: Route, limit = BEST_MONTHS): BestMonth[] {
+/** Upcoming full months with a mature typical low. Keep old months on the historical
+ * route chart only. A partial current month no longer has all its dates to choose from. */
+export function bestMonths(route: Route, afterMonth: string, limit = BEST_MONTHS): BestMonth[] {
   return route.months
-    .filter((m) => m.typical_low != null)
+    .filter((m) => m.month > afterMonth && m.typical_low != null && m.confidence !== "low")
     .sort((a, b) => a.typical_low! - b.typical_low! || a.month.localeCompare(b.month))
     .slice(0, limit)
     .map((m) => ({ month: m.month, label: monthYear(m.month), typicalLow: eur(m.typical_low!) }));

@@ -9,8 +9,11 @@ import type { Route } from "../lib/contract";
 import { AIRLINE_REL, CTA_REL, airlineLink, bookingLink } from "../lib/cta";
 import { WEEKDAYS, WEEKDAYS_SHORT, airportLabel, nights, flightTimes, foundAt, baggageText, stopsText } from "../lib/format";
 import Arrival from "./Arrival.astro";
+import BudgetButtons from "./BudgetButtons.astro";
 import { daysBetween } from "../lib/dates";
 import { calendarMonths } from "../lib/routes";
+import { alternativeWeeks } from "../lib/alternative-week";
+import { calendarTripHtml } from "../lib/trip-dates";
 import { transportId, transportTo } from "../lib/airport-transport";
 
 interface Props {
@@ -19,6 +22,7 @@ interface Props {
 
 const { route } = Astro.props;
 const months = calendarMonths(route);
+const alternatives = alternativeWeeks(route.calendar);
 const airlineText = "Ver estas datas na Ryanair →";
 const partnerText = "Pesquisar estas datas no Aviasales →";
 const transferText = "Transportes à chegada";
@@ -45,6 +49,13 @@ const info = new Map(route.calendar.map((o) => {
 </p>
 {months.length > 0 && (
   <noscript><p class="notice mt-sm">Sem JavaScript, a seleção inicial mostra o preço mais baixo de cada mês. Confirma a ida e a volta na lista de datas antes de abrires a página da companhia.</p></noscript>
+)}
+{alternatives.size > 0 && (
+  <p class="mt-sm max-w-measure text-small" data-week-help hidden>
+    <strong>Datas flexíveis?</strong> Escolhe a partida que preferes. Se encontrarmos
+    uma <a href="/sobre/#outra-semana">semana mais barata com os mesmos horários</a>,
+    podes comparar as duas viagens.
+  </p>
 )}
 {months.length > 0 && <div data-calendar data-route={route.key} class="mt-lg grid gap-md md:grid-cols-2 md:gap-lg">
   {months.map((m) => {
@@ -78,6 +89,9 @@ const info = new Map(route.calendar.map((o) => {
                   <input type="radio" name={`data-${m.month}`} class="sr-only" checked={cell.price.obs === first.obs} disabled
                     data-summary={summary(cell.price)} data-value={cell.price.text} data-id={cell.price.obs}
                     data-dep={cell.date} data-ret={info.get(cell.price.obs)!.ret}
+                    data-fare={info.get(cell.price.obs)!.price} data-arrival={info.get(cell.price.obs)!.arrival_airport}
+                    data-week-id={alternatives.get(cell.price.obs)?.obs}
+                    data-week-percent={alternatives.get(cell.price.obs)?.percent}
                     data-transfer-ref={info.get(cell.price.obs)!.transfer}
                     data-more={info.get(cell.price.obs)!.details} data-airline-link={info.get(cell.price.obs)!.link?.href}
                     data-partner-link={info.get(cell.price.obs)!.partner?.href}
@@ -94,8 +108,11 @@ const info = new Map(route.calendar.map((o) => {
         ))}
       </tbody>
     </table>
+    <p class="mt-sm text-small text-muted" role="status" data-past-choice hidden>
+      A data de partida já chegou. Escolhe uma data futura para veres preços.
+    </p>
     <output class="calendar-selection" aria-live="polite" aria-atomic="true">
-      <span data-trip>{summary(first)}</span>
+      <span data-trip set:html={calendarTripHtml(initial.dep, initial.ret)}></span>
       <strong class="num" data-obs={first.obs}>{first.text}</strong>
       <span class="text-small text-muted" data-more>{initial.details}</span>
     </output>
@@ -122,11 +139,26 @@ const info = new Map(route.calendar.map((o) => {
         {initial.transfer && <a data-transfer-link href={initial.transfer}>{transferText}</a>}
       </div>
     )}
+    <BudgetButtons origin={route.origin} />
+    {offers.some(p => alternatives.has(p.obs)) && (
+      <div class="week-choice mt-sm rounded-md p-sm text-small" data-week-choice data-origin={route.origin} hidden>
+        <p class="flex flex-wrap items-baseline justify-between gap-xs text-accent" aria-live="polite" aria-atomic="true">
+          <strong data-week-label></strong>
+          <strong class="num text-lead" data-week-price></strong>
+        </p>
+        <p class="mt-2xs" data-week-dates></p>
+        <p class="mt-2xs text-caption text-muted">Mesma companhia, aeroporto, horários e bagagem. A estadia tem a mesma duração.</p>
+        <div class="mt-xs flex flex-wrap items-center gap-x-md font-semibold">
+          <span class="[&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center" data-week-link data-label="Ver no calendário →"></span>
+          <button type="button" class="min-h-11 text-accent hover:underline" hidden data-budget-pair>Comparar custos</button>
+        </div>
+      </div>
+    )}
     <details class="mt-md text-small" data-day-list>
       <summary>Ver todas as datas de ida e volta</summary>
       <ul class="rows">{offers.map((price) => (
         <li class="py-xs" data-obs={price.obs}>
-          {summary(price)} · {price.text}
+          <Fragment set:html={calendarTripHtml(info.get(price.obs)!.dep, info.get(price.obs)!.ret)} /> · {price.text}
           {info.get(price.obs)?.times && <span class="num block text-muted">{flightTimes(info.get(price.obs)?.times)}</span>}
           <Arrival code={info.get(price.obs)?.arrival_airport} destination={route.destination} />
         </li>
@@ -137,97 +169,17 @@ const info = new Map(route.calendar.map((o) => {
 </div>}
 
 <script>
-  import { calendarPath } from "../lib/calendar-path";
-  // Mixed months can start with a partner fare and later select a direct one.
-  // Keep the link out of the DOM whenever this choice has no applicable URL.
-  function setLink(slot: HTMLElement | null, href: string | undefined) {
-    if (!slot) return;
-    slot.hidden = !href;
-    let link = slot.querySelector("a");
-    if (!href) {
-      link?.remove();
-      return;
-    }
-    if (!link) {
-      link = document.createElement("a");
-      link.textContent = slot.dataset.label!;
-      if (slot.dataset.rel) {
-        link.target = "_blank";
-        link.rel = slot.dataset.rel;
-      } else link.setAttribute("data-transfer-link", "");
-      slot.prepend(link);
-    }
-    link.href = href;
-  }
-  const query = new URLSearchParams(location.search);
-  const dep = query.get("ida");
-  const ret = query.get("volta");
-  const requested = dep !== null || ret !== null;
-  const match = query.getAll("ida").length === 1 && query.getAll("volta").length === 1
-    && Array.from(document.querySelectorAll<HTMLInputElement>(".calendar-month input"))
-    .find((o) => o.dataset.dep === dep && o.dataset.ret === ret);
-  const unavailable = requested && !match;
-  const notice = document.querySelector<HTMLElement>("[data-trip-unavailable]")!;
-  const cheapest = document.querySelector<HTMLElement>("[data-cheapest]");
-  for (const month of document.querySelectorAll<HTMLElement>(".calendar-month")) {
-    const output = month.querySelector("output")!;
-    const details = month.querySelector("output [data-trip]")!;
-    const more = month.querySelector("output [data-more]")!;
-    const price = month.querySelector<HTMLElement>("output strong")!;
-    const seller = month.querySelector<HTMLElement>("[data-airline]");
-    const partner = month.querySelector<HTMLElement>("[data-partner-choice]");
-    const search = month.querySelector<HTMLElement>("[data-calendar-search]");
-    const transfer = month.querySelector<HTMLElement>("[data-transfer-choice]");
-    for (const input of month.querySelectorAll<HTMLInputElement>("input")) {
-      input.disabled = false;
-      if (unavailable) input.checked = false;
-      if (match === input) input.checked = true;
-    }
-    function update(event?: Event) {
-      const option = month.querySelector<HTMLInputElement>("input:checked");
-      output.hidden = !option;
-      setLink(transfer, option?.dataset.transferRef);
-      setLink(seller, option?.dataset.airlineLink);
-      setLink(partner, option?.dataset.partnerLink);
-      if (search) search.hidden = !option || !!option.dataset.airlineLink || !!option.dataset.partnerLink;
-      if (!option) return;
-      details.textContent = option.dataset.summary!;
-      more.textContent = option.dataset.more ?? "";
-      price.dataset.obs = option.dataset.id!;
-      price.textContent = option.dataset.value!;
-      if (event) {
-        notice.hidden = true;
-        if (cheapest) cheapest.hidden = false;
-        history.replaceState(null, "", calendarPath(location.pathname,
-          { dep: option.dataset.dep!, ret: option.dataset.ret! }));
-      }
-    }
-    month.addEventListener("change", update);
-    update();
-    month.querySelector<HTMLElement>("[data-day-list]")!.hidden = true;
-  }
-  if (unavailable) {
-    notice.hidden = false;
-    if (cheapest) cheapest.hidden = true;
-    // Keep the requested dates on refresh. Replace only the obsolete scroll target.
-    const url = new URL(location.href);
-    url.hash = notice.id;
-    history.replaceState(null, "", url);
-    notice.focus({ preventScroll: true });
-    notice.scrollIntoView({ block: "start" });
-  } else if (match) {
-    const month = match.closest<HTMLElement>(".calendar-month")!;
-    const target = document.getElementById(location.hash.slice(1));
-    if (target !== month && !target?.hasAttribute("data-transport") && target?.id !== "titulo-pesquisa") {
-      history.replaceState(null, "", calendarPath(location.pathname, { dep: dep!, ret: ret! }));
-      month.scrollIntoView({ block: "start" });
-    }
-  }
+  import { setupCalendar } from "../lib/calendar-choice";
+  setupCalendar();
 </script>
 
 <style>
+  .week-choice { background: color-mix(in srgb, var(--pn-accent) 6%, var(--pn-surface)); }
   .calendar-month:target { outline: 2px solid var(--pn-accent); outline-offset: 3px; }
   .calendar-month td { padding: 0; vertical-align: middle; }
+  .calendar-month td:has([data-past]) { background: transparent; color: var(--pn-muted); }
+  .price-choice:has([data-past]) { cursor: default; }
+  .price-choice:has([data-past]) .calendar-price { display: none; }
   .price-choice { position: relative; display: grid; align-content: center; min-height: 3rem; padding-block: 0.25rem; border-radius: var(--radius-sm); container-type: inline-size; }
   .price-choice:has(:enabled) { cursor: pointer; }
   .price-choice:is(:hover, :has(:checked)) { outline: 2px solid var(--pn-accent); outline-offset: -2px; }

@@ -2,7 +2,8 @@
 // Every tip that passed the review gate (D33), most recently checked first. Kept out of search
 // engines while it is empty.
 import Base from "../../layouts/Base.astro";
-import ContentList from "../../components/ContentList.astro";
+import ReadingFinder from "../../components/ReadingFinder.astro";
+import TripBudget from "../../components/TripBudget.astro";
 import { tips } from "../../collections";
 import { BRAND } from "../../lib/brand";
 import { tipItem } from "../../lib/content-list";
@@ -19,9 +20,10 @@ const items = (await tips()).map(tipItem);
     <h1 class="page-title">Dicas</h1>
     <p class="mt-md text-lead text-muted">Hábitos e regras que fazem diferença no preço e na viagem. Cada dica diz quando os factos foram verificados e liga às fontes oficiais.</p>
   </header>
+  <div class="mt-xl"><TripBudget /></div>
   <section class="mt-xl" aria-label="Dicas">
     {items.length
-      ? <ContentList items={items} />
+      ? <ReadingFinder items={items} kind="dicas" />
       : <p class="notice max-w-measure">Ainda não há dicas publicadas.</p>}
   </section>
 </Base>

@@ -37,7 +37,7 @@ const general = dropFeed();
           <p class="total" data-feed-count>{live > 0
             ? `Agora o feed tem ${count(live, "promoção ativa", "promoções ativas")}.`
             : "Ainda não há promoções ativas."}</p>
-          <code class="address select-all" data-feed-address>{base + FEED_PATH}</code>
+          <code class="address select-all" data-feed-address>{base}<wbr />{FEED_PATH}</code>
           <a class="open" href={FEED_PATH} data-feed-open>{FEED_LINK_TEXT} <Icon name="arrow" size={16} /></a>
         </section>
         <section class="card feed" aria-labelledby="descidas">
@@ -46,7 +46,7 @@ const general = dropFeed();
           <p class="total" data-drop-count>{drops > 0
             ? `${count(drops, "descida recente", "descidas recentes")} na última atualização.`
             : "Ainda não há descidas recentes."}</p>
-          <code class="address select-all" data-drop-address>{base + general.path}</code>
+          <code class="address select-all" data-drop-address>{base}<wbr />{general.path}</code>
           <a class="open" href={general.path} data-drop-open>Feed das descidas (Atom) <Icon name="arrow" size={16} /></a>
         </section>
       </div>
@@ -69,8 +69,8 @@ const general = dropFeed();
         {data.origins.origins.map((origin) => (
           <section class="card" id={`partida-${origin.slug}`} aria-labelledby={`alertas-${origin.slug}`}>
             <h3 id={`alertas-${origin.slug}`}><a class="plain-link" href={origin.path}>{origin.name}</a> <span class="text-muted text-small">{origin.iata}</span></h3>
-            <p><span>Promoções</span><code class="select-all" data-origin-feed={origin.iata}>{base + originFeed(origin).path}</code></p>
-            <p><span>Descidas de preço</span><code class="select-all" data-origin-drops={origin.iata}>{base + dropFeed(origin).path}</code></p>
+            <p><span>Promoções</span><code class="select-all" data-origin-feed={origin.iata}>{base}<wbr />{origin.path}<wbr />{originFeed(origin).path.slice(origin.path.length)}</code></p>
+            <p><span>Descidas de preço</span><code class="select-all" data-origin-drops={origin.iata}>{base}<wbr />{origin.path}<wbr />{dropFeed(origin).path.slice(origin.path.length)}</code></p>
           </section>
         ))}
       </div>

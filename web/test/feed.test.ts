@@ -64,7 +64,7 @@ describe("the promotions feed (D67)", () => {
     expect(entries.map((e) => e.deal).sort()).toEqual(live.map((p) => p.id).sort());
     expect(entries.map((e) => e.updated)).toEqual([...entries.map((e) => e.updated)].sort().reverse());
     const first = entries.find((e) => e.deal === 412)!;
-    expect(first.title).toBe("Porto → Milão por 58 € ida e volta");
+    expect(first.title).toBe("Porto → Milão (Malpensa) por 58 € ida e volta");
     expect(first.url).toBe(`${BASE}/promos/412-porto-milao/`);
     expect(first.updated).toBe("2026-11-02T06:20:47Z");
     expect(first.html).toContain('<span data-obs="71428">58 €</span>');

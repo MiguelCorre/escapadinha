@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import sharp from "sharp";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { eur } from "../src/lib/format";
 import { SEARCH_BUTTON } from "../src/lib/search-widget";
@@ -59,6 +60,23 @@ describe("head tags", () => {
     expect(meta(TIP, "property", "og:type")).toBe("article");
     expect(meta("/", "property", "og:type")).toBe("website");
     expect(meta(LIVE, "property", "og:type")).toBe("website");
+  });
+
+  it("writes a unique, local 1200×630 share card for each published article and no draft", async () => {
+    const folders = ["roteiros", "dicas"];
+    const paths = htmlPages().filter((p) => /^\/(roteiros|dicas)\/[^/]+\/$/.test(p));
+    const actual = folders.flatMap((s) => readdirSync(join(distDir(), "img", "artigos", s))
+      .map((name) => `/img/artigos/${s}/${name}`));
+    expect(actual.sort()).toEqual(paths.map((path) => `/img/artigos${path.slice(0, -1)}.jpg`).sort());
+    for (const path of paths) {
+      const image = `/img/artigos${path.slice(0, -1)}.jpg`;
+      const block = jsonLd(page(path)).find((b) => b.type === "Article")!;
+      expect(meta(path, "property", "og:image"), path).toBe(BASE + image);
+      expect(block.data.image, path).toBe(BASE + image);
+      expect(meta(path, "property", "og:image:alt"), path).toContain(block.data.headline);
+      const file = await sharp(join(distDir(), image)).metadata();
+      expect([file.format, file.width, file.height], path).toEqual(["jpeg", 1200, 630]);
+    }
   });
 });
 
@@ -185,7 +203,7 @@ describe("structured data (JSON-LD)", () => {
       [2, "Paris", "/destinos/paris/"], [3, "Lisboa → Paris", "/voos/lisboa-paris/"]]);
     expect(trail(ITINERARY)).toEqual([[1, "Roteiros", "/roteiros/"], [2, "Paris em 3 dias (roteiro de teste)", ITINERARY]]);
     expect(trail(TIP)).toEqual([[1, "Dicas", "/dicas/"], [2, "Dica de teste para as páginas do site", TIP]]);
-    expect(trail(LIVE)).toEqual([[1, "Promoções", "/"], [2, "Porto → Milão", LIVE]]);
+    expect(trail(LIVE)).toEqual([[1, "Promoções", "/"], [2, "Porto → Milão (Malpensa)", LIVE]]);
     const pages = new Set(builtPages());
     for (const path of htmlPages()) {
       for (const b of jsonLd(page(path)).filter((x) => x.type === "BreadcrumbList")) {

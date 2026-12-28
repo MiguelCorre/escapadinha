@@ -4,6 +4,8 @@
 // that compares it with the route's dearest month (D79). A month with fewer
 // days than min_baseline_days says so instead of a number (D27). Traced by data-route (D2).
 import type { Route } from "../lib/contract";
+import data from "virtual:site-data";
+import { lisbonDay } from "../lib/dates";
 import { monthRows } from "../lib/routes";
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
 
 const { route, minDays } = Astro.props;
 const rows = monthRows(route, minDays);
+const current = lisbonDay(data.meta.generated_at).slice(0, 7);
+const selectable = new Set(route.calendar.map((o) => o.dep.slice(0, 7)));
 ---
 <div class="card mt-md max-w-measure overflow-x-auto px-md py-2xs sm:px-lg">
 <table data-months data-route={route.key} class="w-full text-left">
@@ -28,7 +32,10 @@ const rows = monthRows(route, minDays);
     {rows.map((row) => (
       <tr>
         <th scope="row" class="w-2/5 py-sm pr-sm font-semibold sm:pr-md">
-          {row.label}
+          {selectable.has(row.month) && row.month >= current
+            ? <a href={`#mes-${row.month}`}>{row.label}</a>
+            : row.label}
+          {row.month < current && <span class="block text-caption font-normal text-muted">Histórico</span>}
           {row.share !== null && <span class="month-bar" aria-hidden="true"><span style={`width:${Math.round(row.share * 100)}%`}></span></span>}
         </th>{" "}
         {row.typicalLow ? (

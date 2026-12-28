@@ -37,12 +37,12 @@ const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
 ---
 <Base
   title={`Destinos: voos baratos desde Portugal · ${BRAND}`}
-  description="Todos os destinos que acompanhamos desde Portugal, de A a Z, cada um com os aeroportos de partida, o preço mais baixo encontrado agora e os melhores meses."
+  description="Todos os destinos que acompanhamos desde Portugal, de A a Z, cada um com os aeroportos de partida, o preço mais baixo que encontrámos e os melhores meses."
   path="/destinos/"
 >
   <header class="max-w-measure">
     <h1 class="page-title">Destinos</h1>
-    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preço agora: o de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto.</p>
+    <p class="mt-md text-lead text-muted">Os {destinations.length} destinos que acompanhamos desde Portugal. Primeiro os {pricedTotal} com preços recentes. Mostramos a ida e volta mais barata que encontrámos nos últimos {data.meta.detector.max_offer_age_days} dias, a partir de qualquer aeroporto.</p>
   </header>
 
   <nav class="mt-lg" aria-label="Grupos de destinos">
@@ -62,7 +62,7 @@ const pricedTotal = groups.reduce((n, g) => n + g.priced.length, 0);
   {groups.map((g) => (
     <section class="mt-3xl" aria-labelledby={`grupo-${g.kind}`} data-destination-group={g.kind}>
       <h2 id={`grupo-${g.kind}`} class="section-title">{g.label}</h2>
-      <p class="mt-2xs text-small text-muted">{count(g.items.length, "destino", "destinos")}, {g.priced.length} com preço agora, de A a Z</p>
+      <p class="mt-2xs text-small text-muted">{count(g.items.length, "destino", "destinos")}, {g.priced.length} com preços recentes, de A a Z</p>
       {g.priced.length > 0 && (
         <ul class="place-rows" data-destinations-priced>
           {g.priced.map((d) => (

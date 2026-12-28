@@ -4,12 +4,13 @@ import type { PriceDrop } from "../lib/contract";
 import { bookingCta } from "../lib/cta";
 import { baggageText, dateRange, eur, flightTimes, lisbonTimestamp, nights } from "../lib/format";
 import BookingCta from "./BookingCta.astro";
+import BudgetButtons from "./BudgetButtons.astro";
 import Arrival from "./Arrival.astro";
 import FareWeek from "./FareWeek.astro";
 import Icon from "./Icon.astro";
 
-interface Props { drop: PriceDrop; destination: string }
-const { drop, destination } = Astro.props;
+interface Props { drop: PriceDrop; destination: string; origin: string }
+const { drop, destination, origin } = Astro.props;
 const { current, previous } = drop;
 const referenceAt = drop.previous_seen_at ?? previous.fetched_at;
 const period = drop.week?.length
@@ -23,6 +24,7 @@ const cta = bookingCta(drop.booking_link, true, data.labels, "airline", seller);
     <h2 class="section-title flex items-center gap-sm" id="descida">
       <Icon name="drop" size={28} class="text-success" /> O preço baixou {drop.percent}%
     </h2>
+    <noscript><p class="notice mt-sm">Esta página mostra a descida mais recente. Se chegaste por um alerta, compara as datas e o preço com os da mensagem antes de reservares.</p></noscript>
     <p class="mt-sm font-semibold">{dateRange(current.departure, current.return)} · {nights(current.nights)}</p>
     {current.times && <p class="num text-small">{flightTimes(current.times)}</p>}
     <p class="text-small text-muted">{seller} · Direto · {baggageText(current.baggage, true)}</p>
@@ -34,9 +36,10 @@ const cta = bookingCta(drop.booking_link, true, data.labels, "airline", seller);
     </p>
     <p class="mt-sm text-small">Vimos este preço a <time datetime={drop.seen_at} data-found-at={drop.seen_at}>{lisbonTimestamp(drop.seen_at)}</time>. O preço riscado é o mínimo que observámos {period} para os mesmos voos, horários e bagagem.</p>
     <p class="mt-xs text-small text-muted">Comparação automática com registos de pelo menos {drop.days} dias. Vimos o mínimo anterior a <time datetime={referenceAt}>{lisbonTimestamp(referenceAt)}</time>.</p>
+    <BudgetButtons origin={origin} fare={current} />
   </div>
   {drop.week && <FareWeek drop={drop} />}
-  {cta && <BookingCta cta={{...cta, text: `Ver voo na ${seller}`}} />}
+  {cta && <BookingCta departure={current.departure} cta={{...cta, text: `Ver voo na ${seller}`}} />}
 </section>
 <style>
   .drop { display: grid; gap: 1.25rem 3rem; padding: clamp(1.125rem, 3vw, 2.25rem); align-items: center; border-top: 4px solid var(--pn-success); }

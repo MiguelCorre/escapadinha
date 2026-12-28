@@ -21,6 +21,11 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((dayNumber(b) - dayNumber(a)) / DAY_MS);
 }
 
+/** Shift an ISO calendar date without crossing a DST boundary in local time. */
+export function addDays(iso: string, days: number): string {
+  return new Date(dayNumber(iso) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
 /** The number of days in a month (month 1-12). */
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();

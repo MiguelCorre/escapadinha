@@ -37,6 +37,7 @@ export interface Detector {
   /** Added in v1 (D40): a day counts only with this many departure dates; absent: every day (1). */
   min_dates_per_day?: number;
   max_offer_age_days: number;
+  max_unchecked_hours?: number;
   lookback_days: number;
   /** Added in v1 (D58): a price at least this fraction above the month's typical low is "alto";
    * absent in older exports: no verdict. */
@@ -181,7 +182,8 @@ export interface Photo {
   photographer: string;
   photographer_url: string;
   /** The photo's files on the site (D79); absent in an older export. */
-  images?: { large: string; small: string };
+  images?: { large: string; small: string; card?: string; wide?: string };
+  focus_y?: number;
   source: string;
   source_url: string;
   license: string;
@@ -205,6 +207,7 @@ export interface Destination {
 export type LinkKind = "partner" | "airline";
 
 export interface AlsoSeen {
+  seen_at?: string;
   source: string;
   label: string;      // "Aviasales via Kiwi.com", "Ryanair"
   obs: number;
@@ -251,7 +254,7 @@ export interface Promotion {
   expired: { reason: string | null; latest: { obs: number; price: number } | null } | null;
   /** D53: while live, the price the last recheck saw (within the tolerance of `offer.price`)
    * on its own observation: shown as the price. Absent or null: the offer's price. */
-  latest?: { obs: number; price: number } | null;
+  latest?: Offer | { obs: number; price: number } | null;
   /** D53: the route's promotion this date belongs to; absent or null in older exports and in
    * the fixtures: the item is a page of its own. */
   promotion?: PromotionGroup | null;

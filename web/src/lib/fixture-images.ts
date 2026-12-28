@@ -44,10 +44,10 @@ export interface FixturePhoto {
 
 const PHOTO = /^\/img\/destinos\/([a-z0-9-]+)\.webp$/;
 
-/** Every destination photo the fixture names, in its two sizes; none unless the data is a fixture. */
+/** Every destination photo the fixture names, at each size; none unless the data is a fixture. */
 export function fixturePhotos(data: SiteData): FixturePhoto[] {
   if (!data.meta.fixture) return [];
-  return data.destinations.destinations.flatMap((d) => (["large", "small"] as const).flatMap((size) => {
+  return data.destinations.destinations.flatMap((d) => (["large", "small", "card", "wide"] as const).flatMap((size) => {
     const m = PHOTO.exec(d.photo?.images?.[size] ?? "");
     return m ? [{ file: m[1], ...PHOTO_SIZE[size] }] : [];
   }));

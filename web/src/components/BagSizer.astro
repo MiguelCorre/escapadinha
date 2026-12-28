@@ -1,0 +1,142 @@
+---
+import { dayMonthYear } from "../lib/format";
+import { fields, personalItems } from "../lib/luggage";
+
+const labels = ["Altura", "Largura", "Profundidade", "Peso"];
+---
+<section id="medidas" class="sizer card mt-2xl" data-bag-sizer aria-labelledby="titulo-medidas">
+  <header>
+    <div>
+      <p class="label text-accent">Artigo pessoal</p>
+      <h2 class="section-title mt-xs" id="titulo-medidas">A mala cabe debaixo do assento?</h2>
+      <p class="mt-sm max-w-measure text-small">Mede a mala cheia, com rodas, pegas e bolsos. Compara os três lados com os limites da peça pequena incluída em cada companhia.</p>
+    </div>
+    <svg viewBox="0 0 174 148" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M75 26V15q0-5 5-5h19q5 0 5 5v6M49 104v6q0 7 6 7t6-6v-4m34-5v7q0 7 6 7t6-6v-8m19-8v6q0 7 6 7t6-6v-8" />
+      <path d="m43 31 25-11q4-2 10-2h49q12 0 12 13v54q0 8-7 12l-22 11" fill="var(--pn-bg)" />
+      <rect x="35" y="30" width="81" height="80" rx="13" fill="var(--pn-surface)" />
+      <path d="M112 34l21-11M125 39v50M55 49v41m20-41v41m20-41v41M16 32v76m-5-76h10m-10 76h10M36 128h80m-80-4v8m80-8v8m14-10 25-12m-27 8 4 8m21-20 4 8" />
+      <g fill="currentColor" stroke="none" font-family="sans-serif" font-size="12" font-weight="700">
+        <text x="1" y="74">A</text><text x="72" y="144">L</text><text x="148" y="131">P</text>
+      </g>
+    </svg>
+  </header>
+  <div class="compare">
+    <form hidden novalidate autocomplete="off" aria-label="Medidas da mala">
+      <div class="dimensions">
+        {fields.map((field, i) => (
+          <label>
+            <span>{labels[i]}{field === "weight" && <span class="font-normal text-muted"> (opcional)</span>}</span>
+            <span class="unit">
+              <input type="text" name={field} inputmode="decimal" required={i < 3}
+                aria-label={labels[i] + (i < 3 ? " em centímetros" : " em quilogramas, opcional")} />
+              <span aria-hidden="true">{i < 3 ? "cm" : "kg"}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p class="mt-xs text-small text-warning" hidden id="erro-medida" role="alert"></p>
+      <div class="mt-md flex flex-wrap items-center gap-md">
+        <button type="submit" class="btn">Comparar medidas</button>
+        <button type="reset" class="min-h-11 text-small font-semibold text-accent underline">Limpar</button>
+      </div>
+      <p class="mt-sm text-small text-muted">Podes rodar a mala. Comparamos cada lado do maior para o menor, sem comprimir a mala. Os dados ficam só nesta página.</p>
+    </form>
+    <ul class="limits" aria-label="Limites por companhia">
+      {personalItems.map((item) => (
+        <li data-airline-limit={item.code}>
+          <div class="limit">
+            <a href={item.source} rel="noopener">{item.name}</a>
+            <span class="num text-small">{item.cm.join(" × ")} cm{item.kg && ` · ${item.kg} kg`}</span>
+          </div>
+          <p data-result class="text-small" hidden></p>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <p class="sr-only" role="status" data-announcement></p>
+  <p class="mt-md text-small text-muted">Limites consultados a {dayMonthYear("2026-12-27")}. Confirma as condições da tua reserva com quem opera cada voo, incluindo o regresso. A mala do compartimento superior tem regras próprias.</p>
+</section>
+<script>
+  import { bagFit, fields, personalItems, readBag } from "../lib/luggage";
+  import { measurement } from "../lib/format";
+
+  const root = document.querySelector<HTMLElement>("[data-bag-sizer]");
+  if (root) {
+    const form = root.querySelector("form")!;
+    const error = root.querySelector<HTMLElement>("#erro-medida")!;
+    const announcement = root.querySelector<HTMLElement>("[data-announcement]")!;
+    const input = (field: typeof fields[number]) => form.elements.namedItem(field) as HTMLInputElement;
+    const boxes = personalItems.map((item) => root.querySelector<HTMLElement>(
+      '[data-airline-limit="' + item.code + '"] [data-result]')!);
+    const clear = () => {
+      error.hidden = true;
+      announcement.textContent = "";
+      for (const field of fields) {
+        input(field).removeAttribute("aria-invalid");
+        input(field).removeAttribute("aria-describedby");
+      }
+      for (const box of boxes) box.hidden = true;
+    };
+    form.addEventListener("input", clear);
+    form.addEventListener("reset", clear);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      clear();
+      const parsed = readBag({ height: input("height").value, width: input("width").value,
+        depth: input("depth").value, weight: input("weight").value });
+      if ("error" in parsed) {
+        const invalid = input(parsed.error);
+        invalid.setAttribute("aria-invalid", "true");
+        invalid.setAttribute("aria-describedby", "erro-medida");
+        error.textContent = "Preenche o campo assinalado com um número positivo e até duas casas decimais.";
+        error.hidden = false;
+        invalid.focus();
+        return;
+      }
+      const sides = ["lado maior", "lado intermédio", "lado menor"];
+      const lines = personalItems.map((item, index) => {
+        const fit = bagFit(parsed.bag, item);
+        const overs = fit.excess.flatMap((n, i) => n ? [measurement(n, "cm") + " a mais no " + sides[i]] : []);
+        if (fit.weight) overs.push(measurement(fit.weight, "kg") + " a mais no peso");
+        const note = item.kg === null ? " Confirma o peso na reserva."
+          : fit.weight === null ? " Falta conferir o peso." : "";
+        const status = fit.over ? "Excede o limite. " + overs.join(" · ") + "."
+          : fit.weight === null ? "Medidas dentro do limite." : "Medidas e peso dentro dos limites.";
+        const box = boxes[index];
+        box.dataset.over = String(fit.over);
+        box.textContent = status + note;
+        box.hidden = false;
+        return item.name + ". " + box.textContent;
+      });
+      announcement.textContent = lines.join(" ");
+    });
+    form.hidden = false;
+  }
+</script>
+<style>
+  .sizer { padding: clamp(1.125rem, 3.5vw, 2.25rem); }
+  header, .limit { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+  svg { width: clamp(5rem, 15vw, 9.5rem); flex: none; color: var(--pn-accent); }
+  .compare { margin-top: 1.25rem; display: grid; align-items: start; gap: 1.5rem 2.5rem; }
+  .compare > *, .dimensions label { min-width: 0; }
+  .dimensions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; }
+  .dimensions label { display: flex; flex-direction: column; justify-content: space-between; gap: .25rem; font-size: .9375rem; font-weight: 600; }
+  .unit { position: relative; }
+  .unit span { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); font-weight: 400; color: var(--pn-muted); pointer-events: none; }
+  .unit input { width: 100%; min-height: 2.875rem; font-size: 1rem; padding: .5rem 2.6rem .5rem .65rem; border: 1px solid var(--pn-muted); border-radius: .5rem; font-variant-numeric: tabular-nums; }
+  .unit input[aria-invalid] { border-color: var(--pn-warning); }
+  .limit { gap: .125rem .5rem; flex-wrap: wrap; }
+  .limit a { display: inline-flex; align-items: center; min-height: 2.25rem; font-weight: 650; }
+  .limits li { border-top: 1px solid var(--pn-rule); padding-block: .5rem; }
+  [data-result] { margin-top: .25rem; padding: .5rem .75rem; color: var(--pn-success); background: var(--pn-success-bg); border-radius: .5rem; }
+  [data-over=true] { color: var(--pn-warning); background: var(--pn-warning-bg); }
+  @media(min-width: 52rem) { .compare:has(form:not([hidden])) { grid-template-columns: 1fr 1fr; } }
+  @media(max-width: 32rem) {
+    header { display: block; }
+    svg { display: none; }
+    .dimensions { gap: .75rem .5rem; }
+    .dimensions label { font-size: .875rem; }
+  }
+  @media(max-width: 22rem) { .dimensions { grid-template-columns: 1fr; } }
+</style>

@@ -41,6 +41,7 @@ export function demandFor(data: SiteData, iata: string): Demand {
 }
 
 export interface IslandConfig {
+  generatedAt: string;
   defaultOrigin: string;
   origins: { iata: string; name: string; file: string; months: string; path: string }[];
   pontes: (PonteWindow & { slug: string })[];
@@ -86,6 +87,9 @@ export function placesFor(data: SiteData, iata: string,
  * time (cta.ts: https only), so the island never meets a link the server would refuse. */
 export function originFile(data: SiteData, iata: string): OriginFile {
   const file = data.lowPrices[iata];
+  if (file.origin !== iata || file.generated_at !== data.meta.generated_at) {
+    throw new Error(`Expected prices from ${iata} generated at ${data.meta.generated_at}`);
+  }
   for (const row of file.rows) bookingLink(row[11]);
   const calendar = calendarRoutes(data, iata);
   const places = placesFor(data, iata);
@@ -116,6 +120,7 @@ export function calendarRoutes(data: SiteData, iata: string): CalendarRoute[] {
 
 export function islandConfig(data: SiteData): IslandConfig {
   return {
+    generatedAt: data.meta.generated_at,
     defaultOrigin: defaultOrigin(data),
     origins: data.origins.origins.map((o) => ({
       iata: o.iata, name: o.name, file: dataFile(o.iata), months: o.months_path || o.path, path: o.path,

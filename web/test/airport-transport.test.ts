@@ -33,6 +33,20 @@ describe("getting from the actual arrival airport", () => {
       .toEqual(["chegar-BVA", "chegar-ORY"]);
   });
 
+  it("covers every island airport and the less frequent arrivals on the calendar", () => {
+    for (const code of ["PDL", "TER", "HOR", "PIX", "SJZ", "SMA", "GRW", "FLW", "CVU", "FNC", "PXO",
+      "BEG", "BOD", "BVC", "BOS"]) {
+      expect(transportTo(code, code)?.url, code).toMatch(/^https:\/\//);
+    }
+    expect(transportTo("SAO", "VCP")?.tip).toContain("Campinas");
+    expect(transportTo("SAO", "CGH")?.tip).toContain("Congonhas");
+    expect(transportTo("IST", "SAW")?.tip).toContain("M4");
+    expect(transportTo("BKK", "DMK")?.tip).toContain("Mo Chit");
+    expect(transportTo("YTO", "YTZ")?.tip).toContain("Union Station");
+    expect(transportTo("LON", "LCY")?.tip).toContain("DLR");
+    expect(transportTo("NYC", "LGA")?.tip).toContain("Q70");
+  });
+
   it("includes an actual arrival missing from the route catalogue", () => {
     const route = data.routes.routes.find((r) => r.key === "LIS-RIO")!;
     const codes = arrivals({ ...route, airports: ["GIG"], calendar: [

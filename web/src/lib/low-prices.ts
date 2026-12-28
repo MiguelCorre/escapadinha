@@ -48,6 +48,7 @@ export interface LowPriceView {
   discount: string | null;    // "−32%" below the typical low
   typicalLow: string;         // the departure month's typical low
   month: string;              // "novembro"
+  departure: string;
   dates: string;              // "sáb, 14 nov → ter, 17 nov"
   nights: string;             // "3 noites"
   times?: string | null;
@@ -77,7 +78,7 @@ export function lowPriceView({ row, more }: LowPriceItem, places: Places): LowPr
   const known = airport ? places.airports[airport] : undefined;
   const remote = known?.remote ?? false;
   return {
-    obs, route: `${places.origin}-${dest}`,
+    obs, route: `${places.origin}-${dest}`, departure: dep,
     headline: remote ? `${city} (${known!.name})` : city,
     path: places.paths?.[dest] ?? null,
     photo: places.photos?.[dest] ?? null,
@@ -124,16 +125,14 @@ export function lowPriceHtml(v: LowPriceView, { headline }: { headline: boolean 
     : "";
   const thumb = `<span class="thumb block" data-photo>${v.photo
     ? `<img src="${esc(v.photo)}" alt="" width="192" height="192" loading="lazy" decoding="async">` : ""}</span>`;
-  const dates = `<p class="num ${headline ? "text-small" : "font-semibold"}">${tripDatesHtml(v.dates, v.nights)}</p>`;
+  const dates = `<p class="fare-dates num ${headline ? "text-small" : "font-semibold"}">${tripDatesHtml(v.dates, v.nights)}</p>`;
   return [
-    `<li data-obs="${esc(v.obs)}" data-route="${esc(v.route)}" class="card card-hover flex flex-col gap-sm p-md">`,
-    `<div class="flex items-start gap-sm">`,
+    `<li data-obs="${esc(v.obs)}" data-route="${esc(v.route)}" class="fare-card card card-hover flex min-w-0 flex-col gap-sm p-md">`,
+    `<div class="fare-head${headline ? " fare-city" : ""}">`,
     headline ? thumb : "",
-    `<div class="min-w-0 flex-1">`,
     headline ? `<h3 class="font-display text-title">${title}</h3>` : "",
     dates,
-    `</div>`,
-    `<div class="shrink-0 text-right">`,
+    `<div class="fare-amount text-right">`,
     `<p data-obs="${esc(v.obs)}" class="num text-price text-ink">${esc(v.price.amount)}<span class="price-sign">\u00a0${v.price.currency}</span></p>`,
     v.discount ? `<p class="mt-2xs"><span class="tag tag-success num">${esc(v.discount)}</span></p>` : "",
     `</div>`,
@@ -148,7 +147,7 @@ export function lowPriceHtml(v: LowPriceView, { headline }: { headline: boolean 
     `</div>`,
     `<div class="mt-auto">`,
     v.link
-      ? `<a class="btn w-full" href="${esc(v.link.href)}" rel="${v.link.rel}" target="_blank">${v.link.text} →</a>`
+      ? `<a class="btn w-full" data-book-before="${esc(v.departure)}" href="${esc(v.link.href)}" rel="${v.link.rel}" target="_blank">${v.link.text} →</a>`
       : `<p data-no-link class="text-small text-muted">${NO_LINK_NOTE}</p>`,
     v.direct ? `<p data-direct class="mt-xs text-caption text-muted">${esc(v.direct)}</p>` : "",
     `</div>`,

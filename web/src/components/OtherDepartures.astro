@@ -1,0 +1,39 @@
+---
+// A different departure is always an explicit choice, never substituted in the search.
+import data from "virtual:site-data";
+import type { Route } from "../lib/contract";
+import { atPlace, capitalized, dateRange, eur, nights } from "../lib/format";
+import { daysBetween } from "../lib/dates";
+import { byPriceThenDemand } from "../lib/routes";
+import { calendarPath } from "../lib/calendar-path";
+
+interface Props { route: Route; }
+const { route } = Astro.props;
+const destination = data.destinations.destinations.find((d) => d.code === route.destination)!;
+const choices = data.routes.routes.filter((other) =>
+  other.status === "active" && other.destination === route.destination &&
+  other.origin !== route.origin && !!other.cheapest)
+  .sort(byPriceThenDemand)
+  .flatMap((other) => {
+    const day = other.calendar.find((d) => d.obs === other.cheapest!.obs);
+    const origin = data.origins.origins.find((o) => o.iata === other.origin);
+    return day && origin ? [{ day, origin, other }] : [];
+  });
+---
+{choices.length > 0 && (
+  <section class="mt-xl max-w-measure" aria-labelledby="outros-aeroportos" data-other-departures>
+    <h2 class="font-display text-title" id="outros-aeroportos">Podes sair de outro aeroporto?</h2>
+    <p class="mt-xs text-small text-muted">Ida e volta {atPlace("para", { name: route.city, article: destination.article })}, por pessoa. Soma o custo de chegar ao aeroporto de partida.</p>
+    <ul class="card rows mt-sm px-md">
+      {choices.map(({ day, origin, other }) => (
+        <li data-route={other.key} class="relative flex items-center justify-between gap-xs py-sm">
+          <span>
+            <a class="font-semibold after:absolute after:inset-0" href={calendarPath(other.path, day)}>{capitalized(atPlace("de", origin))}</a>
+            <span class="block text-small text-muted">{dateRange(day.dep, day.ret)} · {nights(daysBetween(day.dep, day.ret))}</span>
+          </span>
+          <strong data-obs={day.obs} class="num whitespace-nowrap text-figure">{eur(day.price)}</strong>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

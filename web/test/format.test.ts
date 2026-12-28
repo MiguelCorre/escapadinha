@@ -82,7 +82,9 @@ describe("pt-PT formats", () => {
     expect(timeAgo("2026-10-24T10:55:00Z", now)).toBe("há 1 h 05");
     expect(timeAgo("2026-10-22T12:01:00Z", now)).toBe("há 47 h 59");
     expect(timeAgo("2026-10-21T10:00:00Z", now)).toBe("há 3 dias");
-    expect(timeAgo("2026-10-24T12:05:00Z", now)).toBe("há 0 min");
+    expect(timeAgo("2026-10-24T11:00:00Z", now)).toBe("há 1 h");
+    expect(timeAgo("2026-10-24T11:59:01Z", now)).toBe("há menos de 1 min");
+    expect(timeAgo("2026-10-24T12:05:00Z", now)).toBe("há menos de 1 min");
   });
 
   it("shows instants in Lisbon time, summer and winter", () => {
@@ -170,9 +172,9 @@ describe("pt-PT formats", () => {
 
   it("prints the promotion pages' line on the approved promotions: a count, a rate and hours (#79)", () => {
     expect(publishedText(36, 28, 24))
-      .toBe("Das últimas 36 promoções que publicámos, 28% ainda estavam disponíveis 24 horas depois.");
+      .toBe("Das últimas 36 promoções aprovadas, 28% ainda estavam ativas 24 horas depois.");
     expect(publishedText(1200, 0, 48))
-      .toBe(`Das últimas 1${NBSP}200 promoções que publicámos, 0% ainda estavam disponíveis 48 horas depois.`);
+      .toBe(`Das últimas 1${NBSP}200 promoções aprovadas, 0% ainda estavam ativas 48 horas depois.`);
   });
 
   it("prints a discount with a true minus sign", () => {

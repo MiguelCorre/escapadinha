@@ -17,8 +17,8 @@ const rows = fareWeek(Astro.props.drop);
         </span>
         {quote ? (
           <span>
-            <strong>{eur(quote.price)}</strong>
-            <time class="clock text-caption" datetime={quote.seen_at}>{utcTime(quote.seen_at)}</time>
+            <span class="sr-only">Preço observado </span><strong>{eur(quote.price)}</strong>
+            <time class="clock text-caption" datetime={quote.seen_at}><span class="sr-only"> às </span>{utcTime(quote.seen_at)}</time>
           </span>
         ) : <span class="text-caption">Sem registo</span>}
       </li>

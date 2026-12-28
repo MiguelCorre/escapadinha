@@ -15,7 +15,7 @@ import MonthPriceRows from "../../../components/MonthPriceRows.astro";
 import type { Origin } from "../../../lib/contract";
 import { BRAND } from "../../../lib/brand";
 import { atPlace, capitalized, count, fromPlace, monthYear } from "../../../lib/format";
-import { MONTH_ROWS_SHOWN, pricedDestinations, pricesByMonth } from "../../../lib/months";
+import { hasMonthPrices, MONTH_ROWS_SHOWN, pricedDestinations, pricesByMonth } from "../../../lib/months";
 import { VERDICT_NOTE } from "../../../lib/price-insight";
 
 export const getStaticPaths = (() => {
@@ -37,11 +37,11 @@ const groups = pricesByMonth(data, origin.iata);
 const destinations = pricedDestinations(groups);
 const from = fromPlace(origin.name, origin.article);
 const path = origin.months_path!;
-const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.months_path);
+const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.months_path && hasMonthPrices(data, o.iata));
 ---
 <Base
-  title={`Voos ${from} mês a mês: os preços de agora · ${BRAND}`}
-  description={`Para onde voar ${from} em cada mês: o preço de ida e volta mais baixo encontrado agora para cada destino, do mais barato ao mais caro.`}
+  title={`Voos ${from} mês a mês · preços recentes · ${BRAND}`}
+  description={`Para onde voar ${from} em cada mês: o preço de ida e volta mais baixo que encontrámos para cada destino, do mais barato ao mais caro.`}
   path={path}
   noindex={groups.length === 0}
 >
@@ -50,12 +50,12 @@ const others = data.origins.origins.filter((o) => o.iata !== origin.iata && o.mo
   <header class="mt-lg max-w-measure">
     <h1 class="page-title">Voos {from}, mês a mês</h1>
     {groups.length > 0 ? (
-      <p class="mt-md text-lead text-muted">{count(destinations, "destino", "destinos")} com preço agora {atPlace("a partir de", origin)}. Em cada mês de partida, cada destino aparece pelo preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias, do mais barato ao mais caro.</p>
+      <p class="mt-md text-lead text-muted">{count(destinations, "destino", "destinos")} com preços recentes {atPlace("a partir de", origin)}. Em cada mês de partida, cada destino aparece pelo preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias, do mais barato ao mais caro.</p>
     ) : (
       <p class="mt-md text-lead text-muted" data-no-month-prices>Não encontrámos nenhum preço {atPlace("a partir de", origin)} nos últimos {det.max_offer_age_days} dias. <a href={origin.path}>Todos os destinos {from}</a>.</p>
     )}
     {groups.length > 0 && (
-      <p class="mt-sm text-small text-muted">São os preços de agora, não promoções: mudam depressa. Quando temos histórico da rota, a etiqueta diz se o preço é baixo, habitual ou alto para esse mês, {VERDICT_NOTE}.</p>
+      <p class="mt-sm text-small text-muted">Os preços mudam depressa. Confirma o valor antes de reservar. Quando temos histórico da rota, a etiqueta diz se o preço é baixo, habitual ou alto para esse mês, {VERDICT_NOTE}.</p>
     )}
   </header>
 

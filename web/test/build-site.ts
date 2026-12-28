@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
+import type { Offer, PriceDrop } from "../src/lib/contract";
 
 const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURES = "../contract/site/v1/fixtures";
@@ -71,8 +72,8 @@ const DROP_WEEK: [string, { obs: number; price: number } | null][] = [
 ];
 
 /** The contract's `drop` for a route whose cheapest offer is `current`. */
-function observedDrop(cheapest: any) {
-  const current = { ...cheapest, baggage: false, times: ["09:20", "18:45"] };
+export function observedDrop(cheapest: Offer): PriceDrop {
+  const current: Offer = { ...cheapest, baggage: false, times: ["09:20", "18:45"] };
   const at = (day: string) => `${day}T15:00:00Z`;
   return {
     current, previous: { ...current, obs: DROP_PREVIOUS_OBS, price: DROP_PREVIOUS_PRICE, fetched_at: at("2026-10-28") },
@@ -110,12 +111,14 @@ export default function setup(project: TestProject) {
   const paris = routes.routes.find((r: { key: string }) => r.key === "LIS-PAR");
   const first = paris.calendar.find((d: { obs: number }) => d.obs === paris.cheapest.obs);
   first.partner_link = "https://example.com/parceiro/calendario";
+  for (const day of paris.calendar) day.found_at = "2026-11-01T10:35:10Z";
   const dropped = routes.routes.find((r: { key: string }) => r.key === DROP_ROUTE);
   dropped.drop = observedDrop(dropped.cheapest);
   writeFileSync(routesFile, JSON.stringify(routes));
   const meta = JSON.parse(readFileSync(join(configuredData, "meta.json"), "utf8"));
   writeFileSync(join(configuredData, "meta.json"), JSON.stringify({
     ...meta, analytics_token: FAKE_ANALYTICS_TOKEN, search_widget: FAKE_SEARCH_WIDGET,
+    detector: { ...meta.detector, max_unchecked_hours: 6 },
     home_expired_max: CONFIGURED_HOME_EXPIRED_MAX,     // D60: below the fixtures' route count
     files: { ...meta.files, school_holidays: "school-holidays.json" },
   }));
@@ -131,11 +134,15 @@ export default function setup(project: TestProject) {
   const promotions = JSON.parse(readFileSync(join(configuredData, "promotions.json"), "utf8"));
   for (const p of promotions.promotions) {
     if (p.live) Object.assign(p, { status: "published", post_url: FAKE_POST_URL });
+    if (p.id === 403) p.expired.reason += " e já não é promoção face ao preço habitual (58,50 €)";
   }
   // D53: the live promotion gets a second live date (a dearer trip a week later) in the same
   // group: one page, two dates, the member's own old URL is no page.
   const lead = promotions.promotions.find((p: any) => p.live);
   const member = JSON.parse(JSON.stringify(lead));
+  // Mixed group: the direct lead must not hide the next date's partner disclosure.
+  Object.assign(lead, { link_kind: "airline", seller: "Companhia de teste",
+    booking_link: "https://example.com/companhia/412" });
   Object.assign(member, { id: GROUP_MEMBER_ID, status: "approved", post_url: null, images: null,
     booking_link: GROUP_MEMBER_LINK, also_seen: [] });
   Object.assign(member.offer, { obs: GROUP_MEMBER_OBS, price: GROUP_MEMBER_PRICE,

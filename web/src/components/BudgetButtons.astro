@@ -1,0 +1,19 @@
+---
+import type { CalendarDay, Offer } from "../lib/contract";
+
+interface Props {
+  origin: string;
+  // Calendar rows are set by PriceCalendar when a date is selected.
+  fare?: CalendarDay | Offer;
+}
+const { origin, fare } = Astro.props;
+const dep = fare && ("dep" in fare ? fare.dep : fare.departure);
+const ret = fare && ("ret" in fare ? fare.ret : fare.return);
+---
+<div data-budget-buttons data-origin={origin} data-obs={fare?.obs} data-fare={fare?.price}
+  data-dep={dep} data-ret={ret} data-arrival={fare?.arrival_airport} data-book-before={dep} hidden={!fare}>
+  <div class="flex flex-wrap items-center gap-x-md text-small font-semibold">
+    <button class="min-h-11 text-accent hover:underline" type="button" data-budget-fill="A" hidden>Calcular viagem</button>
+    <button class="min-h-11 text-accent hover:underline" type="button" data-budget-fill="B" hidden>Comparar com A</button>
+  </div>
+</div>

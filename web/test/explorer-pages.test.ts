@@ -8,9 +8,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
+import { originFile } from "../src/lib/explorer-data";
 import { builtPages, distDir, page, pageSource, text } from "./html";
 
-const SITE_DISCLOSURE = "Publicidade: os botões de reserva são links de afiliado.";
+const SITE_DISCLOSURE = "Publicidade: podemos receber uma comissão se reservares através das ligações de afiliado";
 const PONTE = "/pontes/1-dezembro-2026/porto/";
 const PAST = "/pontes/ano-novo-2026/lisboa/";
 const PRICED = "/pontes/carnaval-2027/porto/";
@@ -19,6 +20,14 @@ const upcoming = data.pontes.pontes.filter((p) => p.window.end >= "2026-11-02");
 
 describe("explorer page", () => {
   const doc = () => page("/explorar/");
+
+  it("rejects price rows from another airport or export before serving any file", () => {
+    for (const change of [{ origin: "FAO" }, { generated_at: "2026-11-02T18:14:00Z" }]) {
+      const LIS = { ...data.lowPrices.LIS, ...change };
+      expect(() => originFile({ ...data, lowPrices: { ...data.lowPrices, LIS } }, "LIS"))
+        .toThrow("Expected prices from LIS");
+    }
+  });
 
   // The order by price, with several destinations, is tested on explorer.ts (explorer.test.ts).
   it("server-renders Lisboa's destinations at their cheapest, by price, without JavaScript", () => {
@@ -65,10 +74,13 @@ describe("explorer page", () => {
 
   it("loads each origin's low prices lazily, from its own JSON file", () => {
     const html = pageSource("/explorar/");
+    const config = JSON.parse(doc().querySelector("#explorer-config")!.textContent);
+    expect(config.generatedAt).toBe(data.meta.generated_at);
     expect(html).not.toContain("site-low-52734");              // Porto's row: not in the page
     for (const [origin, file] of Object.entries(data.lowPrices)) {
       const json = JSON.parse(readFileSync(join(distDir(), "explorar", "dados", `${origin}.json`), "utf8"));
       expect(json.rows).toEqual(file.rows);
+      expect(json.generated_at).toBe(config.generatedAt);
       expect(json.places.origin).toBe(origin);
       for (const route of json.calendar) {
         const source = data.routes.routes.find((r) => r.key === route.key)!;
@@ -79,7 +91,7 @@ describe("explorer page", () => {
     const porto = JSON.parse(readFileSync(join(distDir(), "explorar", "dados", "OPO.json"), "utf8"));
     expect(porto.places.cities).toEqual({ PAR: "Paris", MIL: "Milão" });
     expect(porto.places.airports).toEqual({ BVA: { name: "Beauvais", remote: true },
-      MXP: { name: "Malpensa", remote: false } });
+      MXP: { name: "Malpensa", remote: true } });
     // Each result links to its route page (D30), at the path the contract gives.
     const path = (key: string) => data.routes.routes.find((r) => r.key === key)!.path;
     expect(porto.places.paths).toEqual({ PAR: path("OPO-PAR"), MIL: path("OPO-MIL") });

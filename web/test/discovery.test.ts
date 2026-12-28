@@ -3,7 +3,11 @@ import { calendarHtml, calendarSearch } from "../src/lib/calendar-search";
 import { type CalendarRoute, type IslandConfig } from "../src/lib/explorer-data";
 import { explore, fridayTrip, hasPartner, NO_FILTERS } from "../src/lib/explorer";
 import { searchQuery } from "../src/lib/explorer-island";
-import type { LowPriceRow } from "../src/lib/contract";
+import { fareWeek } from "../src/lib/fare-week";
+import { fridayHighlights, spotlight } from "../src/lib/spotlight";
+import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
+import type { LowPriceRow, PriceDrop } from "../src/lib/contract";
+import { page } from "./html";
 
 const routes: CalendarRoute[] = [
   { key: "LIS-AMS", city: "Amesterdão", path: "/voos/lisboa-amesterdao/", days: [
@@ -15,6 +19,7 @@ const routes: CalendarRoute[] = [
   ] },
 ];
 const config: IslandConfig = {
+  generatedAt: "2026-11-02T10:00:00Z",
   defaultOrigin: "LIS", origins: [], pontes: [],
   ferias: [{ slug: "jan", window: { start: "2027-01-18", end: "2027-01-23" } }],
 };
@@ -93,4 +98,60 @@ it("only indicates partner links when at least one of the visible buttons is a p
   expect(hasPartner([])).toBe(false);
   expect(explore([a, b], NO_FILTERS, [], {}, [], "data")[0].row[0]).toBe(12);
   expect(explore([a, b], NO_FILTERS, [], {}, [], "desconto")[0].row[0]).toBe(12);
+});
+
+it("distinguishes calendar highlights from measured drops and avoids repeating a destination", () => {
+  const data = loadSiteData(FIXTURES_DIR);
+  const items = spotlight(data);
+  expect(items.length).toBe(6);
+  expect(new Set(items.map((x) => x.route.destination)).size).toBe(items.length);
+  expect(items.every((x) => !x.drop && x.route.cheapest === x.offer)).toBe(true);
+  const home = page("/");
+  for (const { route, offer } of items) {
+    const link = home.querySelector(`[data-spot][data-route="${route.key}"] h3 a`)!;
+    expect(link.getAttribute("href")).toBe(
+      `${route.path}?ida=${offer.departure}&volta=${offer.return}#mes-${offer.departure.slice(0, 7)}`);
+  }
+  const stale = structuredClone(data);
+  const lost = items[0].route.key;
+  stale.routes.routes.find((r) => r.key === lost)!.calendar = [];
+  expect(spotlight(stale).some((item) => item.route.key === lost)).toBe(false);
+  const current = items[0].offer;
+  const drop: PriceDrop = { current, previous: { ...current, obs: 6, price: current.price * 2 },
+    days: 5, percent: 50, source: "ryanair", seen_at: current.fetched_at, booking_link: "https://www.ryanair.com/" };
+  const routes = data.routes.routes.map((r) => r.key === current.route ? { ...r, drop } : r);
+  expect(spotlight({ ...data, routes: { ...data.routes, routes } }).map((x) => x.drop)).toEqual([drop]);
+});
+
+it("offers Friday filters only for origins with a qualifying observation", () => {
+  const data = loadSiteData(FIXTURES_DIR);
+  expect(fridayHighlights(data)).toEqual({ origins: [], items: [] });
+  const eligible = data.routes.routes.filter((r) => r.status === "active");
+  const first = eligible[0];
+  const other = eligible.find((r) => r.origin !== first.origin && r.destination !== first.destination)!;
+  const day = { ...routes[0].days[1], times: ["18:25", "17:45"] as [string, string] };
+  const active = [{ ...first, calendar: [{ ...day, price: 99 }, day] }, { ...other, calendar: [day] },
+    { ...other, calendar: [{ ...day, price: 1 }], status: "dormant" as const }];
+  const { origins, items } = fridayHighlights({ ...data, routes: { ...data.routes, routes: active } });
+  expect(origins.map((o) => o.iata).sort()).toEqual([first.origin, other.origin].sort());
+  expect(items.map((item) => item.day.price)).toEqual([48, 48]);
+});
+
+it("charts only the seven recorded UTC days and a distinct current fare, keeping gaps", () => {
+  const [item] = spotlight(loadSiteData(FIXTURES_DIR));
+  const current = item.offer;
+  const prior = { ...current, obs: 7, price: 2 * current.price, fetched_at: "2026-10-28T15:00:00Z" };
+  const week = [26, 27, 28, 29, 30, 31, 1].map((n, i) => {
+    const day = n === 1 ? "2026-11-01" : "2026-10-" + n;
+    return { day, quote: i % 2 ? null : { obs: 5 + i, price: i === 2 ? prior.price : 2 * prior.price,
+      seen_at: day + "T15:00:00Z" } };
+  });
+  const drop: PriceDrop = { current, previous: prior, week, days: 4, percent: 50, source: "ryanair",
+    seen_at: "2026-11-03T08:30:00Z", booking_link: "https://www.ryanair.com/" };
+  expect(fareWeek(drop).map((r) => r.width)).toEqual([100, null, 50, null, 100, null, 100, 25]);
+  expect(fareWeek({ ...drop, week: undefined })).toEqual([]);
+  expect(() => fareWeek({ ...drop, days: 5 })).toThrow("reference week");
+  expect(() => fareWeek({ ...drop, week: week.toReversed() })).toThrow("reference week");
+  expect(() => fareWeek({ ...drop, previous: { ...prior, obs: 999 } })).toThrow("reference week");
+  expect(() => fareWeek({ ...drop, previous_seen_at: "2026-10-28T15:00:01Z" })).toThrow("reference week");
 });

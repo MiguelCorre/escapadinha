@@ -1,0 +1,15 @@
+---
+import { tips } from "../collections";
+import { contentPath } from "../lib/content";
+import { personalItems } from "../lib/luggage";
+
+interface Props { airline: string | null }
+const { airline } = Astro.props;
+const tip = personalItems.some((a) => a.code === airline)
+  && (await tips()).find((e) => e.id === "bagagem-de-mao" && e.data.reviewed);
+---
+{tip && (
+  <a class="inline-flex min-h-9 items-center text-small" href={contentPath("tips", tip.id) + "#medidas"}>
+    Comparar as medidas da mala
+  </a>
+)}

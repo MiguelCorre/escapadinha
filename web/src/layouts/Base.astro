@@ -8,10 +8,12 @@
 // automatic setup measures at the edge, so visits aren't counted twice).
 import data from "virtual:site-data";
 import { Font } from "astro:assets";
+import coverItalic from "../../../assets/fonts/Fraunces-Capa.woff2?url";
 import "../styles/global.css";
 import Calcada from "../components/Calcada.astro";
 import JsonLd from "../components/JsonLd.astro";
 import Logo from "../components/Logo.astro";
+import Icon from "../components/Icon.astro";
 import { upcomingPontes, upcomingSchoolHolidays } from "../lib/explorer-data";
 import { ALERTS_LINK_TEXT, ALERTS_PATH } from "../lib/alerts";
 import { FEED_LINK_TEXT, FEED_PATH, FEED_TITLE, dropFeed, originFeed } from "../lib/feed";
@@ -58,6 +60,9 @@ const section = navSection(path);
 const airport = data.origins.origins.find((o) => o.path === path || o.months_path === path);
 const localFeed = airport && originFeed(airport);
 const drops = dropFeed(airport);
+const collected = data.meta.run?.finished_at;
+const maxHours = data.meta.detector.max_unchecked_hours;
+const showAge = section && section !== "dicas" && path !== ALERTS_PATH;
 const hasPontes = upcomingPontes(data).length > 0;
 const hasFerias = upcomingSchoolHolidays(data).length > 0;
 ---
@@ -66,6 +71,9 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
 <head {...headRefs}>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  {path === "/" && <link rel="preload" href="/costa-movel-800.avif" as="image" type="image/avif"
+    media="(max-width: 38rem)" fetchpriority="high" />}
+  {path === "/" && <link rel="preload" href={coverItalic} as="font" type="font/woff2" crossorigin data-cover-italic />}
   <title>{title}</title>
   <meta name="description" content={description} />
   {path && <link rel="canonical" href={`${base}${path}`} />}
@@ -95,23 +103,27 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
   <script>
     // D59: "(há 2 h)" after every "encontrado a … às 13:05", computed here from data-found-at.
     // Ours, a few lines, no storage and no request; without it the absolute time stays.
-    import { upgradeFoundAt } from "../lib/found-ago";
+    import { updateCollectionAge, upgradeFoundAt } from "../lib/found-ago";
     upgradeFoundAt(document);
-    // D79: on a phone the menu is wider than the screen; start it where the page's own section shows.
-    const here = document.querySelector<HTMLElement>(".nav-row [data-here]");
-    const row = here?.closest<HTMLElement>(".nav-row");
-    if (here && row && here.offsetLeft + here.offsetWidth > row.clientWidth - 40) row.scrollLeft = here.offsetLeft - 80;
+    if (document.querySelector("[data-collected-at], [data-observed-at], [data-found-at], [data-book-before]")) {
+      const refresh = () => { if (!document.hidden) updateCollectionAge(document); };
+      refresh();
+      document.addEventListener("visibilitychange", refresh);
+      window.addEventListener("pageshow", refresh);
+      window.setInterval(refresh, 60_000);
+    }
   </script>
 </head>
 <body class="flex min-h-screen flex-col">
   <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute focus:left-md focus:top-md focus:z-30 focus:rounded-md focus:bg-surface focus:p-sm">Saltar para o conteúdo</a>
-  <header class="border-b border-rule bg-bg md:sticky md:top-0 md:z-20" data-site-header>
-    <div class="wrap md:flex md:items-center md:justify-between md:gap-lg">
-      <a href="/" class="inline-flex pt-sm pb-2xs text-ink md:py-md" aria-label={`${BRAND}: início`}><Logo /></a>
-      {/* D79: on phones the menu is one row that scrolls sideways (every section one tap away,
-          nothing behind a button); each link stays a 44 px target (D66). */}
-      <nav aria-label="Principal" class="nav-row -mx-md md:mx-0 md:-mr-xs">
-        <ul class="flex w-max gap-2xs px-xs pr-2xl md:gap-0 md:px-0 lg:gap-xs">
+  <header class="border-b border-rule bg-surface lg:sticky lg:top-0 lg:z-20" data-site-header>
+    <div class="wrap masthead">
+      <a href="/" class="site-mark inline-flex text-ink" aria-label={`${BRAND}: início`}><Logo /></a>
+      <button hidden type="button" class="menu-toggle" data-menu-toggle aria-controls="menu-principal" aria-label="Menu" aria-expanded="false">
+        <Icon name="menu" size={23} /><Icon name="close" size={23} />
+      </button>
+      <nav id="menu-principal" aria-label="Principal" class="nav-row">
+        <ul class="gap-2xs sm:flex sm:w-max lg:gap-xs xl:gap-md">
           {NAV.map((item) => (
             <li><a class:list={["nav-link text-ink underline-offset-[9px]", item.key === section
               ? "underline decoration-accent decoration-[3px]" : "no-underline hover:underline"]}
@@ -119,9 +131,50 @@ const hasFerias = upcomingSchoolHolidays(data).length > 0;
           ))}
         </ul>
       </nav>
+      <a class="header-alert" href="/alertas/" aria-current={path === "/alertas/" ? "page" : undefined}>
+        <Icon name="bell" size={18} /> Alertas
+      </a>
     </div>
+    <script is:inline>
+      // Collapse before rendering the main content, even on a slow connection.
+      // Without scripts the navigation stays visible and contains all six links.
+      (() => {
+        const trigger = document.querySelector("[data-menu-toggle]");
+        const menu = document.getElementById("menu-principal");
+        const opened = () => trigger.getAttribute("aria-expanded") === "true";
+        const close = () => trigger.setAttribute("aria-expanded", "false");
+        const outside = (e) => {
+          if (opened() && !trigger.contains(e.target) && !menu.contains(e.target)) close();
+        };
+        trigger.addEventListener("click", () => trigger.setAttribute("aria-expanded", String(!opened())));
+        menu.addEventListener("click", close);
+        document.addEventListener("focusin", outside);
+        document.addEventListener("pointerdown", outside);
+        document.addEventListener("keydown", (e) => {
+          if (opened() && e.key === "Escape") { close(); trigger.focus(); }
+        });
+        trigger.hidden = false;
+      })();
+    </script>
   </header>
   <main id="conteudo" class="flex-1">
+    {showAge && collected && maxHours && (
+      <>
+        <p class="wrap py-md text-small" data-collected-at={collected} data-max-hours={maxHours} hidden>
+          <strong>Os preços podem estar desatualizados.</strong>{" "}
+          A última recolha geral foi a <time datetime={collected}>{lisbonTimestamp(collected)}</time>.
+          Confirma o valor e os horários antes de reservares.
+        </p>
+        <script is:inline>
+          // Reserve the warning's space before painting the article, even on a slow connection.
+          (() => {
+            const notice = document.currentScript.previousElementSibling;
+            const { collectedAt, maxHours } = notice.dataset;
+            if (Date.now() >= Date.parse(collectedAt) + Number(maxHours) * 3600000) notice.hidden = false;
+          })();
+        </script>
+      </>
+    )}
     <slot name="hero" />
     <div class="wrap pt-lg pb-3xl md:pt-xl"><slot /></div>
   </main>

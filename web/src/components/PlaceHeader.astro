@@ -14,6 +14,6 @@ interface Props {
 const { photo, alt } = Astro.props;
 ---
 <div class:list={["mt-sm md:mt-lg", photo && "grid gap-lg md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"]}>
-  {photo && <DestinationPhoto photo={photo} alt={alt} eager credit class="aspect-[2/1] rounded-lg sm:aspect-[5/2] md:order-last md:aspect-[4/5] md:self-start" />}
+  {photo && <DestinationPhoto photo={photo} alt={alt} eager mobileCover credit class="aspect-[2/1] rounded-lg sm:aspect-[5/2] md:order-last md:aspect-[4/5] md:self-start" />}
   <div class="min-w-0"><slot /></div>
 </div>

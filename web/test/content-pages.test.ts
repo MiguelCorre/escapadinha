@@ -56,6 +56,18 @@ describe("content pages", () => {
     expect(main.querySelector("strong")!.textContent).toBe("texto em destaque");
   });
 
+  it("keeps the portable copy inside the article and offers device actions only with JS", () => {
+    for (const path of [ITINERARY, TIP]) {
+      const doc = page(path);
+      const article = doc.querySelector("main [data-reading]")!;
+      expect(article.querySelector("[data-article-tools][hidden] [data-print-article]")).not.toBeNull();
+      expect(article.querySelector("[data-article-tools][hidden] [data-share-article]")).not.toBeNull();
+      expect(article.querySelector("footer .reading-link")?.getAttribute("href")).toBe(path);
+      expect(article.querySelector("[data-obs], [data-deal], [data-route], [data-trip-budget]")).toBeNull();
+      expect(doc.querySelector('link[rel="canonical"]')?.getAttribute("href")).toMatch(new RegExp(path + "$"));
+    }
+  });
+
   it("gives an itinerary its days and best months and links the destination hub", () => {
     const main = page(ITINERARY).querySelector("main")!;
     expect(text(main)).toContain("3 dias");

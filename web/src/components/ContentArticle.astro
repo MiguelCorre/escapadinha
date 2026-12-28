@@ -7,6 +7,9 @@
 import { dayMonthYear } from "../lib/format";
 import type { PhotoView } from "../lib/photos";
 import DestinationPhoto from "./DestinationPhoto.astro";
+import ArticleTools from "./ArticleTools.astro";
+import Icon from "./Icon.astro";
+import "../styles/article-print.css";
 
 interface Props {
   title: string;
@@ -24,10 +27,11 @@ interface Props {
 const { title, description, reviewed, lastChecked, sources, headings, photo = null, photoAlt = "" } = Astro.props;
 const sections = headings.filter((h) => h.depth === 2);
 ---
-<article class="mt-sm grid gap-lg md:mt-lg md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:gap-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+<article data-reading class="mt-sm grid gap-lg md:mt-lg md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:gap-2xl lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
   <div class="min-w-0 md:order-last">
-    <div class="md:sticky md:top-[6.5rem]">
-      {photo && <DestinationPhoto photo={photo} alt={photoAlt} eager credit class="aspect-[2/1] rounded-lg sm:aspect-[5/2] md:aspect-[4/5] lg:aspect-square" />}
+    <div class="md:sticky md:top-[6.5rem] md:max-h-[calc(100dvh-7rem)] md:overflow-y-auto">
+      {photo && <DestinationPhoto photo={photo} alt={photoAlt} eager mobileCover credit class="aspect-[2/1] rounded-lg sm:aspect-[5/2] md:aspect-[4/5] lg:aspect-square" />}
+      <slot name="art" />
       {sections.length > 1 && (
         <nav class:list={["hidden md:block", photo && "mt-lg"]} aria-labelledby="titulo-seccoes" data-sections>
           <p id="titulo-seccoes" class="label text-muted">Nesta página</p>
@@ -47,6 +51,15 @@ const sections = headings.filter((h) => h.depth === 2);
       <h1 class="page-title">{title}</h1>
       <p class="mt-md text-lead text-muted">{description}</p>
       <slot name="meta" />
+      {reviewed && <ArticleTools />}
+      {sections.length > 1 && (
+        <details class="card mt-md p-md md:hidden" data-article-index>
+          <summary class="font-semibold text-accent">Nesta página</summary>
+          <nav aria-label="Secções do artigo" class="mt-sm">
+            <ol class="rows">{sections.map((s) => <li><a class="flex min-h-11 items-center py-xs" href={`#${s.slug}`}>{s.text}</a></li>)}</ol>
+          </nav>
+        </details>
+      )}
     </header>
 
     <div class="prose long-read mt-xl">
@@ -56,13 +69,22 @@ const sections = headings.filter((h) => h.depth === 2);
     <footer class="mt-2xl border-t border-rule pt-md text-small">
       <p class="text-ink">
         {lastChecked
-          ? <>Factos verificados a <span class="num">{dayMonthYear(lastChecked)}</span>. Horários, regras e preços mudam: confirma nas fontes oficiais antes de ir.</>
+          ? <>Factos verificados a <span class="num">{dayMonthYear(lastChecked)}</span>. Os horários, as regras e os preços mudam. Confirma nas fontes oficiais antes de ir.</>
           : <>Factos ainda por verificar.</>}
+        {reviewed && <> <a class="reading-link" href={Astro.url.pathname}>Ler a versão atual no Ponto Nómada</a></>}
       </p>
       {sources.length > 0 && (
         <div class="mt-sm" data-sources>
-          <h2 class="label text-muted">Fontes</h2>
-          <ul class="mt-2xs grid gap-2xs">
+          <h2>
+            <span class="sources-title label text-muted">Fontes</span>
+            {sources.length > 6 && (
+              <button type="button" class="sources-toggle min-h-11 items-center gap-xs font-semibold text-accent"
+                hidden aria-controls="fontes-do-artigo" aria-expanded="true">
+                Fontes do artigo ({sources.length}) <Icon name="down" size={16} />
+              </button>
+            )}
+          </h2>
+          <ul id="fontes-do-artigo" class="mt-2xs grid gap-2xs">
             {sources.map((s) => <li><a href={s.url} rel="noopener">{s.title}</a></li>)}
           </ul>
         </div>
@@ -70,3 +92,25 @@ const sections = headings.filter((h) => h.depth === 2);
     </footer>
   </div>
 </article>
+<script>
+  // Some guides cite forty sources. Preserve all of them for printing and without JS.
+  const toggle = document.querySelector<HTMLButtonElement>(".sources-toggle");
+  if (toggle && CSS.supports("selector(:has(*))")) {
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+    });
+    toggle.hidden = false;
+  }
+</script>
+<style>
+  @media screen {
+    #fontes-do-artigo a { display: inline-flex; min-height: 2rem; align-items: center; }
+    @media (pointer: coarse) { #fontes-do-artigo a { min-height: 2.75rem; } }
+    .sources-toggle:not([hidden]) { display: inline-flex; }
+    .sources-toggle[aria-expanded=true] :global(svg) { transform: rotate(180deg); }
+    h2:has(.sources-toggle:not([hidden])) .sources-title,
+    h2:has(.sources-toggle[aria-expanded=false]) + ul { display: none; }
+  }
+  @media print { .sources-toggle { display: none; } }
+</style>

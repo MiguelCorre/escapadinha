@@ -20,29 +20,39 @@ const originText = origins.length > 1 ? `${origins.slice(0, -1).join(", ")} e ${
 >
   <article class="prose max-w-measure">
     <h1 class="page-title">Como funciona</h1>
-    <p class="text-lead text-muted">Acompanhamos voos de ida e volta a partir de {originText}. Cada preço que mostramos passa pelos mesmos passos antes de chegar aqui.</p>
+    <p class="text-lead text-muted">Acompanhamos voos de ida e volta a partir de {originText}. Aqui explicamos de onde vêm os preços, como os comparamos e quando voltamos a verificá-los.</p>
 
     <h2>1. Recolhemos preços reais</h2>
-    <p>Várias vezes por dia consultamos os preços mais baixos que viajantes encontraram no Aviasales para as rotas que acompanhamos, para os próximos meses, e, nas rotas mais procuradas, as tarifas publicadas pela própria Ryanair. Guardamos cada preço com a data em que foi encontrado. Nunca inventamos nem estimamos preços.</p>
+    <p>Várias vezes por dia, consultamos os preços que outros viajantes encontraram no Aviasales. Em algumas rotas, consultamos também as tarifas publicadas pela própria Ryanair. Guardamos cada valor com a data da pesquisa ou da consulta disponível. Nunca inventamos nem estimamos preços.</p>
 
-    <h2>2. Só destacamos o que é mesmo barato</h2>
-    <p>Para cada rota e mês de partida calculamos o <strong>preço mínimo habitual</strong>: a mediana dos preços mais baixos encontrados em cada dia. Uma promoção é um preço recente bem abaixo desse valor, dentro das regras da rota (por exemplo, só voos diretos).</p>
-    <p>Nas páginas de cada rota e no <a href="/explorar/">explorador</a> mostramos também os <strong>preços baixos</strong>: preços encontrados nos últimos dias claramente abaixo do mínimo habitual. Ao contrário das promoções, aparecem automaticamente, sem revisão, cada um com a data em que foi encontrado.</p>
-    <p>Junto ao preço mais barato de cada rota, e em cada promoção, dizemos em três palavras se o preço é <strong>baixo</strong>, <strong>habitual</strong> ou <strong>alto</strong> para o mês de partida: baixo quando cumpre a regra dos preços baixos, alto quando está pelo menos um quarto acima do mínimo habitual, habitual entre um e outro. Só o dizemos quando esse mês tem história suficiente e pouco dispersa; sem ela, não dizemos nada. O mínimo habitual é medido por nós, nesta rota e nesse mês, ao longo de algumas semanas: não é uma média de anos de mercado.</p>
+    <h2>2. Distinguimos uma descida de um preço baixo</h2>
+    <p>Para calcular o <strong>preço mínimo habitual</strong>, separamos as viagens por rota e mês de partida. Em cada dia de observação guardamos o valor mais baixo. A mediana desses mínimos serve de referência. Só consideramos uma promoção quando o preço recente fica bem abaixo da referência e respeita as regras da rota.</p>
+    <p>Uma <strong>descida de preço</strong> compara a mesma viagem na Ryanair, com os mesmos aeroportos, datas, horas e condições de bagagem. Usamos o menor preço dos sete dias completos anteriores a ontem. Precisamos de registos independentes em pelo menos três desses dias. Só destacamos uma tarifa observada nas últimas seis horas se tiver descido pelo menos 10% e cinco euros e ficar dentro ou abaixo do mínimo habitual do mês. Uma rota nova precisa de acumular histórico antes de aparecer aqui.</p>
+    <p>Os <strong>preços baixos</strong> comparam cada viagem com o mínimo habitual da rota nesse mês. Podem ser bons desde o primeiro dia em que os vimos. Tanto estes preços como as descidas aparecem automaticamente, com as datas da observação. O <a href="/explorar/">explorador</a> permite ainda consultar os restantes preços do calendário.</p>
+    <p>Indicamos se um voo está <strong>baixo</strong>, <strong>habitual</strong> ou <strong>alto</strong> para o mês de partida. É baixo quando cumpre a regra dos preços baixos. É alto quando custa pelo menos um quarto acima do mínimo habitual. Entre os dois, é habitual. A comparação exige uma amostra suficiente e consistente e, sem ela, não dizemos nada sobre o nível do preço.</p>
+
+    <h2 id="outra-semana">E se viajares noutra semana?</h2>
+    <p>Quando escolhes uma data no calendário, procuramos também partidas sete dias antes e sete dias depois. A ida e a volta mudam uma semana inteira. Mantemos a duração, os aeroportos da rota, a companhia, os horários locais de partida e a bagagem indicada. Comparamos apenas voos diretos com esses dados confirmados.</p>
+    <p>Mostramos a melhor alternativa se a diferença chegar a 10% e a cinco euros por pessoa. São duas viagens diferentes. Só a comparação dos mesmos voos, nas mesmas datas, pode dar origem a um <a href="/alertas/">alerta de descida</a>.</p>
+    <p>Escolhe <strong>Comparar custos</strong> para juntar alojamento, bagagem e transportes aos dois voos. Os valores do orçamento ficam nessa página. Só comparamos os totais quando indicas as mesmas categorias de despesa dos dois lados.</p>
 
     <h2>3. Verificamos antes e depois de publicar</h2>
-    <p>Uma promoção só é publicada depois de passar regras fixas sobre o histórico da rota (um mínimo habitual medido em dias suficientes, um preço abaixo de tudo o que vimos nesse mês, voos diretos, um preço encontrado há pouco tempo) e de o preço ser confirmado na fonte nesse momento. Depois disso continua a ser verificado em cada recolha. Se subir mais do que uma pequena margem ou desaparecer, a promoção é marcada como expirada e deixa de ter ligação de reserva. Uma pessoa pode retirá-la a qualquer altura.</p>
+    <p>A aprovação automática segue regras fixas. Exigimos histórico suficiente, um novo mínimo no mês, voos diretos e uma nova consulta à fonte. Para um preço da própria companhia exigimos também histórico dela para os mesmos aeroportos e mês. Quando começamos a consultar um novo período, já podes ver os voos no calendário enquanto acumulamos dados.</p>
+    <p>Também podemos rever as propostas individualmente. Continuamos a procurar o mesmo preço nas recolhas seguintes. Se subir além da margem permitida, deixar de aparecer ou passar demasiado tempo sem confirmação, a promoção expira e retiramos a ligação de reserva.</p>
+    <p>O Aviasales guarda resultados de pesquisas anteriores. A hora da nossa consulta pode ser mais recente do que a pesquisa que encontrou o voo. Confirma sempre o total na página de reserva, incluindo malas, lugares e todas as pessoas que vão viajar.</p>
 
     <h2>De onde vêm os dados</h2>
-    <p>Preços: encontrados por viajantes no Aviasales e lidos pela API da Travelpayouts, ou publicados pela própria Ryanair, cada um guardado com a data em que foi encontrado. Numa promoção, "Também visto" é o preço da mesma viagem noutra fonte (Kayak, o motor de pesquisa de voos da Google ou o Aviasales), só para comparação: nunca confirma nem substitui o preço da promoção. Dados de passageiros: Eurostat, <code>avia_par_pt</code>, reutilização autorizada com indicação da fonte. Usamos o número de passageiros de cada ligação só para ordenar as páginas, escolher as rotas que acompanhamos mais longe no tempo e explicar as rotas com poucos preços; nunca para calcular um preço.</p>
+    <p>A Travelpayouts permite-nos consultar as pesquisas do Aviasales. Também consultamos a Ryanair diretamente. Numa promoção, a indicação «Também visto» apresenta um valor de outra fonte, como o Kayak, o Google Voos ou o Aviasales. Serve só para comparação. Cada promoção é verificada junto da fonte original.</p>
+    <p>Dados de passageiros: Eurostat, <code>avia_par_pt</code>, reutilização autorizada com indicação da fonte. O volume de passageiros ajuda-nos a ordenar as páginas e a escolher as rotas que acompanhamos com mais antecedência. Não entra no cálculo do preço.</p>
 
     <h2>4. Como ganhamos dinheiro</h2>
-    <p>Os botões "{CTA_TEXT}" são links de afiliado (através da Travelpayouts). Se reservares por eles, podemos receber uma pequena comissão. O preço para ti é o mesmo. Não vendemos bilhetes: a reserva, o pagamento e o apoio ao cliente são do site parceiro. Nas promoções e nos preços baixos encontrados no site da própria companhia aérea, o botão abre diretamente o site da companhia, sem afiliado nem comissão; dizemo-lo junto ao botão.</p>
+    <p>Os botões «{CTA_TEXT}» abrem uma ligação de afiliado da Travelpayouts. Se reservares por essa ligação, podemos receber uma comissão. Quando o botão abre o site da própria companhia, é uma ligação direta, sem afiliado nem comissão. Identificamos o tipo de ligação junto da reserva.</p>
+    <p>A compra, o pagamento e o apoio ao cliente ficam a cargo da companhia ou do vendedor que escolheres.</p>
 
     <h2>Antes de reservar</h2>
     <ul>
       <li>Os preços mudam muito depressa e podem já não estar disponíveis.</li>
-      <li>Confirma o aeroporto de chegada: alguns voos baratos usam aeroportos longe da cidade (indicamos sempre quando é o caso).</li>
+      <li>Confirma a distância entre o aeroporto e o alojamento, o último transporte e o custo de ida e volta.</li>
       <li>Confirma o que inclui a tarifa (bagagem de mão, mala de porão, lugar).</li>
     </ul>
 

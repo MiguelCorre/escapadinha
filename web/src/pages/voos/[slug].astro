@@ -12,16 +12,22 @@ import data from "virtual:site-data";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import SearchWidget from "../../components/SearchWidget.astro";
+import CarrierSearch from "../../components/CarrierSearch.astro";
+import BagLink from "../../components/BagLink.astro";
 import Arrival from "../../components/Arrival.astro";
 import AirportTransfers from "../../components/AirportTransfers.astro";
 import { arrivals } from "../../lib/airport-transport";
 import ItineraryLink from "../../components/ItineraryLink.astro";
+import OtherDepartures from "../../components/OtherDepartures.astro";
 import LowPriceList from "../../components/LowPriceList.astro";
 import MonthTable from "../../components/MonthTable.astro";
 import PlaceHeader from "../../components/PlaceHeader.astro";
 import PriceCalendar from "../../components/PriceCalendar.astro";
+import TripBudget from "../../components/TripBudget.astro";
+import BudgetButtons from "../../components/BudgetButtons.astro";
 import { airlineLink, bookingLink } from "../../lib/cta";
 import ObservedDrop from "../../components/ObservedDrop.astro";
+import DropAlert from "../../components/DropAlert.astro";
 import PriceVerdict from "../../components/PriceVerdict.astro";
 import PromotionGrid from "../../components/PromotionGrid.astro";
 import ExpiredPromotions from "../../components/ExpiredPromotions.astro";
@@ -56,7 +62,8 @@ const live = promotions.filter((p) => p.live)
   .map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
 const expired = expiredOnRoute(data, route.key);   // newest first; the older ones compact (D66)
 const liveDates = data.promotions.promotions.filter((p) => p.live && p.route === route.key);
-const lows = routeLowPrices(data, route, new Set(liveDates.map((p) => p.offer.obs)));
+const lows = routeLowPrices(data, route, new Set(liveDates.flatMap((p) =>
+  p.latest ? [p.offer.obs, p.latest.obs] : [p.offer.obs])));
 const det = data.meta.detector;
 const cheapest = route.cheapest;
 const leadDay = route.calendar.find((d) => d.obs === cheapest?.obs);
@@ -88,16 +95,19 @@ const jumps = [
   <Breadcrumbs crumbs={[{ name: `Voos ${fromPlace(origin.name, origin.article)}`, path: origin.path },
     { name: route.city, path: destination.path }, { name: `${origin.name} → ${route.city}`, path: route.path }]} />
 
+  <DropAlert route={route} />
   <PlaceHeader photo={photo} alt={`Fotografia de ${route.city}`}>
     <header class="max-w-measure">
       <h1 class="page-title">Voos {name}</h1>
-      <p class="mt-md text-lead text-muted">O preço mais baixo de agora, o calendário e o que é habitual pagar em cada mês, para saberes se um preço é mesmo bom.</p>
+      <p class="mt-md text-lead text-muted">{cheapest
+        ? "Compara datas e vê quanto costuma custar a viagem."
+        : "Ainda não encontrámos preços recentes nesta rota. Pode haver voos disponíveis."}</p>
     </header>
 
     {cheapest && (
       <div class="card mt-lg max-w-measure p-md sm:p-lg" data-cheapest>
         <p data-obs={cheapest.obs}>
-          <span class="label block text-muted">Mais barato agora</span>
+          <span class="label block text-muted">Preço mais baixo encontrado</span>
           <span class="num mt-2xs block text-price-xl">{eurParts(cheapest.price).amount}<span class="price-sign">{"\u00a0"}€</span></span>
           <span class="mt-2xs block text-small text-muted">ida e volta, por pessoa</span>
           <span class="num mt-xs block font-semibold"><TripDates dates={`${shortDate(cheapest.departure)} → ${shortDate(cheapest.return)}`} nights={nights(cheapest.nights)} /></span>
@@ -107,24 +117,26 @@ const jumps = [
           {foundAt(cheapest.found_at, cheapest.found_date) && <span class="mt-2xs block text-small text-muted">Encontrado a <span class="num text-ink" data-found-at={cheapest.found_at ?? undefined}>{foundAt(cheapest.found_at, cheapest.found_date)}</span></span>}
         </p>
         <PriceVerdict price={cheapest.price} route={route} departure={cheapest.departure} det={det} />
+        <BagLink airline={cheapest.airline} />
         {directButton && data.labels.disclosure.direct && (
-          <div class="mt-md flex flex-wrap items-center gap-x-md gap-y-xs" data-cta>
+          <div class="mt-md flex flex-wrap items-center gap-x-md gap-y-xs" data-cta data-book-before={cheapest.departure}>
             <a class="btn" href={directButton.href} target="_blank" rel={directButton.rel}>{directButton.text} →</a>
             <span class="max-w-[35ch] text-caption text-muted">{data.labels.disclosure.direct} Confirma o valor final antes de pagar.</span>
           </div>
         )}
         {partnerButton && (
-          <div class="mt-md flex flex-wrap items-center gap-x-md gap-y-xs" data-cta>
+          <div class="mt-md flex flex-wrap items-center gap-x-md gap-y-xs" data-cta data-book-before={cheapest.departure}>
             <a class="btn" href={partnerButton.href} target="_blank" rel={partnerButton.rel}>Pesquisar estas datas no Aviasales →</a>
             <span class="max-w-measure text-caption text-muted">Confirma os aeroportos e o preço final. {data.labels.disclosure.site}</span>
           </div>
         )}
         {!directButton && !partnerButton && data.meta.search_widget && (
-          <p class="mt-md text-small">
+          <p class="mt-md text-small" data-book-before={cheapest.departure}>
             <a href="#titulo-pesquisa" class="font-semibold">Pesquisar no formulário do Aviasales</a>
             <span class="block text-caption text-muted">Volta a escolher as datas no formulário.</span>
           </p>
         )}
+        {route.calendar.length > 0 && <BudgetButtons origin={route.origin} fare={cheapest} />}
       </div>
     )}
 
@@ -142,9 +154,14 @@ const jumps = [
     )}
   </PlaceHeader>
 
+  {!cheapest && <CarrierSearch routeKey={route.key} expanded />}
+  {!route.calendar.length && <PriceCalendar route={route} />}
+  {!cheapest && <OtherDepartures route={route} />}
+  {!cheapest && <SearchWidget about={name} origin={route.origin} destination={route.destination} empty />}
+
   {thin && (
     <div data-demand-thin class="notice mt-lg max-w-measure text-ink">
-      <p><strong>Rota com pouca procura:</strong> os preços aparecem raramente. Poucos viajantes pesquisam esta ligação, por isso a fonte dos preços tem poucas tarifas para mostrar; quando encontrarmos uma, aparece aqui.</p>
+      <p><strong>Rota com pouca procura:</strong> os preços aparecem raramente. A contagem de passageiros do Eurostat não indica se há lugares à venda.</p>
     </div>
   )}
 
@@ -162,11 +179,11 @@ const jumps = [
 
   {dormant && (
     <div data-dormant class="notice notice-warning mt-lg max-w-measure text-ink">
-      <p><strong>Rota {data.labels.route_status.dormant}.</strong> Há algum tempo que não encontramos preços nesta rota, por isso deixámos de a acompanhar por agora{route.last_observed_at ? <>; o último preço que vimos foi a <span class="num">{numericDate(route.last_observed_at.slice(0, 10))}</span></> : ""}. A página fica como registo e volta a ter preços quando a rota voltar a voar.</p>
+      <p><strong>Rota {data.labels.route_status.dormant}.</strong> A recolha regular está em pausa{route.last_observed_at ? <>. Vimos o último preço a <span class="num">{numericDate(route.last_observed_at.slice(0, 10))}</span></> : ""}. Mantemos aqui o histórico da rota.</p>
     </div>
   )}
 
-  {route.drop && <ObservedDrop drop={route.drop} destination={route.destination} />}
+  {route.drop && <ObservedDrop drop={route.drop} destination={route.destination} origin={route.origin} />}
 
   {live.length > 0 && (
     <section class="mt-3xl" aria-labelledby="titulo-promocoes">
@@ -175,48 +192,35 @@ const jumps = [
     </section>
   )}
 
-  <section class="mt-3xl" aria-labelledby="titulo-baixos">
-    <h2 id="titulo-baixos" class="section-title">Preços baixos recentes</h2>
-    {lows.length ? (
-      <>
-        <p class="mt-xs max-w-measure text-small text-muted">Dos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. Aparecem automaticamente, sem revisão: o preço pode já ter mudado, confirma-o antes de pagar.</p>
-        <LowPriceList lows={lows} routeKey={route.key} labels={data.labels} />
-      </>
-    ) : (
-      <p class="mt-md max-w-measure text-muted">Não há preços baixos recentes nesta rota neste momento.</p>
-    )}
-  </section>
+  {lows.length > 0 && (
+    <section class="mt-3xl" aria-labelledby="titulo-baixos">
+      <h2 id="titulo-baixos" class="section-title">Preços baixos recentes</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">Dos últimos {det.max_offer_age_days} dias, pelo menos {Math.round(det.low_threshold * 100)}% abaixo do mínimo habitual do mês de partida. A seleção é automática. Confirma o preço antes de pagar.</p>
+      <LowPriceList lows={lows} routeKey={route.key} labels={data.labels} />
+    </section>
+  )}
 
-  <section class="mt-3xl" aria-labelledby="titulo-calendario">
-    <h2 id="titulo-calendario" class="section-title">Calendário dos preços mais baixos</h2>
-    {route.calendar.length ? (
-      <>
-        <p class="mt-xs max-w-measure text-small text-muted">O preço de ida e volta mais baixo encontrado nos últimos {det.max_offer_age_days} dias para cada dia de partida, por pessoa, em euros. Escolhe a partida para veres o regresso e o número de noites. A verde forte, o mais barato de cada mês; a verde claro, os mais baixos a seguir.</p>
-        <PriceCalendar route={route} />
-      </>
-    ) : (
-      <>
-        <p class="mt-md max-w-measure text-muted">Não há preços recentes nesta rota neste momento.</p>
-        <PriceCalendar route={route} />
-      </>
-    )}
-  </section>
+  {route.calendar.length > 0 && (
+    <section class="mt-3xl" aria-labelledby="titulo-calendario">
+      <h2 id="titulo-calendario" class="section-title">Calendário dos preços mais baixos</h2>
+      <p class="mt-xs max-w-measure text-small text-muted">Escolhe a partida para veres o regresso e o número de noites. Cada dia mostra a ida e volta mais barata dos últimos {det.max_offer_age_days} dias, por pessoa, em euros. O verde mais escuro marca o mínimo do mês.</p>
+      <PriceCalendar route={route} />
+      <div class="mt-lg"><TripBudget /></div>
+    </section>
+  )}
 
   <AirportTransfers destination={route.destination} codes={arrivals(route)} />
 
-  <section class="mt-3xl" aria-labelledby="titulo-meses">
-    <h2 id="titulo-meses" class="section-title">Preço mínimo habitual por mês de partida</h2>
-    {route.months.length ? (
-      <>
-        <MonthTable route={route} minDays={det.min_baseline_days} />
-        <p class="mt-xs max-w-measure text-small text-muted">Mediana dos preços mais baixos encontrados em cada dia, por pessoa, ida e volta; a média dos mesmos dias fica como contexto. {typicalLowRule(det)} Não é uma garantia de preço.</p>
-      </>
-    ) : (
-      <p class="mt-md max-w-measure text-muted">Ainda estamos a recolher dados suficientes para esta rota.</p>
-    )}
-  </section>
+  {route.months.length > 0 && (
+    <section class="mt-3xl" aria-labelledby="titulo-meses">
+      <h2 id="titulo-meses" class="section-title">Preço mínimo habitual por mês de partida</h2>
+      <MonthTable route={route} minDays={det.min_baseline_days} />
+      <p class="mt-xs max-w-measure text-small text-muted">Mediana dos preços mais baixos encontrados em cada dia, por pessoa, ida e volta. A média inclui os mesmos dias. {typicalLowRule(det)} Não é uma garantia de preço.</p>
+    </section>
+  )}
 
-  <SearchWidget about={name} />
+  {cheapest && <CarrierSearch routeKey={route.key} />}
+  {cheapest && <SearchWidget about={name} origin={route.origin} destination={route.destination} />}
 
   {expired.length > 0 && (
     <section class="mt-3xl" aria-labelledby="titulo-expiradas">

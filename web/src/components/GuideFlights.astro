@@ -1,0 +1,69 @@
+---
+import data from "virtual:site-data";
+import { guideFlights, guideMonths } from "../lib/guide-flights";
+import { dateRange, eur, flightTimes, foundAt, nights, stopsText } from "../lib/format";
+import Icon from "./Icon.astro";
+import TripBudget from "./TripBudget.astro";
+import BudgetButtons from "./BudgetButtons.astro";
+import Arrival from "./Arrival.astro";
+
+interface Props { destination: string; days: number; to: string; path: string }
+const { destination, days, to, path } = Astro.props;
+const flights = guideFlights(data, destination, days);
+const history = guideMonths(data, destination);
+---
+<section data-guide-flights class="mt-3xl" aria-labelledby="voos-roteiro">
+  <h2 class="section-title" id="voos-roteiro">Voos {to}</h2>
+  {flights.length > 0 ? (
+    <>
+      <p class="mt-sm max-w-measure text-muted">Ida e volta por pessoa em datas próximas da duração do roteiro. Confirma o preço e os horários antes de reservares.</p>
+      <ul class="mt-md grid gap-md sm:grid-cols-2 lg:grid-cols-3">
+        {flights.map((f) => (
+          <li class="card flex min-w-0 flex-col gap-xs p-md" data-obs={f.day.obs}>
+            <p class="flex flex-wrap items-baseline justify-between gap-xs">
+              <span class="font-display text-title">{f.from}</span>
+              <span class="num text-title font-bold text-accent">{eur(f.day.price)}</span>
+            </p>
+            <p>{dateRange(f.day.dep, f.day.ret)}</p>
+            {f.day.times && <p class="num text-small">{flightTimes(f.day.times)}</p>}
+            <p class="text-small text-muted">{[nights(f.nights), stopsText(f.day.stops ?? null)].filter(Boolean).join(" · ")}</p>
+            <Arrival code={f.day.arrival_airport} destination={destination} />
+            {(f.day.found_at || f.day.found_date) && (
+              <p class="text-caption text-muted">Preço encontrado a <time datetime={f.day.found_at ?? f.day.found_date}
+                data-found-at={f.day.found_at}>{foundAt(f.day.found_at, f.day.found_date ?? null)}</time></p>
+            )}
+            <div class="mt-auto flex flex-wrap items-center justify-between gap-x-sm border-t border-rule pt-xs text-small">
+              <a href={f.path} class="inline-flex min-h-11 items-center gap-xs font-semibold">Ver estas datas <Icon name="arrow" size={16} /></a>
+              <BudgetButtons origin={f.origin} fare={f.day} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : (
+    <p class="mt-sm max-w-measure text-muted">De momento não temos preços para uma estadia próxima da duração do roteiro.</p>
+  )}
+  <p class="mt-md mb-xl"><a href={path}>Ver todas as partidas {to}</a></p>
+  {history.length > 0 && (
+    <details class="card mb-xl px-md" data-guide-months>
+      <summary class="cursor-pointer py-md font-display text-title">Em que meses é habitual pagar menos?</summary>
+      <p class="max-w-measure text-small text-muted">Comparamos os mínimos habituais dos próximos meses completos com histórico suficiente. São valores por pessoa, de ida e volta, para estadias de várias durações. Para ver preços nas tuas datas, consulta o calendário da rota.</p>
+      <div class="grid gap-md py-md sm:grid-cols-2 lg:grid-cols-3">
+        {history.map((item) => (
+          <div class="min-w-0" data-route={item.key}>
+            <h3 class="font-semibold">{item.from}</h3>
+            <ol class="rows mt-xs text-small">
+              {item.months.map((month) => (
+                <li class="flex items-baseline justify-between gap-xs py-xs">
+                  <span>{month.label}</span>{" "}<span class="num font-semibold">{month.typicalLow}</span>
+                </li>
+              ))}
+            </ol>
+            <a class="inline-flex min-h-11 items-center gap-xs text-small" href={item.path}>Ver histórico da rota <Icon name="arrow" size={16} /></a>
+          </div>
+        ))}
+      </div>
+    </details>
+  )}
+  <TripBudget />
+</section>

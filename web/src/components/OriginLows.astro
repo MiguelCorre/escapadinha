@@ -9,6 +9,7 @@ import type { OriginHighlight } from "../lib/highlights";
 import { capitalized, count, eur, fromPlace, nights, shortDate } from "../lib/format";
 import { photoOf } from "../lib/photos";
 import { destinationsFrom } from "../lib/routes";
+import { hasMonthPrices } from "../lib/months";
 import DestinationPhoto from "./DestinationPhoto.astro";
 import TripDates from "./TripDates.astro";
 
@@ -20,7 +21,7 @@ const { origin, lows, cheapest, allPromoted } = Astro.props.highlight;
 const from = fromPlace(origin.name, origin.article);
 const row = "relative flex items-center gap-sm py-sm";
 ---
-<article data-origin-lows={origin.iata} class:list={["card flex flex-col p-md", lows.length + cheapest.length === 0 && "self-start"]}>
+<article data-origin-lows={origin.iata} class:list={["card flex min-w-0 flex-col p-sm sm:p-md", lows.length + cheapest.length === 0 && "self-start"]}>
   <h3 class="font-display text-title"><a href={origin.path} class="plain-link">{capitalized(from)}</a></h3>
   {lows.length > 0 ? (
     <ul class="rows mt-xs">
@@ -40,7 +41,7 @@ const row = "relative flex items-center gap-sm py-sm";
     </ul>
   ) : (
     <>
-      <p class="mt-xs text-small text-muted" data-no-lows>{allPromoted ? "Os preços baixos desta partida estão nas promoções, acima." : "Sem preços abaixo do habitual neste momento."}{cheapest.length > 0 && " Os mais baratos agora:"}</p>
+      <p class="mt-xs text-small text-muted" data-no-lows>{allPromoted ? "Os preços baixos desta partida estão nas promoções, acima." : "Sem preços abaixo do habitual neste momento."}{cheapest.length > 0 && " Estes foram os voos mais baratos que encontrámos."}</p>
       {cheapest.length > 0 && (
         <ul class="rows">
           {cheapest.map((r) => (
@@ -59,6 +60,6 @@ const row = "relative flex items-center gap-sm py-sm";
   )}
   <p class:list={["flex flex-wrap gap-x-md border-t border-rule pt-sm text-small", lows.length + cheapest.length === 0 ? "mt-md" : "mt-auto"]}>
     <a href={origin.path} class="inline-flex min-h-[44px] items-center font-semibold md:min-h-7">{count(destinationsFrom(origin), "destino", "destinos")} {from}</a>
-    {origin.months_path && <a href={origin.months_path} class="inline-flex min-h-[44px] items-center md:min-h-7" data-months-link>Preços mês a mês</a>}
+    {origin.months_path && hasMonthPrices(data, origin.iata) && <a href={origin.months_path} class="inline-flex min-h-[44px] items-center md:min-h-7" data-months-link>Preços mês a mês</a>}
   </p>
 </article>

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Destination, Photo, SiteData } from "../src/lib/contract";
 import { itineraryItem, tipItem } from "../src/lib/content-list";
-import { PHOTO_SIZE, photoOf, photoView, smallPhotos } from "../src/lib/photos";
+import { PHOTO_SIZE, photoOf, photoPosition, photoView, smallPhotos } from "../src/lib/photos";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { tripDatesHtml } from "../src/lib/trip-dates";
 import { page, text } from "./html";
@@ -18,6 +18,11 @@ const withPhotos = (photos: Record<string, Photo | null>): SiteData => ({
 });
 
 describe("photoView", () => {
+  it("uses the reviewed position in the export and centres older images", () => {
+    expect(photoPosition(photoView({ ...photo, focus_y: 62 })!.focusY)).toBe("center 62%");
+    expect(photoPosition(photoView({ ...photo, focus_y: 0 })!.focusY)).toBe("center 0%");
+    expect(photoPosition(photoView(photo)!.focusY)).toBe("center");
+  });
   it("has the two files and the credit", () => {
     expect(photoView(photo)).toEqual({ ...images, photographer: "Ana", source: "Pixabay", sourceUrl: "https://example.com/foto" });
   });
@@ -63,6 +68,11 @@ describe("built pages", () => {
     for (const path of ["/voos/lisboa-paris/", "/destinos/paris/", "/roteiros/paris-em-3-dias/"]) {
       const figure = page(path).querySelector("figure[data-photo]")!;
       const img = figure.querySelector("img")!;
+      const source = figure.querySelector("picture source")!;
+      expect(source.getAttribute("media")).toBe("(width < 48rem)");
+      expect(source.getAttribute("srcset")).toBe("/img/destinos/paris-capa.webp");
+      expect([source.getAttribute("width"), source.getAttribute("height")]).toEqual(["720", "360"]);
+      expect(img.getAttribute("fetchpriority")).toBe("high");
       expect(img.getAttribute("src"), path).toMatch(/^\/img\/destinos\/[a-z-]+\.webp$/);
       expect([img.getAttribute("width"), img.getAttribute("height")], path)
         .toEqual([String(PHOTO_SIZE.large.width), String(PHOTO_SIZE.large.height)]);

@@ -123,7 +123,11 @@ describe("a promotion published on Instagram (D36)", () => {
     // the details), plus one link per date of the promotion's dates list (D53: this build's live
     // promotion has two dates; the member's link is build-site.ts's GROUP_MEMBER_LINK).
     // (Counted in the promotion's own article: the route's other low prices follow it, D67.)
-    expect(page.querySelectorAll('article[data-deal="412"] a[rel~="sponsored"]')).toHaveLength(4);
+    // Three direct links to the airline. Only the other date uses the partner.
+    const buttons = page.querySelectorAll('article[data-deal="412"] a[rel~="nofollow"]');
+    expect(buttons).toHaveLength(4);
+    expect(buttons.filter((a) => a.getAttribute("rel")!.includes("sponsored"))).toHaveLength(1);
+    expect(buttons.filter((a) => a.getAttribute("href") === "https://example.com/companhia/412")).toHaveLength(3);
   });
 
   it("an unpublished or expired promotion has no post link", () => {

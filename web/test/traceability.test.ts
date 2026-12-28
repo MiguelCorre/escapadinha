@@ -6,12 +6,14 @@
 // - data-deal="<id>": the promotion's offer price, its typical low, or its expiry recheck price;
 // - data-route="<KEY>": a month's typical low or average on that route, or its cheapest offer.
 // The nearest element carrying any of these attributes decides. Mirrors tests/test_traceability.py.
-import { describe, expect, it } from "vitest";
+import { parse } from "node-html-parser";
+import { describe, expect, inject, it } from "vitest";
 import type { Promotion } from "../src/lib/contract";
 import { originHighlights, otherPromotions } from "../src/lib/highlights";
 import { priceInsight } from "../src/lib/price-insight";
-import { expiredByRoute, pagePromotions } from "../src/lib/promotion";
+import { expiredByRoute, expiryParts, pagePromotions } from "../src/lib/promotion";
 import { routeLowPrices } from "../src/lib/routes";
+import { spotlight } from "../src/lib/spotlight";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import { builtPages, pageSource } from "./html";
 import { traceableAmounts, untraceable } from "./trace";
@@ -19,6 +21,27 @@ import { traceableAmounts, untraceable } from "./trace";
 describe("traceability of prices", () => {
   const data = loadSiteData(FIXTURES_DIR);
   const amounts = traceableAmounts(data);
+
+  it("traces a rise to the last quote and a second amount to the historical typical low", () => {
+    const expired = data.promotions.promotions.find((p) => p.id === 403)!;
+    const source = pageSource(expired.path, inject("configuredDistDir"));
+    const notice = parse(source).querySelector("[data-expired]")!;
+    expect(notice.text).toContain("preço habitual (58,50 €)");
+    expect(notice.querySelectorAll("[data-obs]").map((el) => [el.getAttribute("data-obs"), el.text]))
+      .toEqual([["45572", "38,98 €"]]);
+    expect(untraceable(source, amounts).problems).toEqual([]);
+  });
+
+  it("never attributes a coincidental second amount or a suffix of a different price to an observation", () => {
+    const latest = { obs: 1234, price: 64 };
+    const reason = "o preço subiu para 64 € e já não é promoção face ao preço habitual (64 €)";
+    expect(expiryParts({ latest, reason })).toEqual([
+      { text: "o preço subiu para " }, { text: "64 €", obs: 1234 },
+      { text: " e já não é promoção face ao preço habitual (64 €)" },
+    ]);
+    const different = reason.replace("para 64", "para 164");
+    expect(expiryParts({ latest, reason: different })).toEqual([{ text: different }]);
+  });
 
   it("every price on every built page traces to the contract", () => {
     const checked = new Map<string, number>();
@@ -45,7 +68,8 @@ describe("traceability of prices", () => {
     // prices, else its cheapest routes), one price each.
     const homeCards = pages.filter((p) => p.live).length
       + Math.min(data.meta.home_expired_max ?? Infinity, expiredByRoute(data).length);
-    const homeRows = originHighlights(data).reduce((n, h) => n + h.lows.length + h.cheapest.length, 0);
+    const homeRows = originHighlights(data).reduce((n, h) => n + h.lows.length + h.cheapest.length, 0)
+      + spotlight(data).reduce((n, item) => n + (item.drop ? 2 : 1), 0);
     expect(homeRows).toBeGreaterThan(data.origins.origins.length);     // both kinds of row are there
     // D67, under a promotion: one card per other live promotion; while it is live, the route's
     // other low prices too (price and typical low each).

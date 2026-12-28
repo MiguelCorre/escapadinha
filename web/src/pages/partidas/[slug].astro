@@ -13,7 +13,9 @@ import PromotionGrid from "../../components/PromotionGrid.astro";
 import type { Origin } from "../../lib/contract";
 import { ALERTS_PATH } from "../../lib/alerts";
 import { BRAND } from "../../lib/brand";
+import { carrierSearch } from "../../lib/carrier-search";
 import { hasWindowPrices, upcomingSchoolHolidays } from "../../lib/explorer-data";
+import { hasMonthPrices } from "../../lib/months";
 import { atPlace, count, eur, fromPlace, schoolHolidayName, shortDate } from "../../lib/format";
 import { routeIndexable } from "../../lib/indexable";
 import { photoOf } from "../../lib/photos";
@@ -36,6 +38,9 @@ const { origin } = Astro.props;
 const groups = originGroups(data, origin.iata).map((g) => ({ ...g,
   shown: g.routes.filter(routeIndexable), unpriced: g.routes.filter((r) => !routeIndexable(r)) }));
 const total = groups.reduce((n, g) => n + g.routes.length, 0);
+const noPrices = !groups.some((g) => g.routes.some((r) => r.cheapest));
+const airlinePages = groups.flatMap((g) => g.routes)
+  .filter((r) => r.status === "active" && !r.cheapest && carrierSearch(r.key).length);
 // D67: the live promotions from this origin (D53: one card per promotion), as on the home page.
 const live = pagePromotions(data).filter((p) => p.live && p.route.startsWith(`${origin.iata}-`))
   .map((p) => ({ promotion: p, view: promotionView(data, p), dates: promotionDates(data, p).length }));
@@ -49,15 +54,22 @@ const ferias = upcomingSchoolHolidays(data).flatMap((b) => {
 ---
 <Base
   title={`Voos baratos ${fromPlace(origin.name, origin.article)}: todos os destinos · ${BRAND}`}
-  description={`Os ${total} destinos que acompanhamos ${atPlace("a partir de", origin)}, cada um com o preço de ida e volta mais baixo encontrado agora e a página da rota.`}
+  description={`Os ${total} destinos que acompanhamos ${atPlace("a partir de", origin)}, cada um com o preço de ida e volta mais baixo que encontrámos e a página da rota.`}
   path={origin.path}
 >
   <Breadcrumbs crumbs={[{ name: "Partidas", path: "/partidas/" }, { name: origin.name, path: origin.path }]} />
 
   <header class="mt-lg max-w-measure">
     <h1 class="page-title">Voos {fromPlace(origin.name, origin.article)}</h1>
-    <p class="mt-md text-lead text-muted">{count(total, "destino", "destinos")} que acompanhamos {atPlace("a partir de", origin)}, com o preço de ida e volta mais baixo encontrado nos últimos {data.meta.detector.max_offer_age_days} dias.</p>
-    {origin.months_path && (
+    <p class="mt-md text-lead text-muted">{noPrices ?
+      `Ainda não encontrámos preços recentes ${atPlace("a partir de", origin)}. Podes consultar cada rota para escolheres datas e pesquisares diretamente.`
+      : `${count(total, "destino", "destinos")} que acompanhamos ${atPlace("a partir de", origin)}, com o preço de ida e volta mais baixo encontrado nos últimos ${data.meta.detector.max_offer_age_days} dias.`}</p>
+    {noPrices && airlinePages.length > 0 && (
+      <ul class="mt-sm flex flex-wrap gap-xs">
+        {airlinePages.map((r) => <li><a href={r.path} class="chip">Pesquisar voos · {r.city} →</a></li>)}
+      </ul>
+    )}
+    {origin.months_path && hasMonthPrices(data, origin.iata) && (
       <p class="mt-md" data-months-link><a class="btn" href={origin.months_path}>Preços {fromPlace(origin.name, origin.article)}, mês a mês</a></p>
     )}
     <p class="mt-sm text-small">

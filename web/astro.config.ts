@@ -17,12 +17,15 @@ const tokens = JSON.parse(readFileSync(new URL("../docs/design/tokens.json", imp
 // web font is used only when it arrives before first paint, so it never moves the layout. A page
 // preloads the roman file of each family it uses (Base.astro, D66): Fraunces everywhere, Source
 // Serif 4 on the articles only (D79). A preloaded optional font holds the first paint for its short
-// block period, so it shows on a first visit too; the italics are not preloaded. Everything else is
+// block period, so it shows on a first visit too. Only the home page also preloads the small
+// italic subset used in the title. No full-size italic file is preloaded. Everything else is
 // the device's own sans (font-ui), no file. Family names and fallback stacks come from tokens.json;
 // the Tailwind theme (src/styles/tokens.css) points font-display / font-text at these variables.
 const FONT_FILES: Record<string, { normal: string; italic: string; weight: string }> = {
-  display: { normal: "Fraunces-Roman.woff2", italic: "Fraunces-Italic.woff2", weight: "100 900" },
-  text: { normal: "SourceSerif4-Roman.woff2", italic: "SourceSerif4-Italic.woff2", weight: "200 900" },
+  display: { normal: "Fraunces-Titulos.woff2", italic: "Fraunces-Italic.woff2", weight: "100 900" },
+  // The text serif only appears in .long-read at 1.125rem. Fix that optical size,
+  // keeping the full weight range and character repertoire (docs/design/costa.md).
+  text: { normal: "SourceSerif4-Leitura.woff2", italic: "SourceSerif4-Italic.woff2", weight: "200 900" },
 };
 const fonts = Object.entries(FONT_FILES).map(([role, files]) => {
   const [name, ...fallbacks] = tokens.fontFamily[role] as string[];

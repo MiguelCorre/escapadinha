@@ -1,0 +1,49 @@
+---
+// Only reviewed articles have a canonical address to share. Interactions
+// happen on the device, with no tracking, storage, SDK or remote request.
+import Icon from "./Icon.astro";
+---
+<div data-article-tools class="mt-md flex flex-wrap gap-xs text-small" hidden>
+  <button class="chip" type="button" data-share-article><Icon name="share" size={17} /> <span>Partilhar</span></button>
+  <button class="chip" type="button" data-print-article><Icon name="print" size={17} /> Imprimir ou guardar PDF</button>
+  <p class="w-full text-muted empty:hidden" role="status"></p>
+  <input class="w-full select-all rounded-md border border-rule bg-surface p-xs" aria-label="Endereço do artigo" readonly hidden />
+</div>
+<script>
+  const tools = document.querySelector<HTMLElement>("[data-article-tools]");
+  const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  if (tools && url) {
+    const status = tools.querySelector<HTMLElement>('[role="status"]')!;
+    const input = tools.querySelector<HTMLInputElement>("input")!;
+    const share = tools.querySelector<HTMLButtonElement>("[data-share-article]")!;
+    if (!navigator.share) share.querySelector("span")!.textContent = "Copiar ligação";
+    share.addEventListener("click", async () => {
+      input.hidden = true;
+      status.textContent = "";
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: document.title, url });
+        } else {
+          await navigator.clipboard.writeText(url);
+          status.textContent = "Ligação copiada.";
+        }
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        input.value = url;
+        input.hidden = false;
+        input.select();
+        status.textContent = "Copia esta ligação para partilhares o artigo.";
+      }
+    });
+    const print = tools.querySelector<HTMLButtonElement>("[data-print-article]")!;
+    print.hidden = typeof window.print !== "function";
+    print.addEventListener("click", () => {
+      status.textContent = "Para leres sem rede, escolhe Guardar como PDF nas opções de impressão.";
+      window.print();
+    });
+    tools.hidden = false;
+  }
+</script>
+<style>
+  .chip { display: inline-flex; gap: 0.5rem; min-height: 2.75rem; align-items: center; }
+</style>

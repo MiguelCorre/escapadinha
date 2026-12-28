@@ -51,6 +51,11 @@ export function eur(amount: number): string {
   return eurParts(amount).text;
 }
 
+/** Bag input is exact to hundredths of a centimetre or kilogram. */
+export function measurement(hundredths: number, unit: "cm" | "kg"): string {
+  return String(hundredths / 100).replace(".", ",") + NBSP + unit;
+}
+
 /** i18n_pt.eur with a plain space ("58 €"), as the pipeline writes the recheck's reasons. */
 export function eurPlain(amount: number): string {
   const { amount: digits, currency } = eurParts(amount);
@@ -166,12 +171,13 @@ const LISBON = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-/** "há 20 min", "há 1 h 05", "há 3 dias": how long before `now` a UTC instant was. Never
- * negative (a clock ahead of ours reads "há 0 min"). */
+/** Time elapsed before `now`. Same thresholds as i18n_pt.time_ago, even with clock skew. */
 export function timeAgo(utc: string, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(utc)) / 60_000));
+  if (minutes === 0) return "há menos de 1 min";
   if (minutes < 60) return `há ${minutes} min`;
   const hours = Math.floor(minutes / 60);
+  if (hours < 48 && minutes % 60 === 0) return `há ${hours} h`;
   if (hours < 48) return `há ${hours} h ${String(minutes % 60).padStart(2, "0")}`;
   return `há ${Math.floor(hours / 24)} dias`;
 }
@@ -194,6 +200,12 @@ export function foundBy(own: boolean, airline: string | null): string {
 export function lisbonTimestamp(utc: string): string {
   const p = Object.fromEntries(LISBON.formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
   return `${p.day}/${p.month}/${p.year} às ${p.hour}:${p.minute}`;
+}
+
+/** The first whole Lisbon minute at or after a UTC instant: a time to come back at is never too
+ * early (i18n_pt.lisbon_from). */
+export function lisbonFrom(utc: Date): string {
+  return lisbonTimestamp(new Date(utc.getTime() + 59_999).toISOString());
 }
 
 /** The definite article a place name takes in a sentence (origins.json and, D66,
@@ -281,11 +293,11 @@ export function survivalText(sourceLabel: string, confidencePt: string | null, g
 }
 
 /** The live promotion pages' line (#79, D56, `promotions.json` `outcomes`): "Das últimas 36
- * promoções que publicámos, 28% ainda estavam disponíveis 24 horas depois." Honest urgency: a
+ * promoções aprovadas, 28% ainda estavam ativas 24 horas depois." Track expiry, not seat inventory: a
  * rate, a count and hours, never a price, no countdown. */
 export function publishedText(approvedN: number, stillValidPct: number, hours: number): string {
-  return `Das últimas ${integer(approvedN)} promoções que publicámos, ${stillValidPct}% ainda estavam `
-    + `disponíveis ${hours} horas depois.`;
+  return `Das últimas ${integer(approvedN)} promoções aprovadas, ${stillValidPct}% ainda estavam `
+    + `ativas ${hours} horas depois.`;
 }
 
 /** The price verdict's words (D58, src/lib/price-insight.ts): ("baixo", "2026-12") →

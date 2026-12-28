@@ -292,7 +292,8 @@ describe("full-size build (synthetic data)", () => {
   it("offers every active route in the home page's route finder, each an existing page (D71)", () => {
     const options = doc("/").querySelectorAll("form[data-route-finder] select[data-finder-destinations] option");
     const active = synthetic.routes.filter((r) => r.status === "active");
-    expect(options.map((o) => o.getAttribute("value")).sort()).toEqual(active.map((r) => r.path).sort());
+    const concrete = options.filter((o) => o.getAttribute("value")?.startsWith("/voos/"));
+    expect(concrete.map((o) => o.getAttribute("value")).sort()).toEqual(active.map((r) => r.path).sort());
     const built = new Set(builtPagesIn(distDir));
     for (const o of options) expect(built.has(o.getAttribute("value")!), o.getAttribute("value")).toBe(true);
   });

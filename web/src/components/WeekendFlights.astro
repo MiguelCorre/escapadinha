@@ -1,0 +1,78 @@
+---
+// A time-constrained shortlist. Exact departure clocks in both directions are mandatory.
+// The calendar links work without JavaScript. No claim that these are discounts.
+import data from "virtual:site-data";
+import { itineraries } from "../collections";
+import { calendarPath } from "../lib/calendar-path";
+import { contentPath } from "../lib/content";
+import { dateRange, eur, flightTimes } from "../lib/format";
+import { fridayHighlights } from "../lib/spotlight";
+import Icon from "./Icon.astro";
+import Arrival from "./Arrival.astro";
+
+const { items, origins } = fridayHighlights(data);
+const guides = (await itineraries()).filter((e) => e.data.reviewed && e.data.days <= 3);
+const trips = items.map(({ route, day, origin }) => {
+  const guide = guides.find((e) => e.data.destination === route.destination);
+  return { day, origin, route, guide: guide && { title: guide.data.title, path: contentPath("itineraries", guide.id) } };
+});
+---
+{trips.length > 0 && (
+  <section class="weekend card mt-3xl" data-weekend aria-labelledby="titulo-fim-de-semana">
+    <div class="intro">
+      <Icon name="clock" size={32} class="text-accent" />
+      <h2 class="section-title mt-sm" id="titulo-fim-de-semana">De sexta a domingo</h2>
+      <p class="mt-xs text-muted">Duas noites fora. Sais na sexta a partir das 17h e o voo de regresso parte no domingo a partir das 16h.</p>
+      <p class="mt-sm text-small">Ida e volta por pessoa. Confirma os horários e o preço na reserva.</p>
+    </div>
+    <div>
+      <ul class="rows" role="list">
+        {trips.map(({ day, origin, route, guide }) => (
+          <li class="relative" data-obs={day.obs}>
+            <div class="itinerary">
+              <h3 class="font-display text-title">
+                <a class="plain-link" href={calendarPath(route.path, day)} aria-label={`Ver voos ${origin.name} – ${route.city}, ${dateRange(day.dep, day.ret)}`}>
+                  {origin.name} <span aria-hidden="true">→</span> {route.city}
+                </a>
+              </h3>
+              <strong class="num text-title text-accent">{eur(day.price)}</strong>
+            </div>
+            <p class="schedule num text-small text-muted"><span>{dateRange(day.dep, day.ret)}</span> <span>{flightTimes(day.times)}</span></p>
+            <Arrival code={day.arrival_airport} remoteOnly />
+            {guide && <a class="guide" href={guide.path}>Roteiro · {guide.title}</a>}
+          </li>
+        ))}
+      </ul>
+      <div class="options text-small">
+        <span class="font-semibold">Procurar por partida</span>
+        {origins.map((o) => <a class="chip" href={`/explorar/?origem=${o.iata}&mostrar=todos&sexta=1`}>{o.name}<Icon name="arrow" size={15} /></a>)}
+      </div>
+      <noscript><style is:inline>[data-weekend] .options{display:none}</style></noscript>
+    </div>
+  </section>
+)}
+<style>
+  .weekend { display: grid; overflow: hidden; }
+  .weekend > div { min-width: 0; padding: 1.25rem; }
+  .weekend .intro { background: color-mix(in srgb, var(--pn-accent) 6%, var(--pn-surface)); }
+  .weekend li { padding: .875rem 0; }
+  .weekend li:first-child { padding-top: 0; }
+  .itinerary, .options { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .875rem; }
+  .itinerary { justify-content: space-between; line-height: 1.3; }
+  .itinerary a::after { content: ""; position: absolute; inset: 0; }
+  .itinerary strong { white-space: nowrap; }
+  .schedule { display: flex; flex-wrap: wrap; column-gap: .875rem; }
+  .guide { position: relative; display: inline-flex; min-height: 2.75rem; align-items: center; font-size: .9375rem; }
+  .options { border-top: 1px solid var(--pn-rule); padding-top: 1rem; gap: .5rem; align-items: center; }
+  .options span { margin-right: .25rem; }
+  .chip { display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; }
+  @media (max-width: 35rem) {
+    .options span { flex-basis: 100%; }
+    .chip { padding-inline: .75rem; }
+  }
+  @media (min-width: 52rem) {
+    .weekend { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .weekend > div { padding: clamp(1.5rem, 3vw, 2.75rem); }
+    .weekend .intro { align-content: center; }
+  }
+</style>

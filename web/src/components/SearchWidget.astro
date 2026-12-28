@@ -1,27 +1,32 @@
 ---
 // The partner's live search form (Aviasales, from Travelpayouts' widget constructor, D34), on route
-// and destination pages only, near the end of the page. Rendered only when the contract has a
+// and destination pages only. Rendered only when the contract has a
 // script src (config site.search_widget); otherwise nothing at all. The script is not in the HTML:
 // src/lib/search-widget.ts adds it only when the visitor presses the button (an explicit action:
 // nothing from the partner loads before, as the privacy page says). The prices inside are the
 // partner's live prices, not ours; the affiliate disclosure sits next to it.
 import data from "virtual:site-data";
-import { SEARCH_BUTTON } from "../lib/search-widget";
+import { SEARCH_BUTTON, widgetCities } from "../lib/search-widget";
 
 interface Props {
   /** "para a Madeira" or "de Lisboa para Paris" (D66: built with format.atPlace): what the visitor is looking at. */
   about: string;
+  origin?: string;
+  destination: string;
+  empty?: boolean;
 }
 
-const { about } = Astro.props;
-const src = data.meta.search_widget ?? null;
+const { about, origin, destination, empty } = Astro.props;
+const src = data.meta.search_widget && widgetCities(data.meta.search_widget, origin ?? null, destination);
 ---
 {src && (
-  <section data-search-widget-section class="card mt-3xl max-w-measure p-md sm:p-lg" aria-labelledby="titulo-pesquisa">
-    <h2 id="titulo-pesquisa" class="font-display text-title">Pesquisar outras datas</h2>
-    <p class="mt-xs text-small text-muted">Os preços acima foram encontrados por viajantes ou publicados pela companhia aérea. Para ver preços ao vivo de voos {about} noutras datas, pesquisa no Aviasales, o nosso parceiro: os preços, a reserva e o pagamento são dele.</p>
+  <section data-search-widget-section class:list={["card max-w-measure p-md sm:p-lg", empty ? "mt-lg" : "mt-3xl"]} aria-labelledby="titulo-pesquisa">
+    <h2 id="titulo-pesquisa" class="font-display text-title">{empty ? "Pesquisar esta viagem" : "Pesquisar por datas"}</h2>
+    <p class="mt-xs text-small text-muted">Escolhe as datas para pesquisar voos {about} no Aviasales. Confirma os aeroportos e o preço final com o vendedor.</p>
     <div data-search-widget data-src={src} class="mt-md">
-      <button type="button" class="btn" data-search-widget-load>{SEARCH_BUTTON}</button>
+      <button type="button" class="btn widget-button" data-search-widget-load>{SEARCH_BUTTON}</button>
+      <p data-search-status role="status" class="text-small"></p>
+      <p class="widget-fallback"><a href="/explorar/">Ver o explorador de voos</a></p>
       <div data-search-widget-slot tabindex="-1" class="data-[loaded=true]:min-h-[22rem]"></div>
     </div>
     <p class="mt-xs text-small text-muted">O formulário só aparece depois de carregares no botão: até lá, o site não pede nada ao parceiro. A partir daí, a Travelpayouts e o Aviasales podem usar cookies próprios (ver <a href="/privacidade/">Privacidade</a>).</p>
@@ -32,3 +37,10 @@ const src = data.meta.search_widget ?? null;
     </script>
   </section>
 )}
+<style>
+  [data-search-status]:empty + .widget-fallback { display: none; }
+  @media (scripting: none) {
+    .widget-button { display: none; }
+    [data-search-status]:empty + .widget-fallback { display: block; }
+  }
+</style>

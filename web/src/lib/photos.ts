@@ -5,18 +5,28 @@ import type { Photo, SiteData } from "./contract";
 
 export interface PhotoView {
   large: string;            // /img/destinos/paris.webp, 720 × 900
+  wide?: string;            // /img/destinos/paris-capa.webp, 720 × 360
+  focusY?: number;          // same CSS position used by the wide crop
+  card?: string;            // /img/destinos/paris-cartao.webp, 360 × 450
   small: string;            // /img/destinos/paris-mini.webp, 192 × 192
   photographer: string;
   sourceUrl: string;
   source: string;           // "Pixabay"
 }
 
-/** The files' sizes in px, as website/images.py writes them (PHOTO_LARGE, PHOTO_SMALL). */
-export const PHOTO_SIZE = { large: { width: 720, height: 900 }, small: { width: 192, height: 192 } } as const;
+/** The files' sizes in px, as website/images.py writes them. */
+export const PHOTO_SIZE = {
+  large: { width: 720, height: 900 }, wide: { width: 720, height: 360 },
+  card: { width: 360, height: 450 }, small: { width: 192, height: 192 },
+} as const;
+
+export function photoPosition(focusY?: number): string {
+  return focusY == null || focusY === 50 ? "center" : `center ${focusY}%`;
+}
 
 export function photoView(photo: Photo | null | undefined): PhotoView | null {
   if (!photo?.images) return null;
-  return { ...photo.images, photographer: photo.photographer, sourceUrl: photo.source_url, source: photo.source };
+  return { ...photo.images, focusY: photo.focus_y, photographer: photo.photographer, sourceUrl: photo.source_url, source: photo.source };
 }
 
 /** The photo of the destination with this code ("PAR"); null without one. */

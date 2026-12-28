@@ -145,7 +145,7 @@ describe("bestMonths", () => {
         { month: "2027-02", typical_low: 99, average: 101, days: 4 },
       ],
     });
-    expect(bestMonths(r)).toEqual([
+    expect(bestMonths(r, "2026-09")).toEqual([
       { month: "2027-01", label: "janeiro de 2027", typicalLow: "64,50 €" },
       { month: "2026-11", label: "novembro de 2026", typicalLow: "87 €" },
       { month: "2027-02", label: "fevereiro de 2027", typicalLow: "99 €" },
@@ -153,7 +153,7 @@ describe("bestMonths", () => {
   });
 
   it("are none while no month has enough data", () => {
-    expect(bestMonths(route({ months: [{ month: "2026-12", typical_low: null, average: null, days: 1 }] })))
+    expect(bestMonths(route({ months: [{ month: "2026-12", typical_low: null, average: null, days: 1 }] }), "2026-10"))
       .toEqual([]);
   });
 });

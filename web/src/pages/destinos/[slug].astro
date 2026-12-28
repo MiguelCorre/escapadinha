@@ -20,6 +20,7 @@ import RelatedTips from "../../components/RelatedTips.astro";
 import TripDates from "../../components/TripDates.astro";
 import type { Destination } from "../../lib/contract";
 import { BRAND } from "../../lib/brand";
+import { lisbonDay } from "../../lib/dates";
 import { atPlace, atPlaces, capitalized, eur, eurParts, fromPlace, nights, shortDate } from "../../lib/format";
 import { cheapestTo } from "../../lib/highlights";
 import { photoView } from "../../lib/photos";
@@ -45,10 +46,11 @@ interface Props {
 
 const { destination } = Astro.props;
 const keys = new Set(destination.routes);
+const thisMonth = lisbonDay(data.meta.generated_at).slice(0, 7);
 const byOrigin = data.origins.origins
   .map((origin) => ({ origin, route: data.routes.routes.find((r) => keys.has(r.key) && r.origin === origin.iata) }))
   .filter((x) => x.route !== undefined)
-  .map((x) => ({ origin: x.origin, route: x.route!, months: bestMonths(x.route!),
+  .map((x) => ({ origin: x.origin, route: x.route!, months: bestMonths(x.route!, thisMonth),
     demand: demandView(x.route!, data.meta.demand) }))
   .sort((x, y) => byPriceThenDemand(x.route, y.route));   // stable: ties keep the origin order
 const shown = byOrigin.filter((x) => routeIndexable(x.route));
@@ -75,7 +77,7 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
 ---
 <Base
   title={`Voos baratos ${toCity} desde Portugal · ${BRAND}`}
-  description={`Voos ${toCity} ${fromText}: o preço mais baixo encontrado agora, os melhores meses para ir e a página de cada rota.`}
+  description={`Voos ${toCity} ${fromText}: o preço mais baixo que encontrámos, os melhores meses para ir e a página de cada rota.`}
   path={destination.path}
   noindex={!indexable}
 >
@@ -84,12 +86,12 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
   <PlaceHeader photo={photo} alt={`Fotografia de ${city}`}>
     <header class="max-w-measure">
       <h1 class="page-title">{city}</h1>
-      <p class="mt-md text-lead text-muted">Voos de ida e volta {toCity} {fromText}: o preço mais baixo encontrado agora e os meses em que costuma ser mais barato ir.</p>
+      <p class="mt-md text-lead text-muted">Voos de ida e volta {toCity} {fromText}: o preço mais baixo que encontrámos e os meses em que costuma ser mais barato ir.</p>
     </header>
     {best && (
       <div class="card relative mt-lg max-w-measure p-md sm:p-lg" data-hub-cheapest>
         <p data-obs={best.offer.obs} data-route={best.route.key}>
-          <span class="label block text-muted">Mais barato agora</span>
+          <span class="label block text-muted">Preço mais baixo encontrado</span>
           <span class="num mt-2xs block text-price-xl">{eurParts(best.offer.price).amount}<span class="price-sign">{"\u00a0"}€</span></span>
           <span class="num mt-xs block font-semibold"><TripDates dates={`${shortDate(best.offer.departure)} → ${shortDate(best.offer.return)}`} nights={nights(best.offer.nights)} /></span>
           <Arrival code={best.offer.arrival_airport} transfersTo={destination.code} />
@@ -114,13 +116,13 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
               <p class="mt-xs"><span class="tag tag-expired">rota {data.labels.route_status.dormant}</span></p>
             ) : route.cheapest ? (
               <p data-obs={route.cheapest.obs} class="mt-xs">
-                <span class="block text-small text-muted">Mais barato agora: </span><span class="num text-price">{eur(route.cheapest.price)}</span>
+                <span class="block text-small text-muted">Preço mais baixo encontrado</span><span class="num text-price">{eur(route.cheapest.price)}</span>
                 <span class="block num text-small text-muted">{shortDate(route.cheapest.departure)} → {shortDate(route.cheapest.return)}</span>
               </p>
             ) : (
               <p class="mt-xs text-small text-muted">Sem preços recentes.</p>
             )}
-            <p class="label mt-md text-muted">Melhores meses</p>
+            <p class="label mt-md text-muted">{months.length === 1 ? "Mínimo habitual" : "Melhores meses"}</p>
             {months.length ? (
               <ol data-best-months data-route={route.key} class="rows mt-2xs text-small">
                 {months.map((m) => (
@@ -141,7 +143,7 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
     {unpriced.length > 0 && (
       <p data-unpriced class="mt-md max-w-measure">{shown.length > 0 ? "Sem preços para mostrar, por agora," : `Por agora não temos preços para mostrar ${toCity}`} desde {unpriced.map(({ origin, route }, i) => <>{i > 0 && (i === unpriced.length - 1 ? " e " : ", ")}{origin.article && `${origin.article} `}<a href={route.path} data-origin-unpriced={origin.iata}>{origin.name}</a></>)}.</p>
     )}
-    <p class="mt-md max-w-measure text-small text-muted">Melhores meses: os meses de partida com o preço mínimo habitual (ida e volta, por pessoa) mais baixo.{without.length > 0 && ` Ainda não acompanhamos voos ${toCity} ${atPlaces("desde", without)}.`}</p>
+    <p class="mt-md max-w-measure text-small text-muted">Comparamos os próximos meses completos com histórico suficiente. Mostramos primeiro os mínimos habituais mais baixos para ida e volta por pessoa. O preço para as tuas datas pode variar.{without.length > 0 && ` Ainda não acompanhamos voos ${toCity} ${atPlaces("desde", without)}.`}</p>
   </section>
 
   {live.length > 0 && (
@@ -155,5 +157,5 @@ const fromText = atPlaces("desde", byOrigin.map((x) => x.origin));
   <ItineraryLink destination={destination.code} city={city} article={destination.article} />
   <RelatedTips destination={destination.code} city={city} article={destination.article} />
   <StayLink destination={destination} />
-  <SearchWidget about={toCity} />
+  <SearchWidget about={toCity} destination={destination.code} />
 </Base>

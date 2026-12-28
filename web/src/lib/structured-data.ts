@@ -1,3 +1,4 @@
+import { articleImage } from "./article-art";
 // JSON-LD for the pages (D34), built from the contract and the reviewed content only. Typed with
 // schema-dts (the schema.org vocabulary as TypeScript types, pinned), so `npm run typecheck` fails
 // on a property schema.org doesn't define or a value of the wrong type; web/test/jsonld.ts then
@@ -97,7 +98,7 @@ export function articleLd(data: SiteData, a: ArticleInput): WithContext<Article>
     publisher: organization(data),
     mainEntityOfPage: page,
     url: page,
-    image: url(data.meta.base_url, "/og-default.png"),
+    image: url(data.meta.base_url, articleImage(a.path)),
   };
 }
 

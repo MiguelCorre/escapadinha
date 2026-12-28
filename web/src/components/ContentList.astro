@@ -1,24 +1,31 @@
 ---
 // A list of itineraries or tips (D33): title linking the article, the lead, and when the facts were
-// last checked. Itineraries are cards with their destination's photo (D79), tips plain cards.
+// last checked. Itineraries have their destination's photo (D79), tips have original artwork.
 // Only entries that passed the review gate are passed in (src/collections.ts, lib/content-list.ts).
-import type { ListItem } from "../lib/content-list";
-import { dayMonthYear } from "../lib/format";
+import { readingWords, type ListItem } from "../lib/content-list";
+import { dayMonthYear, dateRange, eur, foundAt, nights } from "../lib/format";
 import DestinationPhoto from "./DestinationPhoto.astro";
+import TipIllustration from "./TipIllustration.astro";
 
 interface Props {
   items: ListItem[];
   /** Heading level of each title: 2 on a listing page, 3 inside a section. */
   level?: 2 | 3;
+  showFlights?: boolean;
 }
 
-const { items, level = 2 } = Astro.props;
+const { items, level = 2, showFlights = false } = Astro.props;
 const Heading = level === 2 ? "h2" : "h3";
 ---
 <ul class="grid gap-md sm:grid-cols-2 md:gap-lg lg:grid-cols-3">
-  {items.map((item) => (
-    <li class="card card-hover relative flex flex-col overflow-hidden">
-      {item.photo !== undefined && <DestinationPhoto photo={item.photo} class="aspect-[16/9] sm:aspect-[3/2]" />}
+  {items.map((item, index) => (
+    <li class="card card-hover relative flex min-w-0 flex-col overflow-hidden"
+      data-reading={level === 2 ? readingWords(item) : undefined}
+      data-summary={level === 2 ? item.description : undefined}
+      data-category={item.days ?? item.meta}>
+      {item.photo !== undefined && <DestinationPhoto photo={item.photo} credit compact
+        lead={level === 2 && index === 0} class="aspect-[16/9] sm:aspect-[3/2]" />}
+      {item.tipSlug && <TipIllustration slug={item.tipSlug} lead={level === 2 && index === 0} />}
       <div class="flex flex-1 flex-col p-md sm:p-lg">
         {item.meta && <p class="label text-muted">{item.meta}</p>}
         <Heading class="mt-2xs font-display text-title"><a href={item.path} class="plain-link after:absolute after:inset-0">{item.title}</a></Heading>
@@ -27,6 +34,19 @@ const Heading = level === 2 ? "h2" : "h3";
           <p class="mt-auto pt-sm text-caption text-muted">Factos verificados a <span class="num">{dayMonthYear(item.lastChecked)}</span></p>
         )}
       </div>
+      {showFlights && item.flights?.map((f, index) => (
+        <a hidden={index !== 0} href={f.path} class="relative z-10 border-t border-rule px-md py-sm sm:px-lg"
+          data-flight={f.origin} data-obs={f.day.obs}>
+          <span class="flex flex-wrap items-center justify-between gap-xs font-semibold">
+            <span>{f.from}</span><span class="num">{eur(f.day.price)} →</span>
+          </span>
+          <span class="text-small text-muted">{dateRange(f.day.dep, f.day.ret)} · {nights(f.nights)}</span>
+          {(f.day.found_at || f.day.found_date) && (
+            <span class="block text-caption text-muted">Preço de <time datetime={f.day.found_at ?? f.day.found_date}>
+              {foundAt(f.day.found_at, f.day.found_date ?? null)}</time></span>
+          )}
+        </a>
+      ))}
     </li>
   ))}
 </ul>
