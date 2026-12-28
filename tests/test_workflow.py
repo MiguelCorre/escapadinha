@@ -125,8 +125,13 @@ def test_every_pull_request_runs_the_python_tests():
     uses = {s.get("uses", "").split("@")[0]: s for s in job["steps"]}
     assert int(uses["actions/setup-node"]["with"]["node-version"]) >= 22   # the Worker's tests
     assert any("npm ci" in r for r in runs)                      # test_crawl builds the real site
-    # Chromium comes from `renderer.ensure_browser`, the pipeline's own install (and fallback).
-    assert job["env"]["ESCAPADINHA_INSTALL_BROWSER"] == "1"
+    # Chromium comes from `renderer.ensure_browser`, the pipeline's own install (and fallback): once,
+    # before the tests. Installed by the first test that needs it, the parallel processes of the
+    # others look for it too soon (D115).
+    [install] = [s for s in job["steps"] if "ensure_browser" in s.get("run", "")]
+    assert install["env"]["ESCAPADINHA_INSTALL_BROWSER"] == "1"
+    assert runs.index(install["run"]) < runs.index(pytest_run)
+    assert "ESCAPADINHA_INSTALL_BROWSER" not in job["env"]
     assert not any("playwright install" in r for r in runs)
 
 

@@ -5388,7 +5388,9 @@ five variants gained nothing. Python's garbage collector off: 2 %. A cache of
 - Two Astro builds need two cache folders, and the second must start after the first writes
   its content.
 - Parallel tests on Linux are not the same as here. `readline` in the main process gives the
-  workers `COLUMNS=80`, and three tests of the CLI's text failed only on the runner.
+  workers `COLUMNS=80`, and three tests of the CLI's text failed only on the runner. Chromium was
+  installed by the first test that needed it, and without its cache another test looked for it
+  too soon. Now a step of `tests.yml` installs it before the tests.
 - `AGENTS.md` has the rest of the traps, for the next session.
 
 **Known limits.** `output/` in the bucket is never pruned: about 2 MB for each rendered deal,

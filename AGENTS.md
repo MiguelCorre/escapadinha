@@ -28,7 +28,7 @@ Read `CLAUDE.md` before changing code: it holds the project rules, for every age
 - `npm run build:fixtures` overwrites `web/dist`. `scripts/export_reading.py` needs a real build there, so rebuild before you use it.
 - Git converts line endings on this PC and there is no `.gitattributes`. Code that writes a committed file passes `newline="\n"`.
 - Never `python -`, with a heredoc or anything else: it opens the REPL and hangs. Write a file, run it with `</dev/null`.
-- A test can pass here and fail on the Linux runner. There, pytest's workers inherit `COLUMNS=80` from the main process, and `COLUMNS=80 LINES=24 uv run pytest` shows the same failure here.
+- A test can pass here and fail on the Linux runner. There, pytest's workers inherit `COLUMNS=80` from the main process, and `COLUMNS=80 LINES=24 uv run pytest` shows the same failure here. The runner also has no Chromium until the `Chromium` step of `tests.yml` installs it, before the parallel tests.
 - Two Astro builds at once need a different `ASTRO_CACHE_DIR` each, or one reads the other's half-written cache. The second must also start after the first logs "Synced content" (`web/test/build-site.ts` does both).
 - Web tests share one parsed document per page (`page()` in `web/test/html.ts`): read it, or copy the node before you change it. The `site` project runs without isolation, so a test must undo its global changes.
 - "a source changed while the test sites were built" means that: run `npm test` again. Restore a line you broke on purpose only after the tests end.
