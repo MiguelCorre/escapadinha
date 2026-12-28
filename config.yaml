@@ -19,10 +19,18 @@ collector:
   months_ahead: 3
   daily_months_ahead: 6
   daily_pass_hour: 6
-  # The day's pass asks daily_months_ahead only of the routes ranked up to here by demand
-  # (Eurostat passengers, D45); the rest get months_ahead. With no demand data stored (the
-  # dataset was never fetched) every route gets the far months.
+  # Reserve months 4–6 for these busiest routes (Eurostat, D45). Without demand data
+  # every route still gets the far months. Neither setting changes the 550/minute cap.
   deep_routes: 80
+  # Also include up to this many other active routes with fares found on at least 7 of the
+  # last 30 days in months 1–3. At most 180 additional tasks per daily pass, none on regular runs.
+  extra_deep_routes: 60
+  # On the daily pass only, check dormant domestic routes in the regular months.
+  # At most 20 routes x 3 months a day. Only a fresh eligible answer can reopen one.
+  domestic_recovery_routes: 20
+  # When only the airline has quoted for 30 days, space completed empty cache
+  # checks. A failed request, a pending promotion or the daily pass takes priority.
+  empty_cache_hours: 6
   limit_per_request: 100      # max offers returned per route/month call
   market: pt                  # prices found on the Portuguese Aviasales market
   booking_base: https://www.aviasales.pt   # links open in euros, 24h clock (UI text is English)
@@ -44,12 +52,41 @@ collector:
 airlines:
   ryanair:
     enabled: true
-    max_requests_per_run: 20    # ~960 requests a day at 48 runs, as before D81: every pair-month every hour or two
+    max_requests_per_run: 20    # Includes extra pages. No increase to the request budget.
+    rotation_tasks: 90          # 18 nonstop groups × 5 months in the December audit.
     pairs_per_request: 24       # D81: airports in one request; the answer is cut in pages past some number
     requests_per_minute: 20
     blocked_hours: 24
     lookback_days: 90           # offers this old name the pairs (origin, destination airport)
-    answer_hours: 6             # D69: a pair-month's newest answer stays a price of now this long (a rotation takes 1-2 h, D81)
+    # D96. Airport pairs verified in the airline's fare finder, never prices.
+    # Only while recent, on an existing route, inside a group with spare capacity.
+    # A dormant route waits for a new eligible answer before it can return to the site.
+    checked_on: "2026-12-27"
+    checked_airports:
+      FAO-BCN: BCN
+      FAO-BFS: BFS
+      FAO-CPH: CPH
+      FAO-CWL: CWL
+      FAO-DUS: NRN
+      FAO-EXT: EXT
+      FAO-FKB: FKB
+      FAO-FRA: HHN
+      FAO-GLA: PIK
+      FAO-KIR: KIR
+      FAO-LBA: LBA
+      FAO-LPL: LPL
+      FAO-MAD: MAD
+      FAO-MAN: MAN
+      FAO-MRS: MRS
+      FAO-NOC: NOC
+      FAO-NQT: EMA
+      FAO-RAK: RAK
+      FAO-ROM: FCO
+      FAO-WAW: WMI
+      OPO-BHX: BHX
+      OPO-CCF: CCF
+      OPO-TUF: TUF
+    answer_hours: 6             # D69: maximum age. The D94 model reached all 90 tasks in 150 min.
     every_price_days: 14        # D81: days before this keep each trip's cheapest price of the day only
 
 # The browser probe on Miguel's PC (DECISIONS D48, D49, docs/runbooks/sonda.md): Google Flights
@@ -95,6 +132,7 @@ detector:
   reflag_margin_eur: 2
   max_deals_per_route: 1     # per collection run, cheapest qualifying offers first
   max_offer_age_days: 3      # candidates: prices found in the last N days; older days = baseline
+  max_unchecked_hours: 6     # An outage cannot keep an unverified promotion live indefinitely.
   # Confidence in a typical low (D44): low = below the maturity gate above; high = at least
   # confidence.high_days daily lows spread by at most high_max_cv (coefficient of variation of
   # the daily lows; 0.20 is the median route-month, 0.34 the 90th percentile); medium otherwise.
@@ -463,7 +501,8 @@ review:
     min_confidence: medium     # Miguel, 2026-10-26 (D46 addendum): the typical low past the maturity gate (D44); high = confidence.high_days daily lows with CV <= high_max_cv
     require_new_low: true      # below everything seen for the route-month (new_low_margin)
     direct_only: true          # nonstop both ways
-    max_found_age_hours: 48    # when the exact found time is known (GraphQL, D43)
+    require_airline_history: true  # Also require min_baseline_days on the airline's airport-month.
+    max_found_age_hours: 48    # Exact time, else the start of the source's UTC day.
 
 # Posting queue (DECISIONS D32): approving a promotion queues an Instagram post at the next free
 # daily slot (Lisbon time, at most max_per_day a day) and a Telegram post at once; every run

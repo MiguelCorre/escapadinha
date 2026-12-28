@@ -35,6 +35,15 @@ def test_mismatching_market_trip_party_or_amount(old, new):
     assert not calendar_search_matches(replace(o, deep_link=o.deep_link.replace(old, new)), DEFAULT_BOOKING_BASE)
 
 
+def test_search_for_an_alternative_airport_requires_a_known_route_and_the_same_arrival():
+    original = ticket("DXB")
+    shj = replace(original, destination_airport="SHJ", deep_link=original.deep_link.replace("DXB", "SHJ"))
+    assert calendar_search_matches(shj, DEFAULT_BOOKING_BASE)
+    for wrong in (replace(shj, destination_airport="DXB"), replace(shj, destination="LON"),
+                  replace(shj, destination_airport="CDG", deep_link=shj.deep_link.replace("SHJ", "CDG"))):
+        assert not calendar_search_matches(wrong, DEFAULT_BOOKING_BASE)
+
+
 def test_missing_or_different_sources_and_dates():
     o = ticket()
     for change in (dict(departure_date=o.departure_date + timedelta(days=1)),

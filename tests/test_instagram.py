@@ -6,6 +6,7 @@ the `published` event, token refresh, missing secrets, `queue list` and `instagr
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import timedelta
 from urllib.parse import parse_qs
 
@@ -16,7 +17,7 @@ import respx
 from escapadinha import instagram, pipeline, review_events
 from escapadinha.storage import db
 from test_pipeline import set_publishers, ctx  # noqa: F401
-from test_posting import APPLIED, approved, by_channel, cli, publish, second_deal, utc
+from test_posting import APPLIED, _second_date, approved, by_channel, cli, publish, second_deal, utc
 
 ACCOUNT = "17841400000000001"
 TOKEN = "IGAAtest-secret-token-1"
@@ -332,6 +333,119 @@ def test_the_publishing_limit_is_checked_first(ctx, graph):
     post = by_channel(conn)["instagram"]
     assert (post.attempts, post.last_error) == (
         0, "Limite de publicações do Instagram: 99 de 100 nas últimas 24 h; espera.")
+
+
+def reprice(conn, deal_id, price, **updates):
+    """Another stored quote, without a new render or a deploy."""
+    _, obs = db.get_deal(conn, deal_id)
+    run_id = db.start_run(conn, obs.source, scope="live_check")
+    db.insert_observations(conn, run_id, [replace(obs, price=price, **updates)])
+    db.finish_run(conn, run_id, status="ok", n_requests=1, n_observations=1, error=None)
+    [latest] = db.observations_seen_since(conn, run_id)
+    assert latest.id != obs.id
+    db.record_recheck(conn, deal_id, valid=True, latest_price=price, reason="revisto",
+                      at=DUE, checked_observation_id=latest.id)
+    return latest
+
+
+def test_social_fare_waits_for_matching_render_and_versioned_images(ctx, graph):
+    conn, deal_id = setup(ctx, graph)
+    latest = reprice(conn, deal_id, 59)
+    assert run(ctx, conn)[0] == [(deal_id, "instagram", "waiting")]
+    assert graph.heads == [] and graph.calls == []
+    assert by_channel(conn)["instagram"].attempts == 0
+    deal, _ = db.get_deal(conn, deal_id)
+    db.set_deal_output_path(conn, deal_id, deal.output_path, latest.id)
+    graph.site_status = 404
+    assert run(ctx, conn)[0] == [(deal_id, "instagram", "waiting")]
+    first = f"{SITE}/img/promos/{deal_id}/obs-{latest.id}/slide_01.jpg"
+    assert graph.heads[0] == first
+    assert graph.calls == [] and by_channel(conn)["instagram"].caption is None
+    graph.site_status = 200
+    assert run(ctx, conn)[0] == [(deal_id, "instagram", "published")]
+    post = by_channel(conn)["instagram"]
+    assert post.quoted_fares == ((deal_id, latest.id),)
+    assert "59 €" in post.caption
+    assert [p["image_url"] for _, kind, p in graph.calls if kind == "story"] == [first]
+
+
+def test_grouped_story_uses_the_carousels_lead_not_the_first_date(ctx, graph):
+    conn, original = setup(ctx, graph)
+    cheaper = _second_date(ctx, conn, original, 50)
+    db.set_deal_output_path(conn, cheaper, db.get_deal(conn, original)[0].output_path)
+    assert run(ctx, conn)[0] == [(original, "instagram", "published")]
+    post = by_channel(conn)["instagram"]
+    assert [d for d, _ in post.quoted_fares] == [cheaper, original]
+    assert post.story_status == "published"
+    assert [p["image_url"] for _, kind, p in graph.calls if kind == "story"] == [
+        f"{SITE}/img/promos/{cheaper}/slide_01.jpg"]
+
+
+@pytest.mark.parametrize("change", ["new observation", "extra date", "lower price", "different flight"])
+def test_retry_checks_the_facts_printed_on_the_original_post(ctx, graph, change):
+    conn, deal_id = setup(ctx, graph)
+    graph.kind_status["child"] = ["ERROR"]
+    assert run(ctx, conn)[0] == [(deal_id, "instagram", "failed")]
+    del graph.kind_status["child"]
+    first = by_channel(conn)["instagram"]
+    deal, obs = db.get_deal(conn, deal_id)
+    if change == "extra date":
+        _second_date(ctx, conn, deal_id, 61)
+    else:
+        latest = reprice(conn, deal_id, obs.price - (change == "lower price"),
+                         found_date=DUE.date(), flight_number="999" if change == "different flight"
+                         else obs.flight_number)
+        db.set_deal_output_path(conn, deal_id, deal.output_path, latest.id)
+    action = run(ctx, conn)[0]
+    if change in ("new observation", "extra date"):
+        assert action == [(deal_id, "instagram", "published")]
+        assert [m["kind"] for m in graph.media] == ["carousel", "story"]
+        assert graph.media[0]["caption"] == first.caption
+        assert by_channel(conn)["instagram"].quoted_fares == first.quoted_fares
+    else:
+        assert action == [(deal_id, "instagram", "cancelled")]
+        assert not graph.media
+
+
+def test_a_pending_story_survives_a_reconfirmation_of_the_identical_ticket(ctx, graph):
+    conn, deal_id = setup(ctx, graph)
+    graph.errors[("POST", "story")] = (500, {"error": {"message": "x", "code": 2}})
+    run(ctx, conn)
+    assert by_channel(conn)["instagram"].story_status == "pending"
+    graph.errors.clear()
+    deal, obs = db.get_deal(conn, deal_id)
+    latest = reprice(conn, deal_id, obs.price, found_date=DUE.date())
+    db.set_deal_output_path(conn, deal_id, deal.output_path, latest.id)
+    run(ctx, conn, DUE + timedelta(hours=1))
+    assert by_channel(conn)["instagram"].story_status == "published"
+    assert [m["kind"] for m in graph.media] == ["carousel", "story"]
+
+
+def test_retry_does_not_send_an_old_caption_if_a_second_date_disappeared(ctx, graph):
+    conn, deal_id = setup(ctx, graph)
+    extra = _second_date(ctx, conn, deal_id, 61)
+    graph.kind_status["child"] = ["ERROR"]
+    assert run(ctx, conn)[0] == [(deal_id, "instagram", "failed")]
+    del graph.kind_status["child"]
+    graph.calls.clear()
+    db.set_deal_status(conn, extra, "expired")
+    assert run(ctx, conn)[0] == [(deal_id, "instagram", "cancelled")]
+    assert "media" in graph.kinds() and "child" not in graph.kinds()
+    assert "media_publish" not in graph.kinds()
+    assert "tarifas da legenda mudaram" in by_channel(conn)["instagram"].reason
+
+
+def test_a_pending_story_is_skipped_when_the_cover_price_changes(ctx, graph):
+    conn, deal_id = setup(ctx, graph)
+    graph.errors[("POST", "story")] = (500, {"error": {"message": "x", "code": 2}})
+    run(ctx, conn)
+    assert by_channel(conn)["instagram"].story_status == "pending"
+    reprice(conn, deal_id, 59)
+    graph.calls.clear()
+    run(ctx, conn, DUE + timedelta(hours=1))
+    assert not graph.calls
+    assert by_channel(conn)["instagram"].story_status == "skipped"
+    assert "tarifa da capa mudou" in by_channel(conn)["instagram"].story_note
 
 
 def test_images_not_on_the_site_yet_wait_for_the_deploy(ctx, graph):
@@ -674,8 +788,9 @@ def test_a_refused_token_on_any_call_waits_and_tells_miguel_until_meta_accepts_i
     from test_posting import approve_event
     approve_event(ctx.object_store, second, checked=utc(2026, 12, 1, 10))
     pipeline.apply_review_events(ctx, conn, now=utc(2026, 12, 1, 10))
-    db.record_recheck(conn, second, valid=True, latest_price=58, reason="continua",
-                      at=utc(2026, 12, 1, 13))
+    _, checked = db.get_deal(conn, second)
+    db.record_recheck(conn, second, valid=True, latest_price=checked.price, reason="continua",
+                      at=utc(2026, 12, 1, 13), checked_observation_id=checked.id)
     done, _ = run(ctx, conn, utc(2026, 12, 1, 13))
     assert (second, "instagram", "published") in done
     stories = {p.deal_id: p.story_status for p in db.posts(conn) if p.channel == "instagram"}

@@ -1,10 +1,12 @@
 """Observation deduplication and the per-run raw archive, through the pipeline seam."""
 
+import gzip
 import json
 import sqlite3
 from pathlib import Path
 
 import httpx
+import pytest
 import respx
 from typer.testing import CliRunner
 
@@ -19,10 +21,26 @@ RECORDED = json.loads((Path(__file__).parent / "fixtures" /
                        "recorded_prices_for_dates_LIS_LON_2026-11.json").read_text("utf-8"))
 
 
+def test_archive_diagnostics_refuse_reconstructions_and_incomplete_local_samples(tmp_path):
+    payload = [{"origin": "LIS", "payload": {"data": []}}]
+    original = {"run_id": 208, "format": archive.FORMAT, "reconstructed": False, "responses": payload}
+    path = tmp_path / "0000208.json.gz"
+    with pytest.raises(FileNotFoundError):
+        archive.original_responses(tmp_path, 208)
+    for bad in [{"run_id": 207}, {"reconstructed": True}, {"format": 99}, {"responses": {}}]:
+        path.write_bytes(gzip.compress(json.dumps(original | bad).encode()))
+        with pytest.raises(ValueError, match="208"):
+            archive.original_responses(tmp_path, 208)
+    path.write_bytes(gzip.compress(json.dumps(original).encode()))
+    assert archive.original_responses(tmp_path, 208) == payload
+    path.rename(tmp_path / "208.json.gz")
+    assert archive.original_responses(tmp_path, 208) == payload
+
+
 def mock_recorded():
+    from test_pipeline import november_lis_lon
     respx.get(API_URL).mock(side_effect=lambda r: httpx.Response(
-        200, json=RECORDED if r.url.params["destination"] == "LON"
-        and r.url.params["origin"] == "LIS" else EMPTY))
+        200, json=RECORDED if november_lis_lon(r) else EMPTY))
 
 
 def count(conn) -> int:
@@ -36,7 +54,7 @@ def test_recorded_fixture_collected_twice_stores_nothing_new(ctx):
     first = pipeline.run_collect(ctx, conn)
     rows = count(conn)
     assert first.n_new == rows > 0
-    assert first.n_repeated == first.n_observations - rows     # same payload for 3 months
+    assert first.n_repeated == first.n_observations - rows
 
     second = pipeline.run_collect(ctx, conn)
     assert second.n_new == 0 and second.n_repeated == second.n_observations == first.n_observations
@@ -60,7 +78,8 @@ def test_each_run_archives_its_raw_responses_verbatim(ctx):
     assert stored["run_id"] == summary.run_id and not stored["reconstructed"]
     assert len(stored["responses"]) == summary.n_requests == 30
     lis_lon = [r for r in stored["responses"] if (r["origin"], r["destination"]) == ("LIS", "LON")]
-    assert all(r["payload"] == RECORDED for r in lis_lon)
+    assert len(lis_lon) == 3
+    assert all(r["payload"] == (RECORDED if r["month"] == "2026-11" else EMPTY) for r in lis_lon)
     assert "X-Access-Token" not in json.dumps(stored) and "test-token" not in json.dumps(stored)
     assert "raw_json" not in [c[1] for c in conn.execute("PRAGMA table_info(price_observations)")]
 

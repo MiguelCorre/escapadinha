@@ -12,6 +12,10 @@ def valid_amount(value: object) -> bool:
     return type(value) in (float, int) and 0 < value <= float_info.max
 
 
+def valid_stops(value: object) -> bool:
+    return value is None or (type(value) is int and value >= 0)
+
+
 @dataclass(frozen=True)
 class Observation:
     """One price returned by a source. Never constructed from anything but API data."""
@@ -55,6 +59,21 @@ class Observation:
     def route_key(self) -> str:
         return f"{self.origin}-{self.destination}"
 
+    def same_flights(self, other: Observation) -> bool:
+        def flights(o: Observation) -> tuple:
+            return (o.source, o.currency.upper(), o.route_key, o.origin_airport, o.destination_airport,
+                    o.departure_date, o.return_date, o.departure_at, o.return_at, o.airline,
+                    o.flight_number, o.transfers, o.return_transfers)
+        return flights(self) == flights(other)
+
+    def same_product(self, other: Observation) -> bool:
+        """Same advertised trip and fare conditions, independently of price and polling time."""
+        return (self.same_flights(other) and self.with_baggage == other.with_baggage
+                and self.baggage_code == other.baggage_code)
+
+    def same_quote(self, other: Observation) -> bool:
+        return self.same_product(other) and round(self.price * 100) == round(other.price * 100)
+
     @property
     def dedup_key(self) -> str:
         """Identity of an offer independent of when we saw it: repeats are stored once."""
@@ -87,6 +106,9 @@ class RouteRules:
 
     def allows(self, o: Observation) -> bool:
         """Within the nights range and the stop limit. Unknown transfer counts never pass a limit."""
+        if (not isinstance(o.currency, str) or o.currency.upper() != "EUR" or not valid_amount(o.price)
+                or not valid_stops(o.transfers) or not valid_stops(o.return_transfers)):
+            return False
         if not self.min_nights <= o.nights <= self.max_nights:
             return False
         limit = 0 if self.direct_only else self.max_transfers
@@ -164,6 +186,9 @@ class Deal:
     # D66, v21: the observation the slides in `output_path` show the price of. None: rendered
     # before v21, from `observation_id` (or not rendered yet).
     rendered_observation_id: int | None = None
+    # D88, v23: price evidence selected by recheck. An old recheck can have a
+    # price but no exact id. Do not invent a historical link on migration.
+    checked_observation_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -214,6 +239,8 @@ class Post:
     caption: str | None = None         # the first attempt's caption: retries post and match it
     message_id: str | None = None      # Telegram (D38): the channel message (link in result_url)
     promotion_id: int | None = None    # D53: the promotion the post is for (its dates may change)
+    # D90: the cover's (deal id, observation id), then the other dates in the saved caption.
+    quoted_fares: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)

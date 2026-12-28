@@ -11,8 +11,9 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
-from escapadinha import detector
+from escapadinha import detector, i18n_pt
 from escapadinha.collector import ryanair
+from escapadinha.collector.coverage import Receipts, scope
 from escapadinha.config import DetectorConfig
 from escapadinha.models import Observation, RouteRules
 
@@ -23,6 +24,16 @@ MIN_PERCENT = 10
 MAX_HOURS = 6
 PUBLISHED = "site.drop_checks"  # observation and sighting on the last successfully built site
 RECHECK_AFTER = timedelta(minutes=90)
+
+
+def needs_check(o: Observation, published_seen: str, log: Receipts, now: datetime) -> bool:
+    """One bounded second look at the same sighting. A later empty answer counts too."""
+    seen = o.last_seen_at or o.fetched_at
+    name = scope(o, airline=True)
+    return (o.source == ryanair.SOURCE and o.departure_date > now.astimezone(i18n_pt.LISBON).date()
+            and seen.replace(microsecond=0) == datetime.fromisoformat(published_seen)
+            and RECHECK_AFTER <= now - seen <= timedelta(hours=MAX_HOURS)
+            and name not in log.failed and log.latest.get(name, 0) <= (o.last_run_id or o.run_id or 0))
 
 
 @dataclass(frozen=True)

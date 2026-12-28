@@ -32,13 +32,14 @@ import json
 import re
 import sqlite3
 from collections import defaultdict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from escapadinha import articles, detector, i18n_pt, pipeline, pontes, price_drops, routes, school_holidays
 from escapadinha.collector import ryanair
 from escapadinha.collector.ryanair import AIRLINE_SOURCES
+from escapadinha.recheck import NO_MATCH, rise_reason, unchecked_expiry
 from escapadinha.config import DESTINATION_PROGRAMMES, PROGRAMMES, Context
 from escapadinha.models import Deal, Observation, Route
 from escapadinha.presentation import (
@@ -50,6 +51,7 @@ from escapadinha.website import (
     destination_path, destination_slugs, node, origin_months_path, origin_slug, ponte_path,
     promo_slug, promotion_path, public_deal_rows, redirects, route_slug, school_holiday_path,
 )
+from escapadinha.website.images import focus_y
 
 VERSION = 1
 TOP_FILES = ("meta.json", "labels.json", "origins.json", "routes.json", "destinations.json",
@@ -86,8 +88,8 @@ def dumps(doc: dict) -> str:
 
 
 def _eur(value: float) -> float | int:
-    value = float(value)
-    return int(value) if value.is_integer() else round(value, 2)
+    cents = i18n_pt.euro_cents(value)
+    return cents // 100 if cents % 100 == 0 else cents / 100
 
 
 def _day(d) -> str | None:
@@ -134,7 +136,7 @@ class Export:
 # shown (a test exports twice with the same offers and fails on any other difference), and no
 # page may render one of them (`tests/test_web_build.py` checks the web sources).
 PER_RUN: dict[str, tuple[str, ...]] = {
-    "meta.json": ("generated_at", "run"),                    # the footer's time follows the day
+    "meta.json": ("generated_at", "run.id"),  # run.finished_at drives the stale-price warning
     "low-prices/*": ("generated_at", "run"),
     # A route's observation count, and its last-seen time beyond the day (a dormant route page
     # shows the date, so the day stays in).
@@ -145,7 +147,11 @@ PER_RUN: dict[str, tuple[str, ...]] = {
 def shown(rel: str, doc: dict) -> dict:
     """An export document without its `PER_RUN` fields (`last_observed_at` kept to the day)."""
     doc = dict(doc)
-    if rel == "meta.json" or rel.startswith("low-prices/"):
+    if rel == "meta.json":
+        doc.pop("generated_at", None)
+        if doc.get("run") is not None:
+            doc["run"] = {k: v for k, v in doc["run"].items() if k != "id"}
+    elif rel.startswith("low-prices/"):
         doc.pop("generated_at", None)
         doc.pop("run", None)
     if rel == "routes.json":
@@ -203,7 +209,7 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     now = now or db.utcnow()
     today = now.astimezone(i18n_pt.LISBON).date()   # the export's "today" (calendar): Lisbon's
     cfg = ctx.config
-    run_id, run_offers = pipeline.latest_offers(ctx, conn, now)   # far months: the day's pass (D42)
+    run_id, run_offers = pipeline.latest_offers(ctx, conn, now, recover_failed=True)
     by_route: dict[str, list[Observation]] = defaultdict(list)
     for o in pipeline.comparable(run_offers):      # a comparison source is not a route's price (D48)
         by_route[o.route_key].append(o)
@@ -294,7 +300,7 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     promotions = sorted(deals, key=lambda p: (p[0].detected_at, p[0].id), reverse=True)
     files["promotions.json"] = {"version": VERSION, "promotions": [
         _promotion(ctx, conn, d, o, route_by_key[o.route_key], deal_links.get(d.id),
-                   group=groups.get(d.promotion_id))
+                   now=now, group=groups.get(d.promotion_id))
         for d, o in promotions],
         "outcomes": _published(ctx, conn, now)}
     for code in origin_codes:
@@ -303,7 +309,7 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
             "cols": LOW_COLS, "truncated": truncated.get(code, 0),
             "rows": [_low_row(lp, low_links.get(lp.observation.id))
                      for lp in sorted(kept.get(code, []), key=_row_order)]}
-    files["labels.json"] = _labels()
+    files["labels.json"] = _labels(all_routes)
     files["pontes.json"] = _pontes(ctx, origin_codes)
     files["school-holidays.json"] = _school_holidays(ctx, origin_codes)
     files["meta.json"] = _meta(ctx, conn, now, run_id, fixture, origin_codes, files)
@@ -572,7 +578,7 @@ def _destinations(conn: sqlite3.Connection, all_routes: list[Route],
                 "file": photo.file_path, "photographer": photo.photographer,
                 "photographer_url": photo.photographer_url, "source": photo.source.capitalize(),
                 "source_url": photo.source_url, "license": photo.license,
-                "images": destination_image_paths(slugs[code])},
+                "focus_y": focus_y(photo.source_url), "images": destination_image_paths(slugs[code])},
         })
     return out
 
@@ -584,8 +590,19 @@ def exported_deals(ctx: Context, conn: sqlite3.Connection, now: datetime,
     renders again those whose slides show another price than their page (D66)."""
     keys = {r.key for r in routes.all_routes(conn, ctx.config.routes)} if keys is None else keys
     days = ctx.config.site.expired_promotions_days
-    return [(d, o) for d, o in public_deal_rows(conn)
-            if o.route_key in keys and _in_window(d, now, days)]
+    exported = []
+    for d, o in public_deal_rows(conn):
+        if o.route_key not in keys:
+            continue
+        if d.status in LIVE and (expired := unchecked_expiry(d, o, ctx.config.detector, now)):
+            at, reason = expired
+            d = replace(d, status="expired", expired_reason=reason, expired_at=at, expired_kind="rules")
+        elif d.status in LIVE and pipeline.missing_checked_fare(conn, d, o):
+            d = replace(d, status="expired", expired_reason="deixámos de conseguir confirmar esta tarifa",
+                        expired_at=d.last_checked_at or d.detected_at, expired_kind="rules")
+        if _in_window(d, now, days):
+            exported.append((d, o))
+    return exported
 
 
 def _in_window(deal: Deal, now: datetime, days: int) -> bool:
@@ -599,8 +616,11 @@ def _in_window(deal: Deal, now: datetime, days: int) -> bool:
 
 
 def _latest_seen(conn: sqlite3.Connection, deal: Deal, o: Observation) -> dict | None:
-    """The recheck's price with the stored observation of the same trip that has it."""
+    """Keep the live fare's dates, bag and found time with its actual observation.
+    Expired records need only a price reference for the historical expiry reason."""
     seen = pipeline.latest_seen(conn, deal, o)
+    if seen and deal.status in LIVE:
+        return _offer(seen)
     return {"obs": seen.id, "price": _eur(seen.price)} if seen else None
 
 
@@ -623,7 +643,7 @@ def _promotion_groups(ctx: Context, conn: sqlite3.Connection,
             members[d.promotion_id].append((d, o))
     groups = {}
     for pid, pairs in members.items():
-        by_price = sorted(pairs, key=lambda pair: (pipeline.current_price(*pair), pair[0].id))
+        by_price = sorted(pairs, key=lambda pair: pipeline.promotion_order(conn, pair))
         live, trips = [], set()
         for pair in by_price:                 # one date per trip: its cheapest live deal
             trip = (pair[1].departure_date, pair[1].return_date)
@@ -639,10 +659,30 @@ def _promotion_groups(ctx: Context, conn: sqlite3.Connection,
     return groups
 
 
+def _public_reason(d: Deal, latest: dict | None) -> str | None:
+    """Keep the original internally. Historical explanations can also quote a
+    different airport, a pruned observation or a rule instead of a fare."""
+    reason = d.expired_reason
+    if reason == "a viagem já não aparece nos preços mais recentes":
+        return NO_MATCH
+    if not reason or not re.search(r"€|\bEUR\b", reason, re.IGNORECASE):
+        return reason
+    if not latest:
+        return "deixámos de conseguir confirmar esta tarifa"
+    if reason in (rise_reason(latest["price"]), rise_reason(latest["price"], d.baseline_median)):
+        return reason
+    return "a tarifa deixou de cumprir os critérios da promoção"
+
+
 def _promotion(ctx: Context, conn: sqlite3.Connection, d: Deal, o: Observation, route: Route,
-               link: str | None, group: dict | None = None) -> dict:
+               link: str | None, *, now: datetime, group: dict | None = None) -> dict:
     live = d.status in LIVE
-    images = deal_image_paths(ctx, d)
+    latest = _latest_seen(conn, d, o)
+    reason = None if live else _public_reason(d, latest)
+    # A failed render must not leave the old price in a slide or social preview.
+    shown_id = latest["obs"] if live and latest else o.id
+    rendered_id = d.rendered_observation_id or d.observation_id
+    images = deal_image_paths(ctx, d) if rendered_id == shown_id else None
     own_path = f"/promos/{promo_slug(d.id, ctx.config.origin_name(o.origin), route.city_pt)}/"
     return {
         "id": d.id, "route": o.route_key, "status": d.status, "live": live,
@@ -664,14 +704,14 @@ def _promotion(ctx: Context, conn: sqlite3.Connection, d: Deal, o: Observation, 
         "source": o.source,
         "link_kind": "airline" if o.source in AIRLINE_SOURCES else "partner",
         "seller": source_label(o.source),
-        "also_seen": [{"source": a.source, "label": seller_label(a), "obs": a.id, "eur": _eur(a.price)}
-                      for a in pipeline.also_seen(conn, o)] if live else [],
+        "also_seen": [{"source": a.source, "label": seller_label(a), "obs": a.id, "eur": _eur(a.price),
+                       "seen_at": db.utc_iso(a.last_seen_at or a.fetched_at)}
+                      for a in pipeline.also_seen(conn, o, now)] if live else [],
         "post_url": d.post_url if d.post_url and INSTAGRAM_POST.match(d.post_url) else None,
         # D53: the last recheck's price while live (within the tolerance of the detected one),
         # on its own stored observation: the page shows it instead of the detected price.
-        "latest": _latest_seen(conn, d, o) if live else None,
-        "expired": None if live else {"reason": d.expired_reason,
-                                      "latest": _latest_seen(conn, d, o)},
+        "latest": latest if live else None,
+        "expired": None if live else {"reason": reason, "latest": latest},
         "images": None if images is None else dict(zip(("slides", "thumb", "og"), images)),
     }
 
@@ -711,11 +751,24 @@ def _low_row(lp: detector.LowPrice, link: str | None) -> list:
             "airline" if _direct(o) else "partner"]
 
 
-def _labels() -> dict:
+def _labels(all_routes: list[Route]) -> dict:
+    # Calendar cards only receive a label map. Extend D66's sole-airport fallback to
+    # that map only if *every* route listing this code agrees on one city and airport.
+    # Never label a second airport, e.g. SDU, with the name of the first one (GIG).
+    airports = dict(i18n_pt.AIRPORTS)
+    cities: dict[str, set[str | None]] = defaultdict(set)
+    for r in all_routes:
+        codes = (r.destination_airports or "").split(",")
+        for code in codes:
+            if code and code not in airports:
+                cities[code].add(r.city_pt if codes == [r.destination] else None)
+    for code, names in cities.items():
+        if len(names) == 1 and (name := next(iter(names))):
+            airports[code] = name
     return {
         "version": VERSION, "airlines": dict(i18n_pt.AIRLINES),
         "airports": {code: {"name": name, "remote": code in i18n_pt.REMOTE_AIRPORTS}
-                     for code, name in i18n_pt.AIRPORTS.items()},
+                     for code, name in airports.items()},
         "kinds": dict(i18n_pt.ROUTE_KIND), "route_status": dict(i18n_pt.ROUTE_STATUS),
         "months": list(i18n_pt.MONTHS), "months_short": list(i18n_pt.MONTHS_SHORT),
         "weekdays_short": list(i18n_pt.WEEKDAYS_SHORT),
@@ -811,6 +864,7 @@ def _meta(ctx: Context, conn: sqlite3.Connection, now: datetime, run_id: int | N
                      "min_baseline_days": det.min_baseline_days,
                      "min_dates_per_day": det.min_dates_per_day,
                      "max_offer_age_days": det.max_offer_age_days,
+                     "max_unchecked_hours": det.max_unchecked_hours,
                      "lookback_days": det.lookback_days},
         # Route demand (D45): below this many passengers a month, a route without a price says
         # "rota com pouca procura" (a count, never a price).

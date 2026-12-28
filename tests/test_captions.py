@@ -6,7 +6,8 @@ from escapadinha import i18n_pt as pt
 from escapadinha.captions import deal_caption, guide_caption, whatsapp_text
 from escapadinha.guides import Guide
 from escapadinha.models import Deal, Observation, Photo
-from escapadinha.presentation import DISCLOSURE, PhotoCredit, build_deal_view
+from escapadinha.presentation import (DIRECT_DISCLOSURE, DISCLOSURE, MIXED_DISCLOSURE,
+                                      PhotoCredit, build_deal_view, other_date)
 
 FETCHED = datetime(2026, 10, 12, 9, 14, tzinfo=timezone.utc)
 
@@ -48,7 +49,8 @@ def caption(**kw):
 # --- pt-PT formatting -----------------------------------------------------------
 
 @pytest.mark.parametrize("amount, expected", [(58, "58 €"), (58.0, "58 €"), (49.5, "49,50 €"),
-                                              (1299, "1299 €")])
+                                              (1299, "1299 €"), (111.955, "111,96 €"),
+                                              (123.805, "123,80 €"), (139.695, "139,70 €")])
 def test_eur(amount, expected):
     assert pt.eur(amount) == expected
 
@@ -172,6 +174,23 @@ def test_caption_has_no_runs_of_blank_lines_and_has_hashtags():
     text = caption()
     assert "\n\n\n" not in text
     assert text.rstrip().splitlines()[-1].startswith("#amesterdao #lisboa")
+    assert len(text.rstrip().splitlines()[-1].split()) <= 5
+
+
+def test_own_fare_credits_the_airline_and_never_promises_a_partner_commission():
+    from dataclasses import replace
+
+    own = observation(source="ryanair", airline="FR", with_baggage=False, found_date=FETCHED.date())
+    d = replace(deal(), affiliate_url="https://www.ryanair.com/")
+    v = view(o=own, d=d)
+    assert v.own_fare
+    for text in (deal_caption(v, brand_name="Ponto Nómada"), whatsapp_text(v)):
+        assert "publicado pela Ryanair" in text
+        assert "debaixo do banco" in text
+        assert DIRECT_DISCLOSURE in text and DISCLOSURE not in text
+        assert "um viajante" not in text
+    mixed = replace(v, other_dates=(other_date(deal(), observation()),))
+    assert MIXED_DISCLOSURE in deal_caption(mixed, brand_name="Ponto Nómada")
 
 
 # --- WhatsApp text (D32) -----------------------------------------------------------

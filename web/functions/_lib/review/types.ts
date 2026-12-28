@@ -140,6 +140,8 @@ export interface SnapshotDeal {
   live_check: {
     last_checked_at: string | null;
     last_seen_price_eur: number | null;
+    arrival_iata?: string | null;
+    airline_code?: string | null;
     expired_reason: string | null;
     /** D47: the source the query is for; absent (travelpayouts) in older snapshots. */
     source?: string;

@@ -2,7 +2,6 @@
 with only the bucket, one route failing, the workflow file itself."""
 
 import subprocess
-import time
 import json
 import shutil
 from datetime import timedelta
@@ -76,7 +75,7 @@ def run_cli(*args, code=0):
 
 
 @respx.mock
-def test_routine_run_takes_the_fast_path_when_nothing_changed(home):
+def test_routine_run_takes_the_fast_path_when_nothing_changed(home, collection_clock):
     mock_api()
     first = run_cli()
     assert "Path: full (first full path)" in first
@@ -87,6 +86,17 @@ def test_routine_run_takes_the_fast_path_when_nothing_changed(home):
     second = run_cli()
     assert "Path: fast (nothing the site shows changed)" in second
     assert not dist.exists()                               # no render, export, build or deploy
+
+    # Same offers a half hour later: the stale-price clock moved. Wait for the
+    # two-hour throttle before rebuilding for that change alone.
+    start = db.utcnow()
+    collection_clock(start + timedelta(minutes=30))
+    assert ("Path: fast (site data changed, rebuilt at most every 120 min (last full path 30 min ago))"
+            in " ".join(run_cli().split()))
+    assert not dist.exists()
+    collection_clock(start + timedelta(hours=2))
+    assert "Path: full (changed: site data)" in run_cli()
+    assert (dist / "index.html").exists()
 
     forced = run_cli("--full")
     assert "Path: full (forced with --full)" in forced
@@ -132,7 +142,7 @@ def test_only_a_full_path_that_ran_npm_ci_asks_the_workflow_to_save_npms_cache(h
 
 
 @respx.mock
-def test_new_deals_and_review_decisions_take_the_full_path(home):
+def test_new_deals_and_review_decisions_take_the_full_path(home, collection_clock):
     conn = pipeline.open_db(home)
     seed_history(conn, days=25, price=100)
     conn.close()
@@ -151,7 +161,7 @@ def test_new_deals_and_review_decisions_take_the_full_path(home):
     # site is rebuilt for that alone at most every refresh_min_gap_minutes (D46). The contract
     # keeps times to the second: a second run inside the same second as the first fetch would
     # see nothing changed (a 0 s run with the fake npm), so step into the next second first.
-    time.sleep(1.1)
+    collection_clock(db.utcnow() + timedelta(seconds=1))
     assert ("Path: fast (site data changed, rebuilt at most every 120 min (last full path 0 min ago))"
             in " ".join(run_cli().split()))
     now = db.utcnow()
@@ -168,26 +178,30 @@ def test_new_deals_and_review_decisions_take_the_full_path(home):
     assert "Path: fast (nothing the site shows changed)" in run_cli()
 
 
-def api(failing: set[str]):
+def api(failing: set[str], *, origin: str | None = None):
     """Every route answers with no offers, except `failing` destinations (an API error)."""
     def respond(request):
-        if request.url.params["destination"] in failing:
+        if (request.url.params["destination"] in failing
+                and (origin is None or request.url.params["origin"] == origin)):
             return httpx.Response(200, json={"success": False, "error": "boom"})
         return httpx.Response(200, json=EMPTY)
     respx.get(API_URL).mock(side_effect=respond)
 
 
+@pytest.mark.parametrize(("origin", "failures", "code"), [("LIS", 3, 0), (None, 6, 1)])
 @respx.mock
-def test_a_failing_route_never_fails_the_run_and_the_summary_says_so(home, monkeypatch, tmp_path):
+def test_partial_run_reports_failures_and_degrades_below_ninety_percent(
+        home, monkeypatch, tmp_path, origin, failures, code):
     summary = tmp_path / "step_summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    api(failing={"LON"})
-    out = run_cli()                                           # exit 0
+    api(failing={"LON"}, origin=origin)
+    out = run_cli(code=code)
     assert "LIS-LON" in out and "boom" in out
     text = summary.read_text("utf-8")
-    assert text.startswith("### Escapadinha run: ok")
+    assert text.startswith("### Escapadinha run: " + ("failed" if code else "ok"))
+    assert ("checking expiry and airline prices only" in text) == bool(code)
     assert ("- Collection: partial, daily pass: months 1–3 of 10 routes, 30 requests, 0 offers "
-            "(0 new), 6 failed") in text                  # LIS- and OPO-LON; which pass (D42)
+            f"(0 new), {failures} failed") in text
     assert "- Path: full (first full path)" in text and "- Duration: " in text
 
 
@@ -226,6 +240,44 @@ def test_a_collection_where_every_request_failed_fails_the_job(home, monkeypatch
     assert text.startswith("### Escapadinha run: failed") and "Collection: failed" in text
     assert "Review snapshot:" in out                        # still exported (D26)
     assert json.loads(home.object_store.get("review/snapshot.json"))["version"] == 1
+
+
+@respx.mock
+def test_cache_outage_still_checks_the_airline_and_publishes_the_expiry(
+        home, monkeypatch, deployments, collection_clock):
+    from test_airlines import cache_offer, mock_ryanair
+    from escapadinha import site_data
+
+    conn = pipeline.open_db(home)
+    deal_id = approved_deal(home, conn)
+    checked = db.get_deal(conn, deal_id)[0].last_checked_at
+    cache_offer(conn, 100)
+    run_path.record_full_path(home, conn, site_data.build_export(home, conn, new_links=False))
+    conn.close()
+    collection_clock(db.utcnow() + timedelta(hours=6, minutes=1))
+    airline = mock_ryanair()
+    respx.get(API_URL).mock(return_value=httpx.Response(200, json={"success": False}))
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "test")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "test")
+    # A price outage must not start approvals or publication on social channels.
+    with monkeypatch.context() as isolated:
+        for name in ("_auto_approve", "publish_due", "_enrich", "_special_offers"):
+            isolated.setattr(cli, name, lambda: pytest.fail("unexpected partner or publishing step"))
+        out = run_cli(code=1)
+    assert airline["calls"] and "Path: full" in out and "Run failed" in out
+    assert len(deployments) == 1
+    conn = pipeline.open_db(home)
+    expired, _ = db.get_deal(conn, deal_id)
+    assert expired.status == "expired" and expired.last_checked_at == checked
+    assert "sem confirmação" in expired.expired_reason
+    files = site_data.default_dir(home)
+    [promo] = json.loads((files / "promotions.json").read_text("utf-8"))["promotions"]
+    assert not promo["live"] and promo["booking_link"] is None
+    london = next(r for r in json.loads((files / "routes.json").read_text("utf-8"))["routes"]
+                  if r["key"] == "LIS-LON")
+    assert any(p.get("airline_link") for p in london["calendar"])
+    assert not run_path.decide(home, conn, degraded=True).full
+    assert run_path.decide(home, conn).full
 
 
 @respx.mock

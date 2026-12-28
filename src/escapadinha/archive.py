@@ -9,6 +9,7 @@ from __future__ import annotations
 import gzip
 import json
 import sqlite3
+from pathlib import Path
 
 from escapadinha.storage import db
 from escapadinha.storage.objects import ObjectStore
@@ -33,6 +34,19 @@ def write_run(store: ObjectStore, conn: sqlite3.Connection, run_id: int,
 
 def read(store: ObjectStore, key: str) -> dict:
     return json.loads(gzip.decompress(store.get(key)))
+
+
+def original_responses(folder: Path, run_id: int) -> list[dict]:
+    """Local audit only. Never substitute deduplicated observations or a different run."""
+    file = folder / Path(run_key(run_id)).name
+    if not file.exists():
+        file = folder / f"{run_id}.json.gz"
+    envelope = json.loads(gzip.decompress(file.read_bytes()))
+    if (envelope.get("format") != FORMAT or envelope.get("run_id") != run_id
+            or envelope.get("reconstructed") is not False
+            or not isinstance(envelope.get("responses"), list)):
+        raise ValueError(f"Expected original archive of run {run_id}")
+    return envelope["responses"]
 
 
 def items(archive: dict) -> list[dict]:

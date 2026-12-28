@@ -528,9 +528,9 @@ def store_offer(conn, price: float, departure) -> None:
     db.finish_run(conn, run_id, status="ok", n_requests=1, n_observations=1, error=None)
 
 
-def test_what_the_exported_data_shows_decides_the_path_not_the_run_bookkeeping(ctx):
-    """A new run that finds the same offers changes generated_at, the run id, the routes'
-    observation counts and last-seen times: none is on the site, so the path stays fast. A
+def test_what_the_exported_data_shows_decides_the_path_not_the_run_bookkeeping(ctx, collection_clock):
+    """Two completions at the same time with identical offers differ in bookkeeping
+    (the run id and observation counts), so the second path stays fast. A
     new cheapest price is (route, origin and hub pages, calendar): full path, once the last
     full path is `site.refresh_min_gap_minutes` old (D46: site data alone rebuilds at most
     that often; a live promotion's "verificado a" would otherwise rebuild every run)."""
@@ -585,7 +585,11 @@ def test_the_site_never_shows_what_the_fingerprint_leaves_out():
         if path.suffix not in (".astro", ".ts") or path.name == "contract.ts":
             continue
         text = path.read_text("utf-8")
-        assert "counts.observations" not in text and not re.search(r"meta\.run\b", text), path
+        assert "counts.observations" not in text, path
+        # The stale-price notice uses the collection time. It is included in the digest,
+        # while run.id and the ids repeated in the low-price data remain bookkeeping.
+        for m in re.finditer(r"meta\.run\b", text):
+            assert re.match(r"\??\.finished_at\b", text[m.end():]), path
         for m in re.finditer(r"last_observed_at", text):
             assert text[m.end():].startswith((" ?", ".slice(0, 10)", " == null")), path
 

@@ -17,8 +17,9 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 def price_api(price):
     """LIS-LON trip repriced; other routes empty."""
+    from test_pipeline import november_lis_lon
     respx.get(API_URL).mock(side_effect=lambda r: httpx.Response(
-        200, json=_fixture_with(price) if r.url.params["destination"] == "LON" else EMPTY))
+        200, json=_fixture_with(price) if november_lis_lon(r) else EMPTY))
 
 
 def rendered_deal(ctx, conn, *, with_link=True):
@@ -152,7 +153,7 @@ def test_page_and_queue(web, ctx):
     data = client.get("/api/deals", params={"tab": "queue"}).json()
     assert data["counts"] == {"queue": 1, "approved": 0, "published": 0, "closed": 0}
     [d] = data["deals"]
-    assert d["id"] == deal_id and d["headline"] == "Lisboa → Londres" and d["price"] == "58 €"
+    assert d["id"] == deal_id and d["headline"] == "Lisboa → Londres (Gatwick)" and d["price"] == "58 €"
     assert d["caption"] == "legenda de teste" and len(d["slides"]) == 3
     assert d["affiliate_url"].startswith("https://aviasales.tpo.lu/")
     # How solid the typical low is (D40), each extreme daily low with its observation.

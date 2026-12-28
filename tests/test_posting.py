@@ -139,7 +139,7 @@ def test_upgrade_from_real_old_schemas_adds_the_posting_queue(ctx, fixture, vers
     old.close()
 
     conn = pipeline.open_db(ctx)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 23
     fresh = db.connect(ctx.root / "fresh.db")
     db.init(fresh)
     assert _queue_shape(conn) == _queue_shape(fresh)
@@ -147,9 +147,9 @@ def test_upgrade_from_real_old_schemas_adds_the_posting_queue(ctx, fixture, vers
     columns = [c[0] for c in _queue_shape(conn)[0]]
     assert "checked_at" in columns
     # v11 (D36): the Instagram publisher's progress per row; v12 (D38): the Telegram message.
-    assert columns[-10:] == ["container_id", "media_id", "story_status", "story_container_id",
+    assert columns[-11:] == ["container_id", "media_id", "story_status", "story_container_id",
                              "story_media_id", "story_attempts", "story_note", "caption",
-                             "message_id", "promotion_id"]            # v18 (D53): the promotion
+                             "message_id", "promotion_id", "quoted_fares"]
     for c in (conn, fresh):
         c.execute("PRAGMA foreign_keys = OFF")          # only the channel CHECK can refuse it
         with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
@@ -344,8 +344,8 @@ def test_queue_list_shows_upcoming_posts_in_pt_pt(ctx, monkeypatch):
     deal_id = approved(ctx, conn)
     out = cli(ctx, monkeypatch, "queue", "list")
     assert "2 publicações agendadas" in out
-    assert f"Telegram deal {deal_id} Lisboa → Londres 58 € 01/12/2026 às 07:00" in out
-    assert f"Instagram deal {deal_id} Lisboa → Londres 58 € 01/12/2026 às 09:00" in out
+    assert f"Telegram deal {deal_id} Lisboa → Londres (Gatwick) 58 € 01/12/2026 às 07:00" in out
+    assert f"Instagram deal {deal_id} Lisboa → Londres (Gatwick) 58 € 01/12/2026 às 09:00" in out
 
     publish(ctx, conn, APPLIED)
     out = cli(ctx, monkeypatch, "queue", "list")
@@ -444,7 +444,7 @@ def test_the_dry_run_publisher_logs_due_posts_and_marks_them_published(ctx):
     assert done == [(deal_id, "instagram", "published")]
     log = "\n".join(lines)
     assert "[dry-run] Instagram" in log and "01/12/2026 às 09:00" in log
-    assert "Lisboa → Londres desde 58 € ida e volta!" in log      # the Instagram caption
+    assert "Lisboa → Londres (Gatwick) desde 58 € ida e volta!" in log      # the Instagram caption
     assert publish(ctx, conn, utc(2026, 12, 2, 9, 0))[0] == []   # nothing twice
     assert db.get_deal(conn, deal_id)[0].status == "approved"    # a dry run publishes nothing
 
@@ -494,9 +494,7 @@ def mark_published(ctx, conn, deal_id, at):
 
 @respx.mock
 def test_a_published_promotions_queued_post_is_cancelled_once_its_check_is_too_old(ctx):
-    """Published promotions are not rechecked any more (only db.OPEN_STATUSES are), so a queued
-    Telegram post that missed its 6 h (e.g. the runs failed meanwhile) would wait forever: it
-    is cancelled with the reason instead (D32)."""
+    """Keep the deadline for a late Telegram post even when the website keeps monitoring."""
     conn = pipeline.open_db(ctx)
     deal_id = approved(ctx, conn)                    # live check 06:30, applied 07:00
     mark_published(ctx, conn, deal_id, utc(2026, 12, 1, 7, 10))
@@ -504,8 +502,8 @@ def test_a_published_promotions_queued_post_is_cancelled_once_its_check_is_too_o
     assert sorted(done) == [(deal_id, "instagram", "cancelled"), (deal_id, "telegram", "cancelled")]
     assert not any("[dry-run]" in line for line in lines)
     assert by_channel(conn)["telegram"].reason == (
-        "A promoção foi marcada como publicada e já não é verificada: o preço confirmado tem "
-        "mais de 6 h.")
+        "A promoção já foi publicada e falta uma confirmação do preço nas últimas 6 h. "
+        "A mensagem já não sai.")
     assert publish(ctx, conn, utc(2026, 12, 2, 9))[0] == []            # nothing left waiting
 
 
@@ -593,8 +591,9 @@ def test_a_backlog_of_instagram_posts_goes_out_one_per_run(ctx):
     pipeline.apply_review_events(ctx, conn, now=APPLIED)
     publish(ctx, conn, APPLIED)                                    # both Telegram posts
     for deal_id in (first, second):                                # rechecked by the 13:00 run
-        db.record_recheck(conn, deal_id, valid=True, latest_price=58, reason="continua",
-                          at=utc(2026, 12, 1, 13))
+        _, checked = db.get_deal(conn, deal_id)
+        db.record_recheck(conn, deal_id, valid=True, latest_price=checked.price, reason="continua",
+                          at=utc(2026, 12, 1, 13), checked_observation_id=checked.id)
     done, _ = publish(ctx, conn, utc(2026, 12, 1, 13, 30))         # 09:00 and 13:00 both due
     assert done == [(first, "instagram", "published")]
     done, _ = publish(ctx, conn, utc(2026, 12, 1, 15, 30))
@@ -628,6 +627,28 @@ def test_a_second_date_of_a_promotion_with_posts_queues_nothing(ctx):
     pipeline.apply_review_events(ctx, conn, now=APPLIED + timedelta(hours=1))
     assert db.get_deal(conn, second)[0].status == "approved"
     assert {p.deal_id for p in db.posts(conn)} == {first}            # the promotion already posts
+
+
+@respx.mock
+def test_an_untraceable_change_waits_for_a_new_check_without_sending_the_old_price(ctx):
+    conn = pipeline.open_db(ctx)
+    first = approved(ctx, conn)
+    db.record_recheck(conn, first, valid=True, latest_price=58.99, reason="revisto", at=APPLIED)
+    done, _ = publish(ctx, conn, APPLIED + timedelta(hours=3))
+    assert sorted(done) == [(first, "instagram", "waiting"), (first, "telegram", "waiting")]
+    assert all(p.attempts == 0 and "Falta o registo" in p.last_error for p in db.posts(conn))
+
+
+@respx.mock
+def test_a_new_lead_cannot_borrow_the_first_dates_recent_live_check(ctx):
+    conn = pipeline.open_db(ctx)
+    first = approved(ctx, conn)
+    second = _second_date(ctx, conn, first, 50)
+    conn.execute("UPDATE deals SET last_checked_at = NULL WHERE id = ?", (second,))
+    conn.commit()
+    done, _ = publish(ctx, conn, APPLIED + timedelta(hours=3))
+    assert sorted(done) == [(first, "instagram", "waiting"), (first, "telegram", "waiting")]
+    assert all(p.attempts == 0 and p.status == "queued" for p in db.posts(conn))
 
 
 @respx.mock

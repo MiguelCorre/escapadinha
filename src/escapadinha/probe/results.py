@@ -8,10 +8,11 @@ when the probe read the page."""
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 
-from escapadinha.models import Observation
+from escapadinha.models import Observation, valid_amount
 from escapadinha.probe import google_flights as gf
 from escapadinha.probe import kayak
 from escapadinha.probe.engine import Result, Search, airline_code
@@ -67,6 +68,7 @@ class Imported:
     observations: list[Observation]
     records: int
     searches_ok: int
+    by_engine: dict[str, tuple[int, int]]  # usable searches, attempts (not the number of sellers)
 
 
 def to_observations(doc: dict) -> Imported:
@@ -78,20 +80,27 @@ def to_observations(doc: dict) -> Imported:
         raise ValueError(f"probe results version {doc.get('version')!r}, expected {VERSION}")
     out: list[Observation] = []
     ok = 0
+    attempts: Counter[str] = Counter()
+    usable: Counter[str] = Counter()
     for rec in doc.get("records", []):
         source = SOURCES.get(rec.get("engine") or doc.get("engine") or gf.ENGINE)
+        if source is not None:
+            attempts[source] += 1
         trip = Trip.from_json(rec["trip"])
-        options = rec.get("options") or []
+        options = [opt for opt in rec.get("options") or []
+                   if isinstance(opt, dict) and valid_amount(opt.get("price"))
+                   and str(opt.get("currency", "EUR")).upper() == "EUR"]
         if not options or source is None:
             continue
-        ok += 1
         searched_at = datetime.fromisoformat(rec["searched_at"])
         inbound, outbound = rec.get("inbound") or {}, rec.get("outbound") or {}
+        if any(leg.get("nonstop") is False for leg in (outbound, inbound)):
+            continue
+        ok += 1
+        usable[source] += 1
         airline = airline_code(outbound.get("airline"))
         for opt in options:
-            price = opt.get("price")
-            if not isinstance(price, (int, float)) or price <= 0:
-                continue
+            price = opt["price"]
             seller = opt.get("seller")
             out.append(Observation(
                 source=source, origin=trip.origin, destination=trip.destination,
@@ -104,4 +113,12 @@ def to_observations(doc: dict) -> Imported:
                                     sort_keys=True),
                 found_date=searched_at.date(), departure_at=None, return_at=None,
                 gate=str(seller) if seller else None, found_at=searched_at))
-    return Imported(out, len(doc.get("records", [])), ok)
+    return Imported(out, len(doc.get("records", [])), ok,
+                    {name: (usable[name], n) for name, n in attempts.items()})
+
+
+def add_counts(total: dict[str, tuple[int, int]], one: Imported) -> None:
+    """Combine results across files without retaining URLs, sellers or passenger details."""
+    for engine, (usable, attempts) in one.by_engine.items():
+        good, count = total.get(engine, (0, 0))
+        total[engine] = good + usable, count + attempts

@@ -25,12 +25,12 @@ def steps(ctx, monkeypatch):
     db.set_meta(conn, pipeline.DISCOVERED_AT, db.utcnow().isoformat())   # no discovery this run
     conn.close()
     monkeypatch.setattr(cli, "_collect", lambda: SimpleNamespace(
-        status="ok", n_requests=0, n_observations=0, n_new=0, errors=[],
+        run_id=1, status="ok", n_requests=0, n_observations=0, n_new=0, degraded=False, errors=[],
         plan=SimpleNamespace(describe=lambda: "routine")))
     for name in ("recheck_cmd", "detect", "publish_due"):
-        monkeypatch.setattr(cli, name, lambda: None)
+        monkeypatch.setattr(cli, name, lambda **kwargs: None)
     monkeypatch.setattr(cli.run_path, "decide",
-                        lambda c, k, force=False: cli.run_path.PathDecision(False, "x"))
+                        lambda c, k, force=False, degraded=False: cli.run_path.PathDecision(False, "x"))
 
     def run(**summaries) -> list[str]:
         for name, summary in summaries.items():

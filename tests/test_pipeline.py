@@ -1,7 +1,6 @@
 """End-to-end: mocked API → SQLite → detector → slides/captions, in a temp project root."""
 
 import json
-import shutil
 import struct
 from datetime import date, timedelta
 from pathlib import Path
@@ -15,7 +14,6 @@ from escapadinha import pipeline
 from escapadinha.affiliate import API_URL as LINKS_URL
 from escapadinha.collector.graphql import API_URL as GRAPHQL_URL
 from escapadinha.collector.travelpayouts import API_URL
-from escapadinha.config import Context
 from escapadinha.models import Observation
 from escapadinha.presentation import DISCLOSURE
 from escapadinha.storage import db
@@ -37,29 +35,9 @@ EMPTY = {"success": True, "currency": "eur", "data": []}
 
 
 @pytest.fixture
-def ctx(tmp_path, monkeypatch):
-    # The real config, minus the curated long-haul list: tests that need long-haul routes
-    # add their own, so route counts here stay the 10 seeded routes. No website Project either:
-    # tests that need one set it, so link assertions don't follow the repo's real Project id
-    # (nor the search widget, which must carry that Project). The day's pass asks the same months
-    # as every run, so a run here is routes × 3 requests (the far months: test_daily_pass.py).
-    config = yaml.safe_load((REPO / "config.yaml").read_text("utf-8"))
-    config["routes"]["long_haul"] = []
-    config["routes"]["overrides"] = {}       # the per-destination stays (D52): tests set their own
-    config["collector"]["daily_months_ahead"] = config["collector"]["months_ahead"]
-    config["affiliate"]["projects"]["website"] = None
-    config["site"]["search_widget"] = None   # the real widget carries the real Project
-    config["photos"]["pins"] = {}            # the photos chosen by hand (D80): test_photo_pins.py
-    (tmp_path / "config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True), "utf-8")
-    shutil.copytree(REPO / "assets", tmp_path / "assets",
-                    ignore=shutil.ignore_patterns("photos"))   # logos + self-hosted fonts
-    shutil.copytree(REPO / "content", tmp_path / "content")
-    monkeypatch.setenv("TRAVELPAYOUTS_TOKEN", "test-token")
-    monkeypatch.setenv("TRAVELPAYOUTS_MARKER", "424242")
-    for name in ("INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_ACCOUNT_ID",    # publishers wait unless
-                 "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHANNEL"):           # a test sets them
-        monkeypatch.delenv(name, raising=False)
-    return Context(root=tmp_path)
+def ctx(project):
+    """Compatibility for tests which import this historical fixture by name."""
+    return project
 
 
 def set_publishers(ctx, **names: str) -> None:
@@ -92,10 +70,14 @@ def seed_history(conn, *, days: int, price: float):
     db.finish_run(conn, run_id, status="ok", n_requests=0, n_observations=2 * days, error=None)
 
 
+def november_lis_lon(request):
+    p = request.url.params
+    return p["origin"] == "LIS" and p["destination"] == "LON" and p["departure_at"] == "2026-11"
+
+
 def mock_api():
     def respond(request):
-        lis_lon = request.url.params["origin"] == "LIS" and request.url.params["destination"] == "LON"
-        return httpx.Response(200, json=FIXTURE if lis_lon else EMPTY)
+        return httpx.Response(200, json=FIXTURE if november_lis_lon(request) else EMPTY)
     respx.get(API_URL).mock(side_effect=respond)
     # The GraphQL enrichment (D43) finds no row: fields stay unknown (test_enrich has the matches);
     # Aviasales' special-offers list (D46) is empty (test_special_offers has the hits).
@@ -127,7 +109,7 @@ def test_collect_and_detect(ctx):
     mock_api()
 
     summary = pipeline.run_collect(ctx, conn)
-    assert summary.status == "ok" and summary.n_requests == 30 and summary.n_observations == 6
+    assert summary.status == "ok" and summary.n_requests == 30 and summary.n_observations == 2
 
     run_id, results = pipeline.run_detect(ctx, conn)
     by_route = {r.route: r for r in results}
@@ -275,7 +257,7 @@ def test_upgrade_from_real_old_schemas_gives_deals_the_baseline_columns(tmp_path
 
     conn = db.connect(path)
     db.init(conn)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 23
     fresh = db.connect(tmp_path / "fresh.db")
     db.init(fresh)
     assert _deal_columns(conn) == _deal_columns(fresh)
@@ -325,14 +307,14 @@ def test_recheck_expires_deal_when_price_rises(ctx):
 
     # Same price on the next run: still valid.
     respx.get(API_URL).mock(side_effect=lambda r: httpx.Response(
-        200, json=_fixture_with(58) if r.url.params["destination"] == "LON" else EMPTY))
+        200, json=_fixture_with(58) if november_lis_lon(r) else EMPTY))
     pipeline.run_collect(ctx, conn)
     [(deal, _, check)] = pipeline.run_recheck(ctx, conn)
     assert check.valid and deal.status == "new" and deal.last_seen_price == 58
 
     # Price rises: expired, with a note in the rendered folder.
     respx.get(API_URL).mock(side_effect=lambda r: httpx.Response(
-        200, json=_fixture_with(75) if r.url.params["destination"] == "LON" else EMPTY))
+        200, json=_fixture_with(75) if november_lis_lon(r) else EMPTY))
     pipeline.run_collect(ctx, conn)
     [(deal, _, check)] = pipeline.run_recheck(ctx, conn)
     assert not check.valid and deal.status == "expired" and deal.expired_reason == "o preço subiu para 75 €"
@@ -365,12 +347,13 @@ def test_recheck_expires_an_approved_deal_that_no_longer_fits_its_destinations_s
 
 
 @respx.mock
-def test_recheck_skips_routes_without_data(ctx):
+def test_recheck_expires_when_the_provider_explicitly_returned_no_fares(ctx):
     conn = pipeline.open_db(ctx)
     seed_history(conn, days=25, price=100)
     mock_api()
     pipeline.run_collect(ctx, conn)
     pipeline.run_detect(ctx, conn)
-    respx.get(API_URL).mock(return_value=httpx.Response(200, json=EMPTY))   # e.g. API hiccup
+    respx.get(API_URL).mock(return_value=httpx.Response(200, json=EMPTY))
     pipeline.run_collect(ctx, conn)
-    assert pipeline.run_recheck(ctx, conn) == []
+    [(deal, _, check)] = pipeline.run_recheck(ctx, conn)
+    assert check.kind == "gone" and deal.status == "expired"

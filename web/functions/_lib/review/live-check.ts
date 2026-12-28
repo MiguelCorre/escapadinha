@@ -9,10 +9,12 @@
 //
 // The deal's own stop counts come from the snapshot (`transfers` / `return_transfers`); only a
 // snapshot made before they were added falls back to `direct` (see dealAllowed).
-// Known difference, documented in DECISIONS D29: no retries on 429/5xx (the pipeline waits up
-// to a minute): the reviewer just tries again.
+// One click is one request, as in the pipeline: no retry on a 5xx (D29, D112). The known
+// difference: no pause is kept after a refusal (it lives in the pipeline's database, which this
+// Function never writes; the message says when the next click is worth it).
 // A provider failure reads the same on both sides (`checkFailure` / `pipeline.check_failure`).
-import { eurPlain, numericDayMonth } from "../../../src/lib/format";
+import { eurPlain, lisbonFrom, numericDayMonth } from "../../../src/lib/format";
+import { lisbonDay } from "../../../src/lib/dates";
 import type { LiveCheck, Rules } from "./types";
 
 export const API_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
@@ -22,7 +24,8 @@ export type FailureKind = "http" | "api" | "token" | "network";
 
 /** A provider answer the check can't use; the message is technical (never shown). */
 export class ProviderError extends Error {
-  constructor(message: string, readonly kind: FailureKind, readonly status: number | null = null) {
+  constructor(message: string, readonly kind: FailureKind, readonly status: number | null = null,
+    readonly retryAfter: string | null = null) {
     super(message);
   }
 }
@@ -36,12 +39,27 @@ export class CheckError extends Error {
 
 const CHECK_FAILED = "Não foi possível verificar o preço agora";
 
+const MINUTE_MS = 60_000;
+const LONGEST_MS = 7 * 24 * 60 * MINUTE_MS;      // pauses.LONGEST
+const HTTP_DATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;   // pauses.HTTP_DATE
+
+/** pipeline._come_back: when a rate-limited check is worth repeating. The provider's
+ * Retry-After, in seconds or as an HTTP date; a minute when it is shorter, unreadable or
+ * longer than a week (a timestamp or a mistake). */
+function comeBack(retryAfter: string | null, now: Date): string {
+  const value = (retryAfter ?? "").trim();
+  const wait = /^\d+$/.test(value) ? Number(value) * 1000
+    : HTTP_DATE.test(value) ? Date.parse(value) - now.getTime() : 0;
+  return wait > MINUTE_MS && wait <= LONGEST_MS
+    ? `a partir de ${lisbonFrom(new Date(now.getTime() + wait))}` : "daqui a um minuto";
+}
+
 /** pipeline.check_failure: the pt-PT reason for a failure, without English or response text
  * (cases in live-check-cases.json `failures`). */
-export function checkFailure(exc: unknown): string {
+export function checkFailure(exc: unknown, now: Date): string {
   let why = "resposta inesperada do Travelpayouts";
   if (exc instanceof ProviderError) {
-    why = exc.kind === "http" && exc.status === 429 ? "o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto"
+    why = exc.kind === "http" && exc.status === 429 ? `o Travelpayouts está a limitar os pedidos. Tenta ${comeBack(exc.retryAfter, now)}`
       : exc.kind === "http" ? `o Travelpayouts respondeu com o erro HTTP ${exc.status}`
       : exc.kind === "api" ? "o Travelpayouts devolveu um erro"
       : exc.kind === "token" ? "falta o token do Travelpayouts (TRAVELPAYOUTS_TOKEN)"
@@ -60,10 +78,11 @@ export interface CheckTarget {
   return_transfers?: number | null;
   typical_low_eur?: number | null;      // the deal's stored typical low (D53's promotion rule)
   live_check: { query: Record<string, string | number>; rules: Rules;
+    arrival_iata?: string | null; airline_code?: string | null;
     tolerance_pct?: number; threshold?: number; min_saving?: number };
 }
 
-const EPS = 0.005;
+const EPS = 1e-9;
 
 /** recheck.still_promotion: `threshold` and `min_saving_eur` below the typical low. */
 function stillPromotion(price: number, typicalLow: number, threshold: number, minSaving: number): boolean {
@@ -71,6 +90,9 @@ function stillPromotion(price: number, typicalLow: number, threshold: number, mi
 }
 
 interface Offer {
+  origin: string | null;
+  airport: string | null;
+  airline: string | null;
   departure: string;
   return: string;
   price: number;
@@ -136,27 +158,69 @@ function foundDate(link: string | null): string | null {
   return m ? makeDate(Number(m[3]), Number(m[2]), Number(m[1])) : null;
 }
 
+function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:[T ]|$)/.test(value)) return false;
+  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+  return makeDate(y, m, d) !== null && Number.isFinite(Date.parse(value));
+}
+
+function validStops(value: unknown): boolean {
+  return value == null || (typeof value === "number" && Number.isInteger(value) && value >= 0);
+}
+
 /** travelpayouts.parse_response: round trips within the nights range; the rest is dropped. */
-function parseResponse(payload: any, minNights: number, maxNights: number): Offer[] {
-  if (!payload?.success) throw new ProviderError(`API error: ${payload?.error || "unknown"}`, "api");
+function parseResponse(payload: any, check: CheckTarget["live_check"]): Offer[] {
+  if (payload?.success !== true) throw new ProviderError(`API error: ${payload?.error || "unknown"}`, "api");
+  if (String(payload.currency).toUpperCase() !== "EUR" || !Array.isArray(payload.data)) {
+    throw new ProviderError("Expected an EUR fare list", "api");
+  }
+  const { query, rules } = check;
   const offers: Offer[] = [];
-  for (const item of payload.data ?? []) {
+  let readable = false;
+  for (const item of payload.data) {
+    if (!item || typeof item !== "object"
+      || (query.origin && item.origin != null && item.origin !== query.origin)
+      || (query.origin && item.origin_airport != null && item.origin_airport !== query.origin)
+      || (item.destination_airport != null && typeof item.destination_airport !== "string")
+      || (item.airline != null && typeof item.airline !== "string")
+      || (item.currency !== undefined && String(item.currency).toUpperCase() !== "EUR")
+      || !validStops(item.transfers) || !validStops(item.return_transfers)
+      || (item.link != null && typeof item.link !== "string")) continue;
     const price = item.price;
     const departureAt = item.departure_at;
     const returnAt = item.return_at;
-    if (!departureAt || !returnAt || typeof price !== "number" || !Number.isFinite(price) || price <= 0) continue;
+    if (!validDate(departureAt) || !validDate(returnAt) || typeof price !== "number" || !Number.isFinite(price) || price <= 0) continue;
     const link: string | null = item.link ?? null;
+    // Same narrow search-area exception as travelpayouts.search_codes. The
+    // actual arrival remains SHJ, so this cannot confirm a DXB airport deal.
+    const codes = query.destination === "DXB" && item.destination_airport === "SHJ"
+      ? ["DXB", "SHJ"] : [query.destination];
+    const different = query.destination && item.destination != null && item.destination !== query.destination;
+    if (different && (!link || !codes.includes(item.destination))) continue;
     // datetime.fromisoformat(x).date(): the date as written, in the timestamp's own offset.
     const [departure, ret] = localDates(link, String(departureAt).slice(0, 10), String(returnAt).slice(0, 10));
+    if (query.departure_at && departure.slice(0, 7) !== query.departure_at) continue;
+    if (link) {
+      const ddmm = (day: string) => day.slice(8, 10) + day.slice(5, 7);
+      const path = link.split("?", 1)[0];
+      if (!codes.some(code => {
+        const prefix = `/search/${query.origin}${ddmm(departure)}${code}${ddmm(ret)}`;
+        return (!different || code === item.destination) && path.startsWith(prefix)
+          && /^[0-9]+$/.test(path.slice(prefix.length));
+      })) continue;
+    }
+    readable = true;
     const nights = nightsBetween(departure, ret);
-    if (nights < minNights || nights > maxNights) continue;
+    if (nights < rules.min_nights || nights > rules.max_nights) continue;
     offers.push({
       departure, return: ret, price,
+      origin: item.origin_airport ?? null, airport: item.destination_airport ?? null, airline: item.airline ?? null,
       transfers: typeof item.transfers === "number" ? item.transfers : null,
       return_transfers: typeof item.return_transfers === "number" ? item.return_transfers : null,
       found_date: foundDate(link),
     });
   }
+  if (payload.data.length && !readable) throw new ProviderError("No readable fares for this request", "api");
   return offers;
 }
 
@@ -198,15 +262,29 @@ function ruleBroken(rules: Rules, deal: CheckTarget): string {
 /** recheck.recheck on a prices_for_dates payload (pure). `now` is the fetch time. */
 export function recheckPayload(deal: CheckTarget, payload: unknown, now: Date): Recheck {
   const rules = deal.live_check.rules;
-  const latest = parseResponse(payload, rules.min_nights, rules.max_nights);
+  const latest = parseResponse(payload, deal.live_check);
+  if (deal.departure_date <= lisbonDay(now.toISOString())) {
+    return { valid: false, price_eur: null, reason: "a data de partida já chegou" };
+  }
   if (!dealAllowed(rules, deal)) return { valid: false, price_eur: null, reason: ruleBroken(rules, deal) };
   const sameTrip = latest.filter((o) => allows(rules, o)
+    && o.origin === deal.live_check.query.origin
+    && (deal.transfers == null || o.transfers === deal.transfers)
+    && (deal.return_transfers == null || o.return_transfers === deal.return_transfers)
+    && (deal.transfers !== undefined || deal.direct !== true || (o.transfers === 0 && o.return_transfers === 0))
+    && (!deal.live_check.arrival_iata || o.airport === deal.live_check.arrival_iata)
+    && (!deal.live_check.airline_code || o.airline === deal.live_check.airline_code)
     && o.departure === deal.departure_date && o.return === deal.return_date);
   if (!sameTrip.length) {
-    return { valid: false, price_eur: null, reason: "a viagem já não aparece nos preços mais recentes" };
+    return { valid: false, price_eur: null, reason: "a fonte já não mostra esta tarifa nas mesmas condições" };
   }
-  // min(): the first of the cheapest, like Python's.
-  const best = sameTrip.reduce((a, b) => (b.price < a.price ? b : a));
+  const today = iso(now.getTime());
+  const since = iso(dayMs(today) - rules.max_offer_age_days * DAY_MS);
+  const fresh = sameTrip.filter((o) => !o.found_date || (o.found_date >= since && o.found_date <= today));
+  const best = (fresh.length ? fresh : sameTrip).reduce((a, b) => (b.price < a.price ? b : a));
+  if (best.found_date && best.found_date > today) {
+    return { valid: false, price_eur: null, reason: "a data de observação é futura" };
+  }
   // D53: a rise within the tolerance holds while the price is still a promotion against the
   // deal's typical low (recheck.recheck; a snapshot without the fields: tolerance 0).
   const tolerance = deal.live_check.tolerance_pct ?? 0;
@@ -221,8 +299,6 @@ export function recheckPayload(deal: CheckTarget, payload: unknown, now: Date): 
       reason: `o preço subiu para ${eurPlain(best.price)} e já não é promoção face ao preço habitual (${eurPlain(typicalLow)})` };
   }
   // detector.is_fresh: the day it was found (else the day we fetched it) within the window.
-  const today = iso(now.getTime());
-  const since = iso(dayMs(today) - rules.max_offer_age_days * DAY_MS);
   const seen = best.found_date ?? today;
   if (seen < since) {
     return { valid: false, price_eur: best.price,
@@ -255,12 +331,15 @@ export async function liveCheck(deal: CheckTarget, deps: { token: string; fetch:
       throw new ProviderError((exc as Error).message || "no answer", "network");
     }
     if (res.status !== 200) {
-      throw new ProviderError(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`, "http", res.status);
+      throw new ProviderError(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`, "http", res.status,
+        res.headers.get("Retry-After"));
     }
-    const payload: unknown = await res.json();
+    const payload: unknown = await res.json().catch(() => {
+      throw new ProviderError("the answer is not JSON", "api");
+    });
     const now = deps.now();
     return { ...recheckPayload(deal, payload, now), checked_at: utcIso(now) };
   } catch (exc) {
-    throw new CheckError(checkFailure(exc), (exc as Error)?.message ?? String(exc));
+    throw new CheckError(checkFailure(exc, deps.now()), (exc as Error)?.message ?? String(exc));
   }
 }

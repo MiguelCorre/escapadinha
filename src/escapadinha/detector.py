@@ -44,11 +44,12 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TypeVar
 
+from escapadinha import i18n_pt
 from escapadinha.config import DetectorConfig
 from escapadinha.models import Observation, RouteRules
 
@@ -135,7 +136,10 @@ def fresh_since(cfg: DetectorConfig, now: datetime) -> date:
 
 
 def is_fresh(o: Observation, cfg: DetectorConfig, now: datetime) -> bool:
-    return day_key(o) >= fresh_since(cfg, now)
+    # Departure dates are local calendar days. There is no reliable departure
+    # instant on every source, so never suggest a same-day flight that may have left.
+    return (o.departure_date > now.astimezone(i18n_pt.LISBON).date()
+            and fresh_since(cfg, now) <= day_key(o) <= now.date())
 
 
 def cheapest_fresh(offers: list[Observation], cfg: DetectorConfig, now: datetime,
@@ -283,20 +287,64 @@ def low_discount(o: Observation, base: Baseline, cfg: DetectorConfig) -> float |
     return 1 - o.price / base.median
 
 
+@dataclass(frozen=True)
+class MissingFares:
+    """A cache may return just one fare per date pair. A different carrier or
+    arrival can replace an unavailable fare, but never confirm that fare."""
+
+    missing_at: Mapping[int, datetime]
+    finished_at: Mapping[int, datetime]
+
+    def replaced(self, old: Observation, candidate: Observation) -> bool:
+        absent = self.missing_at.get(old.id)
+        confirmed = self.finished_at.get(candidate.last_run_id or candidate.run_id)
+        # A fetch can start before the very recheck that closed the first deal.
+        # Compare completed runs, not the timestamp of the individual request.
+        if not absent or not confirmed or confirmed < absent:
+            return False
+        if (old.source != candidate.source or old.route_key != candidate.route_key
+                or old.currency.upper() != candidate.currency.upper()
+                or old.origin_airport != candidate.origin_airport):
+            return False
+        return any(a and b and a != b for a, b in (
+            (old.airline, candidate.airline), (old.destination_airport, candidate.destination_airport)))
+
+
+def _after_timeout(candidate: Observation, previous: Observation, deadline: datetime) -> bool:
+    if (candidate.last_seen_at or candidate.fetched_at) <= deadline:
+        return False
+    if candidate.same_product(previous):
+        return True
+    # Cache enrichment follows detection. This exception only admits a new
+    # candidate for review. It never restores baggage data, a post or an approval.
+    return (candidate.source == "travelpayouts" and candidate.with_baggage is None
+            and candidate.baggage_code is None and candidate.same_flights(previous))
+
+
 def _already_flagged(candidate: Observation, recent: list[Observation],
-                     cfg: DetectorConfig | None = None) -> bool:
+                     cfg: DetectorConfig | None = None,
+                     deadlines: Mapping[int, datetime] | None = None,
+                     missing: MissingFares | None = None) -> bool:
     """Same trip already flagged (its deal open or expired, D53) unless the candidate is at least
     `reflag_margin_pct` and `reflag_margin_eur` cheaper than every earlier deal of the trip: a
-    fare that bounces by a euro or two is one promotion, not a new deal every bounce."""
+    fare that bounces by a euro or two is one promotion, not a new deal every bounce.
+    After a timeout, the same product at the same or a better price may be considered
+    anew on a later answer. A different airline or arrival can replace a missing
+    cache fare. Neither exception applies to a rejection, a post or a price rise."""
     pct = cfg.reflag_margin_pct if cfg else 0.0
     eur = cfg.reflag_margin_eur if cfg else 0.0
-    return any(
-        r.departure_date == candidate.departure_date
-        and r.return_date == candidate.return_date
-        and (candidate.price >= r.price - EPS                       # the same price or dearer
-             or candidate.price > min(r.price * (1 - pct), r.price - eur) + EPS)
-        for r in recent
-    )
+    for r in recent:
+        if (r.departure_date, r.return_date) != (candidate.departure_date, candidate.return_date):
+            continue
+        if candidate.price <= r.price + EPS:
+            if deadlines and r.id in deadlines and _after_timeout(candidate, r, deadlines[r.id]):
+                continue
+            if missing and missing.replaced(r, candidate):
+                continue
+        if (candidate.price >= r.price - EPS
+                or candidate.price > min(r.price * (1 - pct), r.price - eur) + EPS):
+            return True
+    return False
 
 
 def _one_per_trip(items: list[T], obs: Callable[[T], Observation]) -> list[T]:
@@ -338,7 +386,9 @@ def detect_route(candidates: list[Observation], history: list[Observation],
                  recently_flagged: list[Observation], cfg: DetectorConfig,
                  price_cap: float | None, now: datetime, max_deals: int,
                  rules: RouteRules = DIRECT,
-                 baselines: dict[Month, Baseline] | None = None) -> list[Flag]:
+                 baselines: dict[Month, Baseline] | None = None, *,
+                 deadlines: Mapping[int, datetime] | None = None,
+                 missing: MissingFares | None = None) -> list[Flag]:
     """Promotion candidates among one route's offers, biggest discount first, at most
     `max_deals`.
 
@@ -352,7 +402,7 @@ def detect_route(candidates: list[Observation], history: list[Observation],
 
     flags = []
     for candidate in eligible(candidates, rules):
-        if not is_fresh(candidate, cfg, now) or _already_flagged(candidate, recent, cfg):
+        if not is_fresh(candidate, cfg, now) or _already_flagged(candidate, recent, cfg, deadlines, missing):
             continue
         base = baselines.get(month_key(candidate), empty)
         decision = evaluate(candidate, base, cfg, price_cap)
@@ -368,15 +418,18 @@ def detect_route(candidates: list[Observation], history: list[Observation],
 def detect(offers: list[Observation], history: list[Observation],
            recently_flagged: list[Observation], cfg: DetectorConfig, price_cap: float | None,
            now: datetime, max_deals: int, rules: RouteRules = DIRECT,
-           taken: Collection[int] = ()) -> Detection:
+           taken: Collection[int] = (), *,
+           baselines: dict[Month, Baseline] | None = None,
+           deadlines: Mapping[int, datetime] | None = None,
+           missing: MissingFares | None = None) -> Detection:
     """Both tiers for one route's offers in a run.
 
     `taken`: ids of observations that already are deals (any status). They can still be
     low prices but never become a second deal.
     """
-    baselines = month_baselines(history, cfg, now, rules)
+    baselines = month_baselines(history, cfg, now, rules) if baselines is None else baselines
     lows = low_prices(offers, history, cfg, now, rules, baselines)
     open_offers = [o for o in offers if o.id is None or o.id not in taken]
     candidates = detect_route(open_offers, history, recently_flagged, cfg, price_cap, now,
-                              max_deals, rules, baselines)
+                              max_deals, rules, baselines, deadlines=deadlines, missing=missing)
     return Detection(lows, candidates)

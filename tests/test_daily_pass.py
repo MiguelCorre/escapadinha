@@ -64,7 +64,7 @@ def test_far_months_start_after_every_runs_months_and_open_promotions_count_them
     regular = plan.plan([route], today=date(2026, 10, 16), daily=False, months_ahead=3,
                         daily_months_ahead=6,
                         deal_months=[("LIS-LON", date(2027, 2, 1)), ("LIS-LON", date(2026, 12, 1))])
-    assert [m for _, m in regular.tasks][-1] == date(2027, 2, 1)
+    assert [m for _, m in regular.tasks][:2] == [date(2026, 12, 1), date(2027, 2, 1)]
     assert regular.n_far_deal_months == 1          # December is asked on every run anyway
     assert regular.describe() == "regular pass: months 1–3 of 1 route + 1 far month of open promotions"
 
@@ -183,9 +183,10 @@ def test_a_reactivated_route_never_seen_is_probed_by_the_daily_pass_before_it_sl
 
 
 @respx.mock
-def test_the_site_shows_the_far_months_of_the_last_daily_pass_until_the_next_one(ctx):
+def test_the_site_shows_the_far_months_of_the_last_daily_pass_until_the_next_one(ctx, collection_clock):
     """The newest prices of a far month are those of the latest daily pass: a run in between
-    neither drops them from the site nor changes what the site shows (no extra full path)."""
+    neither drops them from the site nor changes what the site shows, its collection time aside
+    (D86: the clock stands still here)."""
     ctx = configure(ctx, months_ahead=3, daily_months_ahead=6, daily_pass_hour=6)
     conn = pipeline.open_db(ctx)
     api(lambda p: offer(p) if p["destination"] == "LON" and p["origin"] == "LIS" else EMPTY)
@@ -229,5 +230,6 @@ def test_a_last_daily_pass_more_than_30_hours_old_is_a_warning(ctx):
     run_id = recorded_pass(conn, utc(10, 15, 5, 17))    # 06:17 Lisbon on the 15th
     assert pipeline.missed_daily_pass_warning(ctx, conn, utc(10, 16, 11, 22)) == (
         f"the last daily pass (#{run_id}, 2026-10-15) started 30 h 05 min ago, more than 30 h: "
-        "months 4–6 and the never-seen routes were not asked since. A pass where every request "
-        "failed is not recorded: check the runs after 06:00 Lisbon (D42).")
+        "months 4–6 and the never-seen routes were not asked since. A pass that was refused, cut "
+        "short or answered less than 90% is not recorded: check the runs after 06:00 Lisbon "
+        "(D42, D108).")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import time
+from datetime import date, time
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
@@ -83,10 +83,12 @@ class CollectorConfig(BaseModel):
     # GraphQL enrichment (D43): baggage and agency for the run's low prices and candidates.
     graphql_requests_per_minute: int = Field(55, ge=1, le=60)   # the API allows 60/min
     enrich_per_run: int = Field(60, ge=0)         # GraphQL queries per run (one per trip); 0 = off
-    # The day's pass (D42) asks `daily_months_ahead` only of the routes ranked up to here by
-    # demand (Eurostat passengers, D45); the rest get `months_ahead`. Without any demand data
-    # every route gets the far months.
+    # Reserve far months for the busiest routes (D45), then up to extra_deep_routes others
+    # with recurring cache evidence. Without any demand data every route gets the far months.
     deep_routes: int = Field(80, ge=0)
+    extra_deep_routes: int = Field(0, ge=0)
+    domestic_recovery_routes: int = Field(0, ge=0, le=20)
+    empty_cache_hours: int = Field(0, ge=0, le=24)
 
     @model_validator(mode="after")
     def _daily_pass_asks_more(self):
@@ -106,9 +108,14 @@ class AirlineSourceConfig(BaseModel):
     enabled: bool = True
     max_requests_per_run: int = Field(20, ge=0, le=200)   # tasks per run, promotions' months first
     pairs_per_request: int = Field(24, ge=1, le=24)       # D81: measured up to 24 airports in one page
+    rotation_tasks: int = Field(0, ge=0)                 # 0: keep the collector's near months
     requests_per_minute: int = Field(20, ge=1, le=60)     # one plain request at a time, paced
     blocked_hours: int = Field(24, ge=1, le=24 * 14)
     lookback_days: int = Field(90, ge=1)                  # offers this old name the airport pairs
+    # D96. Dated airport evidence only fills unused space in existing groups.
+    checked_on: date | None = None
+    checked_airports: dict[Annotated[str, Field(pattern=r"^[A-Z]{3}-[A-Z]{3}$")],
+                           Annotated[str, Field(pattern=r"^[A-Z]{3}$")]] = {}
     # D69: how long a pair-month's newest answer stays one of the site's prices of now. The
     # rotation asks every pair-month every hour or two; a paused source's prices leave after it.
     answer_hours: int = Field(6, ge=1, le=72)
@@ -212,6 +219,7 @@ class DetectorConfig(BaseModel):
     reflag_margin_pct: float = Field(0.05, ge=0, lt=1)
     reflag_margin_eur: float = Field(2, ge=0)
     baseline_min_lead_days: int = Field(7, ge=0)
+    max_unchecked_hours: int = Field(6, ge=1, le=48)
     probe_expiry: ProbeExpiryConfig = ProbeExpiryConfig()
 
     @model_validator(mode="after")
@@ -613,8 +621,8 @@ class AutoApproveConfig(BaseModel):
     min_confidence: Confidence = "high"      # trust in the typical low at detection (D44)
     require_new_low: bool = True             # cheaper than everything seen for the route-month
     direct_only: bool = True                 # nonstop both ways, whatever the route's rules allow
-    # A fare whose exact found time is known (GraphQL, D43) must be at most this old; without
-    # it the detector's own freshness window (max_offer_age_days) is the only age rule.
+    require_airline_history: bool = True      # an airline's new airport-month needs its own history
+    # Exact time when known, else the start of the source's date (UTC).
     max_found_age_hours: float = Field(48, gt=0)
 
 

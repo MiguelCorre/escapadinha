@@ -5,7 +5,8 @@ GraphQL mocked with respx, never a real call."""
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -14,8 +15,10 @@ import respx
 from typer.testing import CliRunner
 
 from escapadinha import archive, cli, pipeline, site_data
+from escapadinha.collector import pauses
 from escapadinha.collector.graphql import API_URL as GRAPHQL_URL
 from escapadinha.collector.graphql import GraphQLClient
+from escapadinha.collector.travelpayouts import SOURCE
 from escapadinha.config import Context
 from escapadinha.storage import db
 from test_pipeline import FIXTURE, ctx, mock_api, mock_links, seed_history  # noqa: F401
@@ -137,16 +140,67 @@ def test_a_matched_offer_is_not_asked_about_again(ctx):
 
 
 @respx.mock
-def test_a_rate_limited_api_waits_and_never_fails_the_run(ctx, monkeypatch):
+def test_the_pause_starts_at_the_refusal_not_at_the_step(ctx, collection_clock):
+    """The limiter can hold a query for a minute: a pause of a minute counted from the step's
+    start would be over before the refusal it answers (D112)."""
+    conn, _ = collected(ctx)
+    start = db.utcnow()
+    refused = start + timedelta(seconds=61)
+
+    def refuse(_request):
+        collection_clock(refused)
+        return httpx.Response(429)
+    route = mock_graphql(responses=refuse)
+    collection_clock(start)
+    pipeline.run_enrich(ctx, conn)
+    asked = route.call_count
+    collection_clock(refused + timedelta(seconds=59))
+    assert "paused until" in pipeline.run_special_offers(ctx, conn).errors[0]
+    assert route.call_count == asked
+
+
+@respx.mock
+def test_a_refusal_pauses_both_steps_and_leaves_the_offers_for_later(ctx, collection_clock):
+    """D112: one request, no retry, one line for the queries it stopped, and the special
+    offers of the same run don't ask the API that just refused."""
+    ctx.config.collector.workers = 1
     conn, deal_id = collected(ctx)
-    mock_graphql(responses=[httpx.Response(429, headers={"X-Rate-Limit-Reset": "7"}),
-                            httpx.Response(200, json={"data": {"prices_round_trip": [gql_row()]}})])
-    sleeps = []
-    monkeypatch.setattr(pipeline, "graphql_client",
-                        lambda c: GraphQLClient("tok", currency="eur", sleep=sleeps.append))
-    summary = pipeline.run_enrich(ctx, conn)
-    assert (summary.matched, summary.errors, sleeps) == (1, [], [7.0])
+    route = mock_graphql(responses=lambda r: httpx.Response(429, headers={"Retry-After": "600"}))
+    now = db.utcnow()
+    collection_clock(now)
+    offers = db.observations_seen_since(conn, db.latest_completed_run_id(conn))
+    summary = pipeline.enrich_offers(ctx, conn, offers, now)
+    assert len(offers) == 2 and route.call_count == summary.queried == 1
+    assert summary.skipped == 1 and len(summary.errors) == 2
+    assert "429" in summary.errors[0] and summary.errors[1] == "stopped: HTTP 429"
+    row = conn.execute("SELECT status, n_requests FROM fetch_runs WHERE id = ?",
+                       (summary.run_id,)).fetchone()
+    assert tuple(row) == ("failed", 1)
+
+    later = now + timedelta(minutes=9)
+    for step in (pipeline.run_special_offers(ctx, conn, later), pipeline.run_enrich(ctx, conn, now=later)):
+        assert step.run_id is None and "paused until" in step.errors[0]
+    assert route.call_count == 1
+    assert pauses.active(conn, SOURCE, now) is None          # the prices are another API: not paused
+
+    mock_graphql([gql_row()])
+    assert pipeline.run_enrich(ctx, conn, now=now + timedelta(minutes=10)).matched == 1
     assert db.get_deal(conn, deal_id)[1].gate == "Kiwi.com"
+
+
+@respx.mock
+def test_a_silent_api_leaves_time_for_the_rest_of_the_run(ctx, monkeypatch):
+    """D112: an enrichment that never answers must not eat the job before the deploy and the
+    database push: its requests stop at the shared budget."""
+    ctx.config.collector.workers = 1
+    conn, _ = collected(ctx)
+    [first, *_] = db.observations_seen_since(conn, db.latest_completed_run_id(conn))
+    offers = [replace(first, id=1000 + n, return_date=first.return_date + timedelta(days=n))
+              for n in range(30)]
+    route = mock_graphql(responses=httpx.ReadTimeout("hung"))
+    summary = pipeline.enrich_offers(ctx, conn, offers)
+    assert route.call_count == summary.queried == 16 and summary.skipped == 14
+    assert len(summary.errors) == 17 and "timeouts" in summary.errors[-1]
 
 
 @respx.mock
@@ -199,10 +253,12 @@ def test_the_enrich_command_and_the_run_report_what_was_matched(ctx, monkeypatch
     db.set_meta(conn, pipeline.DISCOVERED_AT, db.utcnow().isoformat())   # no discovery this run
     from types import SimpleNamespace
     monkeypatch.setattr(cli, "_collect", lambda: SimpleNamespace(
-        status="ok", n_requests=0, n_observations=0, n_new=0, errors=[],
+        run_id=db.latest_completed_run_id(conn), status="ok", n_requests=0,
+        n_observations=0, n_new=0, degraded=False, errors=[],
         plan=SimpleNamespace(describe=lambda: "routine")))
     monkeypatch.setattr(cli, "publish_due", lambda: None)
-    monkeypatch.setattr(cli.run_path, "decide", lambda c, k, force=False: cli.run_path.PathDecision(False, "x"))
+    monkeypatch.setattr(cli.run_path, "decide",
+                        lambda c, k, force=False, degraded=False: cli.run_path.PathDecision(False, "x"))
     cli._pipeline_steps(render=False, full=False, report=report)
     assert "Enrichment: nothing to ask (no new low prices or candidates)" in report
 
@@ -222,7 +278,7 @@ def test_upgrade_from_real_old_schemas_adds_the_enrichment_columns(ctx, fixture,
     old.commit()
     old.close()
     conn = pipeline.open_db(ctx)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 23
     fresh = db.connect(ctx.root / "fresh.db")
     db.init(fresh)
     assert _observation_columns(conn) == _observation_columns(fresh)
@@ -273,6 +329,9 @@ def test_upgrade_to_v22_says_the_airlines_own_fares_have_no_checked_bag(ctx):
                         dedup_key) VALUES (?, 3, 3, ?, 'LIS', 'LON', '2026-11-06', '2026-11-09', 3, 58,
                         'EUR', '2026-10-12T09:00:00+00:00', '2026-10-12T09:00:00+00:00', ?)""",
                      (n, source, str(n)))
+    conn.execute("ALTER TABLE deals DROP COLUMN checked_observation_id")
+    conn.execute("ALTER TABLE deals DROP COLUMN confirmation_missing")
+    conn.execute("ALTER TABLE posting_queue DROP COLUMN quoted_fares")
     conn.execute("PRAGMA user_version = 21")
     conn.commit()
     db.init(conn)

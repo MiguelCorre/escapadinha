@@ -104,7 +104,7 @@ def _slides(ctx: Context, rendered: _Rendered, deal: Deal, store_keys: list[str]
     by_stem = {Path(k).stem: k for k in store_keys}
     base = ctx.config.site.base_url
     public = is_public(deal)
-    return [{"url": f"{base}/img/{promo_image_dir(deal.id)}/{stem}.webp" if public else None,
+    return [{"url": f"{base}/img/{promo_image_dir(deal)}/{stem}.webp" if public else None,
              "key": by_stem.get(stem)}
             for stem in sorted(rendered.stems(deal) | set(by_stem))]
 
@@ -143,7 +143,7 @@ def _page_path(ctx: Context, conn: sqlite3.Connection, deal: Deal, origin_city: 
 
 def _deal(ctx: Context, conn: sqlite3.Connection, rendered: _Rendered, deal: Deal,
           obs: Observation, store_keys: list[str],
-          marks: dict[tuple[str, str | None], outcomes.Horizon]) -> dict:
+          marks: dict[tuple[str, str | None], outcomes.Horizon], now: datetime) -> dict:
     route = pipeline.route_for(ctx, conn, obs.route_key)
     view = build_deal_view(deal, obs, origin_city=ctx.config.origin_name(obs.origin),
                            destination_city=route.city_pt, photo=PhotoCredit.from_photo(None, None))
@@ -177,7 +177,7 @@ def _deal(ctx: Context, conn: sqlite3.Connection, rendered: _Rendered, deal: Dea
         "also_seen": [{"source": a.source, "label": seller_label(a), "price_eur": a.price,
                        "observation_id": a.id, "gate": a.gate,
                        "seen_at": db.utc_iso(a.last_seen_at or a.fetched_at)}
-                      for a in pipeline.also_seen(conn, obs)],
+                      for a in pipeline.also_seen(conn, obs, now)],
         "with_baggage": obs.with_baggage,
         "baggage": view.baggage_line,
         "rule": deal.rule,
@@ -212,6 +212,8 @@ def _deal(ctx: Context, conn: sqlite3.Connection, rendered: _Rendered, deal: Dea
             "expired_reason": deal.expired_reason,
             "source": obs.source,                # D47: the Function checks Aviasales deals only
             "query": pipeline.live_check_query(ctx, obs, route.rules),
+            "arrival_iata": obs.destination_airport,
+            "airline_code": obs.airline,
             "rules": {**route.rules.to_json(),
                       "max_offer_age_days": ctx.config.detector.max_offer_age_days},
             # D53: a risen price holds within the tolerance while still a promotion against the
@@ -254,7 +256,7 @@ def build(ctx: Context, conn: sqlite3.Connection, now: datetime) -> dict:
         "generated_at": db.utc_iso(now),
         "site_base_url": ctx.config.site.base_url,
         "review_rules": {"approve_max_age_hours": ctx.config.review.approve_max_age_hours},
-        **{tab: [_deal(ctx, conn, rendered, d, o, store_keys.get(d.id, []), marks)
+        **{tab: [_deal(ctx, conn, rendered, d, o, store_keys.get(d.id, []), marks, now)
                  for d, o in pairs]
            for tab, pairs in tabs.items()},
         "pending_events": [e.to_json() for e in review_events.pending(ctx.object_store, conn)],

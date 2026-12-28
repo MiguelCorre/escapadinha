@@ -98,6 +98,8 @@ def _collect():
                   f"{summary.n_requests} requests · {summary.n_observations} offers "
                   f"({summary.n_new} new, {summary.n_repeated} seen before) · "
                   f"archive {summary.archive_key or '[red]missing[/]'}")
+    if summary.reactivated:
+        console.print(f"  Reactivated from domestic fares: {', '.join(summary.reactivated)}")
     for err in summary.errors:
         console.print(f"  [red]✗[/] {err}")
     dormant = pipeline.run_dormancy(ctx, conn, summary)
@@ -1122,13 +1124,14 @@ def _rerender_stale() -> str | None:
             f"(deals {', '.join(str(d.id) for _, d in again)})")
 
 
-def _render(report: list[str]) -> bool:
+def _render(report: list[str], *, new_deals: bool = True) -> bool:
     """The full path's render of the new deals, then of the site's deals whose slides show
     another price than their page (D66). A render that raised (no browser on the runner, D64)
     is one red line in the report and False: the deals stay unrendered (so not approved and not
     public) or keep their old slides, and the site is still exported, built and deployed."""
     try:
-        render_deals()
+        if new_deals:
+            render_deals()
         again = _rerender_stale()
         if again:
             console.print(again)
@@ -1150,29 +1153,36 @@ def _pipeline_steps(render: bool, full: bool, report: list[str]) -> None:
                   f"{summary.n_observations} offers ({summary.n_new} new)"
                   + (f", {len(summary.errors)} failed" if summary.errors else ""))
     _warn_if_daily_pass_missed(report)
-    if summary.status == "failed":           # every request failed: the run fails (exit 1)
-        raise typer.Exit(1)
+    degraded = summary.degraded
+    if degraded:
+        report.append("Cache unavailable or interrupted: checking expiry and airline prices only")
     report.append(_airlines())               # the airlines' own fares (D47): never fails the run
     report.append(_probe_import())           # the PC probe's results (D48): never fails the run
     recheck_cmd()
-    detect()
+    # Even during a complete outage an airline can return real prices. The failed
+    # run id is a lower bound, never evidence, including on the very first run.
+    detect(run_id=summary.run_id)
     report.append(_probe_wanted())           # what the PC probe searches next (D48): never fails the run
-    report.append(_enrich())                 # baggage and agency (D43): never fails the run
-    report.append(_special_offers())         # Aviasales' second opinion (D46): never fails the run
-    publish_due()                            # every run: posting never waits for a full path (D32)
+    if not degraded:
+        report.append(_enrich())             # baggage and agency (D43): never fails the run
+        report.append(_special_offers())     # Aviasales' second opinion (D46): never fails the run
+        publish_due()                        # no dependency on the site's full path (D32)
     ctx, conn = _ctx()
-    decision = run_path.decide(ctx, conn, force=full)
+    decision = run_path.decide(ctx, conn, force=full, degraded=degraded)
     console.print(f"Path: {decision.name} ({decision.reason})")
     report.append(f"Path: {decision.name} ({decision.reason})")
     if not decision.full:
+        if degraded:
+            raise typer.Exit(1)
         return
     until = node.deadline()                  # one budget for the full path's Node commands (D35)
     uploaded = pipeline.mirror_local_files(ctx, conn)     # what a runner lacks (D25)
     if uploaded:
         console.print(f"{len(uploaded)} local files uploaded to the object store.")
-    rendered = not render or _render(report)     # a failed render never stops the site (D64)
-    report.extend(_auto_approve())           # D46: what passes the rules goes live in this deploy
-    export = _export_site_data(None, new_links=True)   # → web/src/data (site.data_dir)
+    rendered = not render or _render(report, new_deals=not degraded)
+    if not degraded:
+        report.extend(_auto_approve())       # D46: what passes the rules goes live in this deploy
+    export = _export_site_data(None, new_links=not degraded)
     if _site_build(until).installed:             # the Astro site → web/dist (D35)
         _github_output("npm_ci", "true")         # the workflow saves npm's cache (D35)
     if _site_configured(ctx):
@@ -1181,7 +1191,9 @@ def _pipeline_steps(render: bool, full: bool, report: list[str]) -> None:
         console.print("[dim]Site not deployed: Cloudflare keys not set in .env[/]")
     if not rendered:                         # the run fails and records no full path: the next
         raise typer.Exit(1)                  # run takes it again and renders (D64)
-    run_path.record_full_path(ctx, conn, export)   # what was exported, built and deployed
+    run_path.record_full_path(ctx, conn, export, degraded=degraded)
+    if degraded:                            # still a failed job, after the safety update
+        raise typer.Exit(1)
 
 
 def _duration(seconds: float) -> str:

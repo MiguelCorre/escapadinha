@@ -99,7 +99,8 @@ def deal_json(ctx: Context, conn: sqlite3.Connection, deal: Deal, obs: Observati
         # D47: the source the price (and the link) comes from, and other sources' newest price
         # of the same trip, in pt-PT, for the "Também visto" row.
         "source_label": view.source_label,
-        "also_seen_pt": [f"{seller_label(a)} {pt.eur(a.price)}" for a in pipeline.also_seen(conn, obs)],
+        "also_seen_pt": [f"{seller_label(a)} {pt.eur(a.price)}"
+                         for a in pipeline.also_seen(conn, obs, db.utcnow())],
         "rule": deal.rule,
         "discount_pct": view.discount_pct,
         "typical_low": None if deal.baseline_median is None else pt.eur(deal.baseline_median),

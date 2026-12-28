@@ -115,15 +115,20 @@ def public_deal_rows(conn: sqlite3.Connection) -> list[tuple[Deal, Observation]]
             if is_public(deal)]
 
 
-def promo_image_dir(deal_id: int) -> str:
-    """Folder of a promotion's images on the site, under /img/ (slide_NN.webp, thumb, og)."""
-    return f"promos/{deal_id}"
+def promo_image_dir(deal: Deal) -> str:
+    """Keep the original share URL. A reprice gets a distinct folder so a
+    successful HEAD on yesterday's slides cannot authorise today's post."""
+    base = f"promos/{deal.id}"
+    if deal.rendered_observation_id and deal.rendered_observation_id != deal.observation_id:
+        return f"{base}/obs-{deal.rendered_observation_id}"
+    return base
 
 
 def destination_image_paths(slug: str) -> dict[str, str]:
     """Site paths of a destination's photo (D79), at its hub's slug: `large` (cards, hubs, route
-    and promotion pages) and `small` (the thumbnail of a list's row)."""
-    return {"large": f"/img/destinos/{slug}.webp", "small": f"/img/destinos/{slug}-mini.webp"}
+    and promotion pages), `wide` (mobile covers), `card` (compact cards) and `small` (rows)."""
+    return {"large": f"/img/destinos/{slug}.webp", "small": f"/img/destinos/{slug}-mini.webp",
+            "card": f"/img/destinos/{slug}-cartao.webp", "wide": f"/img/destinos/{slug}-capa.webp"}
 
 
 def deal_image_paths(ctx: Context, deal: Deal) -> tuple[list[str], str | None, str | None] | None:
@@ -133,7 +138,7 @@ def deal_image_paths(ctx: Context, deal: Deal) -> tuple[list[str], str | None, s
     names = pipeline.deal_slide_names(ctx, deal)
     if not names:
         return None
-    base = f"/img/{promo_image_dir(deal.id)}"
+    base = f"/img/{promo_image_dir(deal)}"
     slides = [f"{base}/{name.removesuffix('.png')}.webp" for name in names]
     cover = "slide_01.png" in names
     return slides, f"{base}/thumb.webp" if cover else None, f"{base}/og.jpg" if cover else None
@@ -143,7 +148,7 @@ def deal_jpeg_paths(ctx: Context, deal: Deal) -> list[str]:
     """Site paths of a rendered deal's JPEG slides (`/img/promos/<id>/slide_NN.jpg`), in slide
     order, [] before rendering: the carousel and story images the Instagram publisher hands to
     Meta, which takes JPEG only (D36). Not in the contract: no page shows them."""
-    base = f"/img/{promo_image_dir(deal.id)}"
+    base = f"/img/{promo_image_dir(deal)}"
     return [f"{base}/{name.removesuffix('.png')}.jpg"
             for name in pipeline.deal_slide_names(ctx, deal)]
 

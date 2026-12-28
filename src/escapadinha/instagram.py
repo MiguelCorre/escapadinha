@@ -190,16 +190,21 @@ class InstagramPublisher:
     def _carousel(self, message: Message) -> str:
         post = message.post
         caption = post.caption or message.text      # the first attempt's, whatever renders now
-        if post.caption is None:
-            self.save(post.id, caption=caption)
         urls = self._live_images(message.deal, post)
         self._check_quota(QUOTA_CAROUSEL)
+        if post.caption is None:
+            self.save(post.id, caption=caption, quoted_fares=message.quoted_fares)
         found = self._already_posted(caption)
         if found:
             self.log(f"Instagram: o carrossel do deal {post.deal_id} já estava publicado "
                      f"({found}): não volta a ser publicado.")
             self.save(post.id, media_id=found, container_id=None)
             return found
+        # First reconcile a possibly successful publish above. Never create or
+        # finish a container with a saved caption for another set of fares.
+        if post.caption is not None and not message.original_fares_valid:
+            raise PublishCancel("As tarifas da legenda mudaram desde a primeira tentativa. "
+                                "Confirma a publicação no Instagram antes de voltar a publicar.")
         container, published = self._reuse(post.container_id)
         if published:                           # out, but not among the latest posts
             raise PublishCancel(

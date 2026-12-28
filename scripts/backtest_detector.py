@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             args.json.write_text(json.dumps(data, ensure_ascii=False, indent=1), "utf-8")
         return 0
-    all_runs = backtest.completed_runs(conn)
+    all_runs = backtest.cycles(conn, months_ahead=ctx.config.collector.months_ahead)
     ids = tuple(int(x) for x in args.runs.split("-")) if args.runs else None
     runs = backtest.select_runs(all_runs, ids=ids, days=args.days)
     if not runs:

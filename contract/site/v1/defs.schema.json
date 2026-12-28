@@ -76,13 +76,17 @@
         "source": {"type": "string"},
         "source_url": {"type": "string", "pattern": "^https://"},
         "license": {"type": "string"},
+        "focus_y": {"type": "integer", "minimum": 0, "maximum": 100,
+                    "description": "Vertical crop position for this photograph in percent, centred when absent."},
         "images": {
           "type": "object",
-          "description": "The photo on the site, written by the build from `file` (D79): `large` 720 x 900, `small` 192 x 192, both centre crops. The pages that show it large name the photographer. Added within v1: an older export may lack it (no photo then).",
+          "description": "Build derivatives of the same credited photo. Large is 720 x 900, small is a square 192 x 192 crop. Optional card is 360 x 450 for compact layouts and wide is a 720 x 360 mobile cover with the same focus as the large image.",
           "additionalProperties": false,
           "required": ["large", "small"],
           "properties": {
             "large": {"type": "string", "pattern": "^/img/destinos/[a-z0-9-]+\\.webp$"},
+            "card": {"type": "string", "pattern": "^/img/destinos/[a-z0-9-]+-cartao\\.webp$"},
+            "wide": {"type": "string", "pattern": "^/img/destinos/[a-z0-9-]+-capa\\.webp$"},
             "small": {"type": "string", "pattern": "^/img/destinos/[a-z0-9-]+-mini\\.webp$"}
           }
         }

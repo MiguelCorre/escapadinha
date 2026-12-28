@@ -72,6 +72,11 @@ def test_rotation_wraps_around_and_skips_tasks_already_asked_for_promotions():
     # skipped), then the second
     assert shown(got.tasks) == [("LIS", ("STN",), NOV), ("OPO", ("BVA",), NOV), ("LIS", ("BGY",), NOV)]
     assert got.cursor == 2
+    assert got.attempted(1).cursor == 3   # only a priority month
+    assert got.attempted(2).cursor == 0
+    assert got.attempted(2, cut_short=True).cursor == 0  # one unfinishable group cannot lock rotation
+    assert got.attempted(3, cut_short=True).cursor == 0
+    assert got.attempted(3) == got
 
 
 def test_unknown_trips_and_empty_inputs_are_harmless():
@@ -83,3 +88,61 @@ def test_unknown_trips_and_empty_inputs_are_harmless():
     empty = hotlist.plan([], months=(NOV,), deal_trips=[], cursor=5, limit=10, size=24)
     assert empty.tasks == () and empty.cursor == 0
     assert empty.describe() == "0 of 0 tasks in rotation (0 pair-months)"
+
+def test_published_drops_have_a_share_of_the_remaining_budget_after_open_promotions():
+    known = hotlist.pairs(ROUTES, SEEN)
+    months = (NOV, DEC, JAN)
+    open_trip = ("LIS", "MIL", "MXP", JAN)
+    first, second = ("OPO", "PAR", "BVA", JAN), ("LIS", "MIL", "BGY", DEC)
+    drops = [open_trip, ("LIS", "LON", None, JAN), (*first[:3], date(2028, 1, 1)),
+             first, first, second]
+
+    def plan(limit):
+        return hotlist.plan(known, months=months, deal_trips=[open_trip], drop_trips=drops,
+                            cursor=0, size=1, limit=limit)
+
+    result = plan(6)
+    assert (result.n_deal_tasks, result.n_drop_tasks) == (1, 1)
+    assert len(set(result.tasks)) == len(result.tasks) == 6
+    assert shown(result.tasks)[:2] == [("LIS", ("MXP",), JAN), ("OPO", ("BVA",), JAN)]
+    assert result.cursor == 4
+    assert "1 for published drops" in result.describe()
+    assert result.attempted(1).n_drop_tasks == 0
+    assert result.attempted(2).cursor == 0
+    assert result.attempted(4, cut_short=True).cursor == 1
+    assert plan(5).n_drop_tasks == 0
+    assert plan(11).n_drop_tasks == 2
+
+
+def test_a_recent_group_can_be_skipped_but_never_an_open_promotion():
+    known = hotlist.pairs(ROUTES, SEEN)
+    first = ("LIS", "LON", "STN", NOV)
+
+    def already_done(group, month):
+        return "STN" in group.airports and month == NOV
+
+    def plan(deals, limit):
+        return hotlist.plan(known, months=(NOV, DEC, JAN), deal_trips=deals, cursor=0,
+                            size=2, limit=limit, just_answered=already_done)
+
+    assert shown(plan([], 3).tasks)[0] == ("LIS", ("STN", "BGY"), DEC)
+    assert plan([], 3).attempted(1).cursor == 2
+    assert shown(plan([first], 3).tasks)[0] == ("LIS", ("STN", "BGY"), NOV)
+    assert plan([first], 3).n_deal_tasks == 1
+    assert len(plan([], 9).tasks) == 9  # no throughput loss in a small rotation
+
+
+def test_an_endless_supply_of_drops_cannot_starve_the_rotation():
+    known = hotlist.pairs(ROUTES, SEEN)
+    months = (NOV, DEC, JAN)
+    trips = [(*p.key, month) for p in known for month in months]
+    asked = set()
+    cursor = 0
+    for _ in range(3):
+        plan = hotlist.plan(known, months=months, deal_trips=[], drop_trips=trips,
+                            cursor=cursor, size=1, limit=5)
+        assert plan.n_drop_tasks == 1
+        assert len(plan.tasks) == len(set(plan.tasks)) == 5
+        asked.update((*g.pairs[0].key, month) for g, month in plan.tasks)
+        cursor = plan.cursor
+    assert asked == set(trips)

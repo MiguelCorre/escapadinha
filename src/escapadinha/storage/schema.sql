@@ -93,7 +93,10 @@ CREATE TABLE IF NOT EXISTS deals (
     expired_at      TEXT,
     expired_kind    TEXT CHECK (expired_kind IN ('gone', 'superseded', 'rules', 'contradicted')),
     -- D66, v21: the observation the rendered slides show the price of (NULL: observation_id).
-    rendered_observation_id INTEGER REFERENCES price_observations(id)
+    rendered_observation_id INTEGER REFERENCES price_observations(id),
+    checked_observation_id INTEGER REFERENCES price_observations(id),
+    -- D91: the deadline passed without a new answer. Never infer this from prose.
+    confirmation_missing INTEGER NOT NULL DEFAULT 0
 );
 
 -- D53: one promotion per route at a time: the group of deals (dates) one page, one review card
@@ -197,6 +200,7 @@ CREATE TABLE IF NOT EXISTS posting_queue (
     -- Telegram publisher (D38, v12): the channel message's id (its link is result_url).
     message_id         TEXT,
     promotion_id       INTEGER REFERENCES promotions(id),  -- D53: the promotion the post is for
+    quoted_fares       TEXT,                 -- D90: JSON pairs of deal and observation ids
     UNIQUE (deal_id, channel)
 );
 

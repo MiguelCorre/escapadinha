@@ -30,7 +30,7 @@
 </div>
 <div class="spacer"></div>
 <div class="foot">
-  <p class="small">{% if v.found_on %}Encontrado por um viajante a <b>{{ v.found_on }}</b> via {{ v.source_label }}. Verificado por nós a <b>{{ v.checked_at }}</b> (hora de Lisboa).{% else %}Verificado por nós a <b>{{ v.checked_at }}</b> (hora de Lisboa) via {{ v.source_label }}.{% endif %} Preços sujeitos a alterações e disponibilidade.</p>
+  <p class="small">{% if v.own_fare %}Tarifa publicada pela {{ v.source_label }}. Vimos este preço a <b>{{ v.checked_at }}</b> (hora de Lisboa).{% elif v.found_on %}Encontrado por um viajante a <b>{{ v.found_on }}</b> via {{ v.source_label }}. Verificado por nós a <b>{{ v.checked_at }}</b> (hora de Lisboa).{% else %}Verificado por nós a <b>{{ v.checked_at }}</b> (hora de Lisboa) via {{ v.source_label }}.{% endif %} Preços sujeitos a alterações e disponibilidade.</p>
   {{ ui.dots(slide_no, total_slides) }}
 </div>
 {% endblock %}

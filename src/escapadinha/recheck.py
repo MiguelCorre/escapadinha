@@ -15,15 +15,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Protocol, TypeVar
 
 from escapadinha import i18n_pt as pt
 from escapadinha.collector import travelpayouts
 from escapadinha.config import DetectorConfig, ProbeExpiryConfig
-from escapadinha.detector import DIRECT, EPS, Baseline, eligible, evaluate, is_fresh
-from escapadinha.models import Observation, RouteRules
+from escapadinha.detector import DIRECT, EPS, Baseline, day_key, eligible, evaluate, is_fresh
+from escapadinha.models import Deal, Observation, RouteRules
 from escapadinha.presentation import source_label
+
+NO_MATCH = "a fonte já não mostra esta tarifa nas mesmas condições"
 
 
 @dataclass(frozen=True)
@@ -32,6 +34,60 @@ class Recheck:
     latest_price: float | None
     reason: str
     kind: str | None = None     # an invalid verdict's `outcomes.EXPIRY_KINDS` (#77); None: valid
+    observation_id: int | None = None  # exact quote, even when the previous price repeats
+
+
+def unchecked_expiry(deal: Deal, obs: Observation, cfg: DetectorConfig,
+                     now: datetime) -> tuple[datetime, str] | None:
+    """A missing answer cannot extend a promotion, even on a standalone site export.
+
+    An approval requires a live check. A later social post does not. Use the actual
+    deadline so repeatedly building a stale snapshot cannot extend the archive either.
+    """
+    checked = max(t for t in (deal.detected_at, deal.reviewed_at, deal.last_checked_at) if t)
+    deadline = checked + timedelta(hours=cfg.max_unchecked_hours)
+    departure = datetime.combine(obs.departure_date, time.min, tzinfo=pt.LISBON)
+    if departure <= now:
+        return min(departure, deadline), "a data de partida já chegou"
+    if deadline <= now:
+        return deadline, f"sem confirmação da fonte há {cfg.max_unchecked_hours} h"
+    return None
+
+
+def scheduled_recheck(deal: Deal, obs: Observation, offers: list[Observation],
+                      cfg: DetectorConfig, rules: RouteRules, now: datetime,
+                      confirmed_at: datetime | None) -> tuple[Recheck, datetime, bool] | None:
+    """Return a verdict, its effective time and whether the confirmation timed out.
+
+    An absent answer gives no new check time. A run can finish shortly after
+    the pipeline's shared clock, so never record a sighting in its future.
+    """
+    if obs.departure_date <= now.astimezone(pt.LISBON).date() or not rules.allows(obs):
+        return recheck(obs, [], cfg, now, rules=rules), now, False
+    if confirmed_at is not None and now - confirmed_at < timedelta(hours=cfg.max_unchecked_hours):
+        result = recheck(obs, offers, cfg, now, rules=rules, typical_low=deal.baseline_median)
+        return result, min(now, confirmed_at), False
+    if expired := unchecked_expiry(deal, obs, cfg, now):
+        at, reason = expired
+        return Recheck(False, None, reason, "rules"), at, True
+    return None
+
+
+def comparison_quotes(obs: Observation, offers: Iterable[Observation], now: datetime) -> list[Observation]:
+    """Recent sightings at the same landing, displayed separately from the available fare."""
+    others = [o for o in offers if o.source != obs.source and o.currency.upper() == "EUR"
+              and now - timedelta(days=1) <= (o.last_seen_at or o.fetched_at) <= now
+              and (not o.found_date or now.date() - timedelta(days=1) <= o.found_date <= now.date())
+              and (not obs.destination_airport or o.destination_airport == obs.destination_airport)]
+    return sorted(others, key=lambda o: (o.price, o.source, o.gate or ""))
+
+
+def rise_reason(price: float, typical_low: float | None = None) -> str:
+    """Only these two amounts have public evidence on an expired promotion."""
+    reason = f"o preço subiu para {pt.eur(price)}"
+    if typical_low is not None:
+        reason += f" e já não é promoção face ao preço habitual ({pt.eur(typical_low)})"
+    return reason
 
 
 def recheck(deal_obs: Observation, latest: list[Observation], cfg: DetectorConfig,
@@ -44,29 +100,44 @@ def recheck(deal_obs: Observation, latest: list[Observation], cfg: DetectorConfi
     low), still a promotion against it (`threshold` and `min_saving_eur`); the pages then show
     the latest price on its own observation. The review Function ports this rule
     (`live-check.ts`), the shared cases keep both sides equal."""
+    if deal_obs.departure_date <= now.astimezone(pt.LISBON).date():
+        return Recheck(False, None, "a data de partida já chegou", "rules")
     if not rules.allows(deal_obs):
         return Recheck(False, None, _rule_broken(deal_obs, rules), "rules")
     same_trip = [o for o in eligible(latest, rules)
-                 if o.departure_date == deal_obs.departure_date
+                 if o.source == deal_obs.source and o.route_key == deal_obs.route_key
+                 and (not deal_obs.origin_airport or o.origin_airport == deal_obs.origin_airport)
+                 and (deal_obs.transfers is None or o.transfers == deal_obs.transfers)
+                 and (deal_obs.return_transfers is None or o.return_transfers == deal_obs.return_transfers)
+                 and (not deal_obs.airline or o.airline == deal_obs.airline)
+                 and (not deal_obs.destination_airport
+                      or o.destination_airport == deal_obs.destination_airport)
+                 and (deal_obs.with_baggage is None or o.with_baggage is None
+                      or o.with_baggage == deal_obs.with_baggage)
+                 and o.departure_date == deal_obs.departure_date
                  and o.return_date == deal_obs.return_date]
     if not same_trip:
-        return Recheck(False, None, "a viagem já não aparece nos preços mais recentes", "gone")
-    best = min(same_trip, key=lambda o: o.price)
+        return Recheck(False, None, NO_MATCH, "gone")
+    # The cache can include older copies of the same journey. Never let a
+    # stale cheaper copy hide a still valid fare.
+    fresh = [o for o in same_trip if is_fresh(o, cfg, now)]
+    best = min(fresh or same_trip, key=lambda o: o.price)
+    if day_key(best) > now.date():
+        return Recheck(False, None, "a data de observação é futura", "rules")
     rose = best.price > deal_obs.price + EPS
     if best.price > deal_obs.price * (1 + cfg.recheck_tolerance_pct) + tolerance_eur + EPS:
-        return Recheck(False, best.price, f"o preço subiu para {pt.eur(best.price)}", "gone")
+        return Recheck(False, best.price, rise_reason(best.price), "gone", best.id)
     if rose and typical_low is not None and not still_promotion(best.price, typical_low, cfg):
-        return Recheck(False, best.price,
-                       f"o preço subiu para {pt.eur(best.price)} e já não é promoção face ao "
-                       f"preço habitual ({pt.eur(typical_low)})", "gone")
+        return Recheck(False, best.price, rise_reason(best.price, typical_low), "gone", best.id)
     if not is_fresh(best, cfg, now):
         return Recheck(False, best.price,
-                       f"o preço foi visto pela última vez a {best.found_date:%d/%m}, há mais "
-                       f"de {cfg.max_offer_age_days} dias", "gone")
+                       f"o preço foi visto pela última vez a {day_key(best):%d/%m}, há mais "
+                       f"de {cfg.max_offer_age_days} dias", "gone", best.id)
     if rose:
         return Recheck(True, best.price, f"subiu para {pt.eur(best.price)}, dentro da tolerância "
-                                         f"de {round(cfg.recheck_tolerance_pct * 100)}%")
-    return Recheck(True, best.price, f"continua a {pt.eur(best.price)}")
+                                         f"de {round(cfg.recheck_tolerance_pct * 100)}%",
+                       observation_id=best.id)
+    return Recheck(True, best.price, f"continua a {pt.eur(best.price)}", observation_id=best.id)
 
 
 def still_promotion(price: float, typical_low: float, cfg: DetectorConfig) -> bool:

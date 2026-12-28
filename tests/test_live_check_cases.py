@@ -37,14 +37,15 @@ def run(case: dict):
                                    if "transfers" in deal else TRANSFERS[deal["direct"]])
     deal_obs = Observation(
         source="travelpayouts", origin=deal["origin"], destination=deal["destination"],
-        origin_airport=None, destination_airport=None,
+        origin_airport=deal["origin"], destination_airport=deal.get("arrival_iata"),
         departure_date=date.fromisoformat(deal["departure_date"]),
         return_date=date.fromisoformat(deal["return_date"]), price=float(deal["price_eur"]),
-        currency="EUR", airline=None, flight_number=None, transfers=transfers,
+        currency="EUR", airline=deal.get("airline_code"), flight_number=None, transfers=transfers,
         return_transfers=return_transfers, deep_link=None, fetched_at=now)
     # What pipeline.price_now does: parse the route-month with the route's nights range...
     latest = parse_response(payload, origin=deal["origin"], destination=deal["destination"],
-                            fetched_at=now, min_nights=r["min_nights"], max_nights=r["max_nights"])
+                            fetched_at=now, min_nights=r["min_nights"], max_nights=r["max_nights"],
+                            month=deal_obs.departure_date)
     # ...and apply the recheck rule (D53: the tolerance and the promotion rule when the case has
     # them, else tolerance 0 as an older snapshot).
     cfg = DetectorConfig(max_offer_age_days=r["max_offer_age_days"],
@@ -72,14 +73,17 @@ def test_provider_failures_read_as_the_shared_pt_reasons(case):
     if case.get("network_error"):
         respx.get(API_URL).mock(side_effect=httpx.ConnectError("network down"))
     elif "http_status" in case:
-        respx.get(API_URL).mock(return_value=httpx.Response(case["http_status"], text=case["body"]))
+        headers = {"Retry-After": case["retry_after"]} if "retry_after" in case else {}
+        respx.get(API_URL).mock(return_value=httpx.Response(case["http_status"], text=case["body"],
+                                                            headers=headers))
     elif "payload" in case:
         respx.get(API_URL).mock(return_value=httpx.Response(200, json=case["payload"]))
     with pytest.raises(Exception) as exc:
         source = TravelpayoutsSource(case.get("token", "tp-token"), currency="eur", limit=1000,
                                      sleep=lambda _: None)
         source.fetch("LIS", "LON", date(2026, 11, 1), rules=RouteRules())
-    assert pipeline.check_failure(exc.value) == case["expected"]
+    now = datetime.fromisoformat(CASES["defaults"]["now"])
+    assert pipeline.check_failure(exc.value, now) == case["expected"]
 
 
 QUERIES = CASES["queries"]

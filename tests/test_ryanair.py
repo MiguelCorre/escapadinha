@@ -142,6 +142,7 @@ def landing_at(airport):
     """The fixture's first fare, landing at another airport."""
     fare = json.loads(json.dumps(FIXTURE["fares"][0]))
     fare["outbound"]["arrivalAirport"]["iataCode"] = airport
+    fare["inbound"]["departureAirport"]["iataCode"] = airport
     return fare
 
 

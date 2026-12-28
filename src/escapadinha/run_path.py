@@ -21,8 +21,8 @@ the `meta` table at the end of every successful full path:
 
 A failed full path records nothing, so the next run takes the full path again.
 
-Throttle (D46): a live promotion's "verificado a" moves on every run's recheck, so with one on
-the site the site data changes every 30 minutes. When the site data is the only component that
+Throttle (D46): the last completed collection sets the stale-price notice's clock, and a live
+promotion's "verificado a" moves on a recheck. When the site data is the only component that
 changed, the full path waits until `site.refresh_min_gap_minutes` have passed since the last one
 (the time is recorded with the fingerprint); every other change rebuilds at once.
 """
@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import escapadinha
-from escapadinha import i18n_pt, routes, site_data
+from escapadinha import i18n_pt, price_drops, routes, site_data
 from escapadinha.config import Context
 from escapadinha.storage import db
 from escapadinha.website import node
@@ -109,6 +109,22 @@ def site_data_digest(ctx: Context, conn: sqlite3.Connection, now: datetime) -> s
     return site_data.shown_digest(site_data.build_export(ctx, conn, now, new_links=False))
 
 
+def _live_terms(export: site_data.Export) -> list[tuple]:
+    """Rebuild immediately if a publicly bookable promotion changed price or terms.
+
+    A new check of the same ticket can have different timestamps, observation and
+    image ids. Those alone remain subject to the normal site-data throttle.
+    """
+    terms = []
+    for row in export.files["promotions.json"]["promotions"]:
+        if row["live"]:
+            offer = row["latest"] or row["offer"]
+            terms.append((row["id"], row["booking_link"], offer["price"], offer["airline"],
+                          offer["arrival_airport"], offer["transfers"], offer["return_transfers"],
+                          offer["departure"], offer["return"], offer.get("times"), offer["baggage"]))
+    return sorted(terms)
+
+
 def fingerprint(ctx: Context, conn: sqlite3.Connection, now: datetime | None = None, *,
                 export: site_data.Export | None = None) -> dict[str, str]:
     """The components now, or, with `export`, as of that export (its data and its day)."""
@@ -116,10 +132,11 @@ def fingerprint(ctx: Context, conn: sqlite3.Connection, now: datetime | None = N
         now = export.generated_at
     now = now or db.utcnow()
     all_routes = routes.all_routes(conn, ctx.config.routes)
+    if export is None:
+        export = site_data.build_export(ctx, conn, now, new_links=False)
     return {
-        "promotions": _digest(db.deal_states(conn)),
-        "site_data": (site_data.shown_digest(export) if export is not None
-                      else site_data_digest(ctx, conn, now)),
+        "promotions": _digest((db.deal_states(conn), _live_terms(export))),
+        "site_data": site_data.shown_digest(export),
         "routes": _digest(sorted((r.key, r.status, r.city_pt) for r in all_routes)),
         "day": now.astimezone(i18n_pt.LISBON).date().isoformat(),
         "code": _files_digest(_code_files(ctx)),
@@ -127,14 +144,17 @@ def fingerprint(ctx: Context, conn: sqlite3.Connection, now: datetime | None = N
 
 
 def decide(ctx: Context, conn: sqlite3.Connection, *, force: bool = False,
-           now: datetime | None = None) -> PathDecision:
+           now: datetime | None = None, degraded: bool = False) -> PathDecision:
     """Full path when forced, on the first run, or when a component changed."""
     if force:
         return PathDecision(True, "forced with --full")
     stored = db.get_meta(conn, FINGERPRINT)
     if stored is None:
         return PathDecision(True, "first full path")
-    before, current = json.loads(stored), fingerprint(ctx, conn, now)
+    before = json.loads(stored)
+    if before.get("degraded") and not degraded:
+        return PathDecision(True, "cache collection recovered")
+    current = fingerprint(ctx, conn, now)
     changed = [LABELS[k] for k in current if before.get(k) != current[k]]
     if changed == [LABELS["site_data"]]:
         gap = timedelta(minutes=ctx.config.site.refresh_min_gap_minutes)
@@ -158,10 +178,20 @@ def last_full_path(conn: sqlite3.Connection) -> datetime | None:
 
 
 def record_full_path(ctx: Context, conn: sqlite3.Connection, export: site_data.Export,
-                     now: datetime | None = None) -> None:
+                     now: datetime | None = None, *, degraded: bool = False) -> None:
     """After a successful full path: what the published outputs now reflect, and when. `export`
     is the site data that was written and built (and deployed): its digest and its day are
     recorded, not the database's state at a later moment (an offer that went stale, or a new
     Lisbon day, between the export and now must still take the next run's full path)."""
-    db.set_meta(conn, FINGERPRINT, json.dumps(fingerprint(ctx, conn, export=export)))
+    state = fingerprint(ctx, conn, export=export)
+    if degraded:
+        # This build withdrew stale fares, but did not approve, render new deals
+        # or convert links. Finish that work on the first healthy pass.
+        state["degraded"] = "1"
+    db.set_meta(conn, FINGERPRINT, json.dumps(state))
     db.set_meta(conn, FULL_PATH_AT, db.utc_iso(now or db.utcnow()))
+    # Never advance this list on a speculative export or a failed deployment.
+    # An empty publication also invalidates the previous set of targets.
+    checks = sorted((drop["seen_at"], drop["current"]["obs"])
+                    for row in export.files["routes.json"]["routes"] if (drop := row.get("drop")))
+    db.set_meta(conn, price_drops.PUBLISHED, json.dumps({"checks": checks}))

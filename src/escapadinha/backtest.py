@@ -8,11 +8,18 @@ them was trusted. `detector.py` and `recheck.py` stay the judges: this module on
 what the database held at each run, so thresholds are measured choices as the history grows
 (`scripts/backtest_detector.py`, report `docs/research/2026-10-18-detector-backtest.md`).
 
-Approximation (the data-reliability research's, D40): offers are stored once (D18), so "the
-offers present at run r" are the rows with `run_id <= r <= last_run_id`, and the history known
-at run r the rows first seen at or before r. A fare that left the cache and came back counts as
-present in between; the run archives (archive.py) would settle that, at a cost the replay does
-not need yet.
+Approximation (D18): a row is treated as present between its first and last sighting.
+Match each source with its own run in the cycle. For a rotating airline, only include
+airport-months with evidence of a request in that cycle. A complete cache collection asked
+every near month, so a near month without rows is an empty answer (`Run.answered_before`).
+Other empty answers cannot be reconstructed from deduplicated rows and read as a silence.
+This is not a booking success rate.
+A cycle whose cache collection failed still checks the airline's fares and the time limit
+(D108). Simulated deals are rechecked on every replayed cycle, so a fare confirmed after a
+silence (D91), or another carrier after a fare that left (D109), can be a candidate again as
+in the pipeline. Rejections, published posts, enrichment, the re-evaluation of the queue
+(D40) and the probe's expiry (D65) are not simulated, and a row carries the baggage terms
+learned after the replayed cycle.
 
 The database is never written: the file is opened read-only, copied into memory and migrated
 there, so the real file keeps its schema version.
@@ -22,19 +29,21 @@ from __future__ import annotations
 
 import sqlite3
 import statistics
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from escapadinha import auto_review, detector, i18n_pt, outcomes, routes
+from escapadinha import auto_review, detector, i18n_pt, outcomes, probe, routes
 from escapadinha.collector import ryanair, travelpayouts
+from escapadinha.collector.plan import first_far_month
 from escapadinha.config import DetectorConfig, ProbeExpiryConfig, RoutesConfig
 from escapadinha.probe import google_flights as gf_engine
 from escapadinha.probe import kayak as kayak_engine
 from escapadinha.models import Observation, Route, RouteRules
-from escapadinha.recheck import (cheapest_per_search, contradicting, found_moment, newest_search,
+from escapadinha.recheck import (Recheck, cheapest_per_search, contradicting, found_moment, newest_search,
                                  recheck, rises_above)
 from escapadinha.storage import db
 
@@ -59,6 +68,13 @@ class RuleSet:
 class Run:
     id: int
     at: datetime            # when it started (UTC): the detector's `now` for that run
+    airlines: tuple[int, ...] = ()
+    cache: bool = True      # False: the cache collection failed, only the airline steps answered
+    answered_before: date | None = None   # the cache answered every departure month before this one
+
+    @property
+    def end(self) -> int:
+        return self.airlines[-1] if self.airlines else self.id
 
     @property
     def day(self) -> date:
@@ -93,6 +109,7 @@ class Candidate:
     typical_low_today: float | None = None
     discount_today: float | None = None
     holds_today: bool | None = None  # still `threshold` and `min_saving_eur` below it
+    returned: bool = False           # its dates were a candidate within `dedupe_days` before
 
     @property
     def nights(self) -> int:
@@ -123,6 +140,7 @@ class Replay:
             "candidates": len(cands),
             "candidates_per_day": len(cands) / self.days if self.days else 0.0,
             "routes": len({c.route for c in cands}),
+            "returned": sum(1 for c in cands if c.returned),
             "expired_24h": sum(1 for c in judged if c.expired_within_24h), "judged": len(judged),
             "new_lows": sum(1 for c in cands if c.new_low),
             "new_low_known": sum(1 for c in cands if c.new_low is not None),
@@ -150,11 +168,31 @@ def open_copy(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def cycles(conn: sqlite3.Connection, *, months_ahead: int = 0) -> list[Run]:
+    """Every finished cycle with its actual airline steps. A failed collection also starts one
+    (`cache` False), so its steps cannot leak into the previous cycle. A collection that never
+    finished took the rest of its cycle with it. `months_ahead` is the collector's: the months
+    every collection asks for, all answered when it lost no request (D42)."""
+    found: list[Run] = []
+    alive = False
+    for row in conn.execute("""SELECT id, started_at, scope, status, finished_at FROM fetch_runs
+                               WHERE scope IN ('full', 'airlines') ORDER BY id"""):
+        ok = row["status"] in ("ok", "partial") and row["finished_at"] is not None
+        if row["scope"] == "full":
+            alive = row["finished_at"] is not None
+            if alive:
+                run = Run(row["id"], datetime.fromisoformat(row["started_at"]), cache=ok)
+                if months_ahead and row["status"] == "ok":
+                    run = replace(run, answered_before=first_far_month(run.day, months_ahead))
+                found.append(run)
+        elif alive and ok:
+            found[-1] = replace(found[-1], airlines=(*found[-1].airlines, row["id"]))
+    return found
+
+
 def completed_runs(conn: sqlite3.Connection) -> list[Run]:
-    """Every completed collection run, oldest first (live checks and enrichment are not runs)."""
-    rows = conn.execute("""SELECT id, started_at FROM fetch_runs
-                           WHERE scope = 'full' AND status IN ('ok', 'partial') ORDER BY id""")
-    return [Run(r["id"], datetime.fromisoformat(r["started_at"])) for r in rows]
+    """The cycles whose cache collection brought results."""
+    return [run for run in cycles(conn) if run.cache]
 
 
 def select_runs(runs: list[Run], *, ids: tuple[int, int] | None = None,
@@ -172,25 +210,81 @@ def select_runs(runs: list[Run], *, ids: tuple[int, int] | None = None,
 
 
 def observations_by_route(conn: sqlite3.Connection) -> dict[str, list[Observation]]:
-    rows = conn.execute("SELECT * FROM price_observations ORDER BY id")
     by_route: dict[str, list[Observation]] = defaultdict(list)
-    for row in rows:
-        o = db._row_to_observation(row)
+    for o in db.confirmed_history(conn):
+        if o.source in probe.SOURCES:
+            continue
         by_route[o.route_key].append(o)
+    for offers in by_route.values():
+        offers.sort(key=lambda o: (o.run_id, o.id))
     return by_route
 
 
 # --- the replay ---------------------------------------------------------------------------
 
+def _scope(o: Observation) -> tuple:
+    airport = o.destination_airport if o.source in ryanair.AIRLINE_SOURCES else o.destination
+    return o.source, o.origin, airport, detector.month_key(o)
+
+
 def present_at(rows: list[Observation], run: Run) -> list[Observation]:
-    """The offers the run returned (approximation: first seen at or before it, last seen at or
-    after it)."""
-    return [o for o in rows if o.run_id <= run.id <= o.last_run_id]
+    """Use the cache step for cache fares and the carrier step for carrier fares.
+    A fare seen only once in an airline run would otherwise be invisible in the replay."""
+    offers = _cache_at(rows, run) if run.cache else []
+    for step in run.airlines:
+        own = _airline_at(rows, step)
+        asked = {_scope(o) for o in own if o.run_id == step or o.last_run_id == step}
+        offers.extend(o for o in own if _scope(o) in asked)
+    return offers
+
+
+def _airline_at(rows: list[Observation], step: int) -> list[Observation]:
+    return [o for o in rows if o.run_id <= step <= o.last_run_id and o.source in ryanair.AIRLINE_SOURCES]
+
+
+def _cache_at(rows: list[Observation], run: Run) -> list[Observation]:
+    return [o for o in rows if o.run_id <= run.id <= o.last_run_id
+            and o.source not in ryanair.AIRLINE_SOURCES and o.source not in probe.SOURCES]
 
 
 def known_at(rows: list[Observation], run: Run) -> list[Observation]:
     """The history stored when the run ran: every offer first seen at or before it."""
-    return [o for o in rows if o.run_id <= run.id]
+    return [o for o in rows if o.run_id <= run.end and o.source not in probe.SOURCES]
+
+
+@dataclass(frozen=True)
+class _Held:
+    """A candidate since its last confirmation, as `recheck.scheduled_recheck` follows a deal."""
+
+    offer: Observation
+    confirmed_at: datetime
+    typical_low: float | None
+
+    def judge(self, scoped: list[Observation], route: Route, cfg: DetectorConfig,
+              run: Run) -> tuple[Recheck | None, datetime | None]:
+        """One cycle's verdict among the rows of the offer's scope: (None, None) without an answer
+        inside the time limit, and the deadline when that limit is what ended it."""
+        def verdict(offers: list[Observation]) -> Recheck:
+            return recheck(self.offer, offers, cfg, run.at, rules=route.rules,
+                           typical_low=self.typical_low)
+        offers = present_at(scoped, run)
+        if offers or self._answered(run) or self.offer.departure_date <= run.day:
+            return verdict(offers), None
+        # The airline step asks an open deal's month in every cycle, and a row keeps only its
+        # first and last sighting: between the two the fare was confirmed, not silent.
+        between = verdict([o for step in run.airlines for o in _airline_at(scoped, step)])
+        if between.valid:
+            return between, None
+        deadline = self.confirmed_at + timedelta(hours=cfg.max_unchecked_hours)
+        if run.at < deadline:
+            return None, None
+        return Recheck(False, None, f"sem confirmação da fonte há {cfg.max_unchecked_hours} h",
+                       "rules"), deadline
+
+    def _answered(self, run: Run) -> bool:
+        """The cache answered this departure month, even when the answer had no fares."""
+        return (run.answered_before is not None and self.offer.departure_date < run.answered_before
+                and self.offer.source not in ryanair.AIRLINE_SOURCES)
 
 
 def expiry_within(o: Observation, rows: list[Observation], route: Route, cfg: DetectorConfig,
@@ -202,11 +296,16 @@ def expiry_within(o: Observation, rows: list[Observation], route: Route, cfg: De
     later = [x for x in all_runs if run.at < x.at <= run.at + EXPIRY_WINDOW]
     if not later:
         return None, None
+    held = _Held(o, run.at, typical_low)
+    scope = _scope(o)
+    relevant = [r for r in rows if r.last_run_id > run.end and _scope(r) == scope]
     for x in later:
-        result = recheck(o, present_at(rows, x), cfg, x.at, rules=route.rules,
-                         typical_low=typical_low)
+        result, _ = held.judge(relevant, route, cfg, x)
+        if result is None:
+            continue
         if not result.valid:
             return True, f"run {x.id}: {result.reason}"
+        held = replace(held, confirmed_at=x.at)
     return False, None
 
 
@@ -228,55 +327,145 @@ def hindsight(o: Observation, rows: list[Observation], route: Route, cfg: Detect
 
 @dataclass
 class _State:
-    """What the pipeline would remember between runs under one rule set."""
+    """What the pipeline would remember of one route between runs under one rule set."""
 
     taken: set[int] = field(default_factory=set)                      # observation ids of deals
-    flagged: dict[str, list[tuple[Observation, datetime]]] = field(default_factory=lambda: defaultdict(list))
+    flagged: list[tuple[Observation, datetime]] = field(default_factory=list)
+    held: list[_Held] = field(default_factory=list)                   # its open deals
+    silent: dict[int, datetime] = field(default_factory=dict)         # withdrawn without an answer
+    missing: dict[int, datetime] = field(default_factory=dict)        # left out of a cache answer
+
+    def recheck(self, live: list[Observation], route: Route, cfg: DetectorConfig, run: Run) -> None:
+        """`pipeline.run_recheck` on the simulated deals, before the run's detection."""
+        still = []
+        for held in self.held:
+            scope = _scope(held.offer)
+            result, deadline = held.judge([o for o in live if _scope(o) == scope], route, cfg, run)
+            if result is None:
+                still.append(held)
+            elif result.valid:
+                still.append(replace(held, confirmed_at=run.at))
+            else:
+                self._withdraw(held.offer, result, deadline, run)
+        self.held = still
+
+    def _withdraw(self, o: Observation, result: Recheck, deadline: datetime | None, run: Run) -> None:
+        if o.id is None:
+            return
+        if deadline is not None:
+            self.silent[o.id] = deadline
+            self.taken.discard(o.id)       # a later confirmation is stored as a new row (D91)
+        elif (result.kind == "gone" and result.latest_price is None
+              and o.source not in ryanair.AIRLINE_SOURCES):
+            self.missing[o.id] = run.at
+
+    def recent(self, cfg: DetectorConfig, run: Run) -> list[Observation]:
+        since = run.at - timedelta(days=cfg.dedupe_days)
+        return [o for o, at in self.flagged if at >= since]
+
+    def detect(self, offers: list[Observation], history: list[Observation], route: Route,
+               cfg: DetectorConfig, run: Run, bases: dict) -> detector.Detection:
+        """The run's detection, with what lets a withdrawn trip be a candidate again."""
+        return detector.detect(offers, history, self.recent(cfg, run), cfg, route.price_cap_eur,
+                               run.at, cfg.max_deals_per_route, route.rules, taken=self.taken,
+                               baselines=bases, deadlines=self.silent,
+                               missing=detector.MissingFares(self.missing, {run.end: run.at}))
+
+    def take(self, o: Observation, typical_low: float | None, at: datetime) -> None:
+        self.flagged.append((o, at))
+        self.held.append(_Held(o, at, typical_low))
+        if o.id is not None:
+            self.taken.add(o.id)
+            self.silent.pop(o.id, None)    # open again: the first withdrawal no longer counts
+            self.missing.pop(o.id, None)
+
+
+def _as_of(offers: list[Observation], run: Run) -> list[Observation]:
+    """The rows as the run saw them: the copy's `last_*` fields already know the future."""
+    return [replace(o, last_run_id=run.end, last_seen_at=run.at) for o in offers]
+
+
+def _same_dates(o: Observation, others: list[Observation]) -> bool:
+    return any((p.departure_date, p.return_date) == (o.departure_date, o.return_date) for p in others)
+
+
+def _candidate(flag: detector.Flag, rs: RuleSet, route: Route, run: Run, rows: list[Observation],
+               all_runs: list[Run], *, returned: bool) -> Candidate:
+    """A detection with its next 24 h and what everything stored since says of it."""
+    o, base, decision = flag.observation, flag.baseline, flag.decision
+    expired, why = expiry_within(o, rows, route, rs.cfg, run, all_runs, typical_low=base.median)
+    today = max(all_runs, key=lambda r: r.id).at
+    return Candidate(rs.name, run.id, run.at, route.key, route.kind, o.id, o.price,
+                     o.departure_date, o.return_date, decision.rule or "median",
+                     decision.discount_pct, base.median, base.sample_size, base.span_days, base.cv,
+                     detector.confidence(base, rs.cfg), decision.new_low, expired, why,
+                     *hindsight(o, rows, route, rs.cfg, today), returned)
+
+
+@dataclass
+class _BaselineCache:
+    """Share a history calculation only while its exact inputs cannot have changed.
+
+    Most new offers are too fresh for the reference period. A late observation of an
+    older fare invalidates the calculation immediately, even midway through the day.
+    Rows must be ordered by first run, as in observations_by_route.
+    """
+
+    values: dict[tuple, tuple[int, dict]] = field(default_factory=dict)
+
+    def at(self, history: list[Observation], route: Route, cfg: DetectorConfig, now: datetime) -> dict:
+        key = (route.key, route.rules, cfg.lookback_days, cfg.max_offer_age_days,
+               cfg.min_dates_per_day, cfg.baseline_min_lead_days)
+        previous = self.values.get(key)
+        before = detector.fresh_since(cfg, now)
+        if previous is None or any(detector.day_key(o) < before for o in history[previous[0]:]):
+            bases = detector.month_baselines(history, cfg, now, route.rules)
+        else:
+            bases = previous[1]
+        self.values[key] = (len(history), bases)
+        return bases
 
 
 def replay(conn: sqlite3.Connection, routes: list[Route], rule_sets: list[RuleSet],
            runs: list[Run], *, all_runs: list[Run] | None = None) -> list[Replay]:
     """Run every rule set over `runs` (oldest first) and judge each candidate's next 24 h
-    against `all_runs` (default: every completed run)."""
-    all_runs = completed_runs(conn) if all_runs is None else all_runs
-    today = max(all_runs, key=lambda r: r.id).at
+    against `all_runs` (default: every cycle, whether the cache answered or not)."""
+    all_runs = cycles(conn) if all_runs is None else all_runs
     by_route = observations_by_route(conn)
+    first = min((r.id for r in runs), default=0)
+    live_rows = {key: [o for o in rows if o.last_run_id >= first] for key, rows in by_route.items()}
+    cache = _BaselineCache()
+    day = None
     replays = {rs.name: Replay(rs, list(runs)) for rs in rule_sets}
-    states = {rs.name: _State() for rs in rule_sets}
+    states: dict[tuple[str, str], _State] = defaultdict(_State)       # rule set, route
     for run in sorted(runs, key=lambda r: r.id):
+        if day != run.at.date():
+            cache.values.clear()
+            day = run.at.date()
         lows_this_run = Counter()
         for base_route in routes:
-            rows = by_route.get(base_route.key, [])
-            offers = present_at(rows, run)
+            rows, live = by_route.get(base_route.key, []), live_rows.get(base_route.key, [])
+            for rs in rule_sets:
+                states[rs.name, base_route.key].recheck(live, rs.for_route(base_route), rs.cfg, run)
+            offers = _as_of(present_at(live, run), run)
             if not offers:
                 continue
-            history = known_at(rows, run)
+            history = rows[:bisect_right(rows, run.end, key=lambda o: o.run_id)]
             for rs in rule_sets:
-                state, out = states[rs.name], replays[rs.name]
+                state, out = states[rs.name, base_route.key], replays[rs.name]
                 route = rs.for_route(base_route)
-                dedupe_start = run.at - timedelta(days=rs.cfg.dedupe_days)
-                recent = [o for o, at in state.flagged[route.key] if at >= dedupe_start]
-                found = detector.detect(offers, history, recent, rs.cfg, route.price_cap_eur,
-                                        run.at, rs.cfg.max_deals_per_route, route.rules,
-                                        taken=state.taken)
+                recent = state.recent(rs.cfg, run)
+                found = state.detect(offers, history, route, rs.cfg, run,
+                                     cache.at(history, route, rs.cfg, run.at))
                 lows_this_run[rs.name] += len(found.low_prices)
                 out.low_price_ids[route.kind] |= {lp.observation.id for lp in found.low_prices
                                                    if lp.observation.id is not None}
                 for flag in found.candidates:
-                    o, base = flag.observation, flag.baseline
-                    if o.id is not None:
-                        state.taken.add(o.id)
-                    state.flagged[route.key].append((o, run.at))
-                    expired, why = expiry_within(o, rows, route, rs.cfg, run, all_runs,
-                                                 typical_low=base.median)
-                    out.candidates.append(Candidate(
-                        rs.name, run.id, run.at, route.key, route.kind, o.id, o.price,
-                        o.departure_date, o.return_date, flag.decision.rule or "median",
-                        flag.decision.discount_pct, base.median, base.sample_size,
-                        base.span_days, base.cv, detector.confidence(base, rs.cfg),
-                        flag.decision.new_low, expired, why,
-                        *hindsight(o, rows, route, rs.cfg, today)))
-        for rs in rule_sets:
+                    state.take(flag.observation, flag.baseline.median, run.at)
+                    out.candidates.append(_candidate(
+                        flag, rs, route, run, rows, all_runs,
+                        returned=_same_dates(flag.observation, recent)))
+        for rs in rule_sets if run.cache else ():       # a lost collection says nothing of them
             replays[rs.name].low_prices_per_run.append(lows_this_run[rs.name])
     return [replays[rs.name] for rs in rule_sets]
 
@@ -386,6 +575,10 @@ def markdown(replays: list[Replay], *, candidates: bool = False) -> str:
              f"the candidate (one with no later run inside 24 h is not judged). \"Holds today\": "
              f"still `threshold` and `min_saving_eur` below the route-month's typical low from "
              f"everything stored by the latest run, the candidate's own found day left out.", "",
+             "Approximation from first and last sightings, including the airline step of each cycle. "
+             "No check in a rotating airport-month is not an immediate withdrawal. After the configured "
+             "grace period a missing confirmation counts as expiry. Historical empty responses cannot "
+             "be distinguished from failed requests in deduplicated observations alone.", "",
              "| Rule set | Candidates (routes) | Per day | Expired <= 24 h | Holds today | "
              "New lows | Confidence | Low prices / run | Distinct low prices | Nights (median, max) |",
              "|---|---|---|---|---|---|---|---|---|---|"]

@@ -129,3 +129,56 @@ def test_a_rebound_does_not_make_a_featured_drop_against_a_high_previous_week():
     assert find([*PRIOR, past(1, 45)])  # same low again
     assert find([*PRIOR, past(1, 35, destination_airport="LGW")])
     assert find([*PRIOR, past(1, 35, fetched_at=NOW + timedelta(minutes=2))])
+
+
+@pytest.fixture(scope="module")
+def study():
+    from importlib.util import module_from_spec, spec_from_file_location
+    from pathlib import Path
+    spec = spec_from_file_location(
+        "backtest_drops", Path(__file__).parent.parent / "scripts" / "backtest_drops.py")
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_study_checks_the_first_observed_same_itinerary_within_the_window_only(study):
+    module = study
+    until = NOW + timedelta(hours=36)
+    later = [(NOW, CURRENT), (NOW + timedelta(hours=1), replace(CURRENT, price=43)),
+             (NOW + timedelta(hours=2), replace(CURRENT, flight_number="other", price=24)),
+             (NOW + timedelta(hours=3), replace(CURRENT, price=46)),
+             (NOW + timedelta(hours=4), replace(CURRENT, price=43))]
+    assert module.outcome(CURRENT, NOW, 2, later, until) == "higher"
+    assert module.outcome(CURRENT, NOW, 0, later, until, window=module.NEXT) == "same_or_lower"
+    assert module.outcome(CURRENT, NOW, 6, later, until) == "no_observation"
+    assert module.outcome(CURRENT, NOW, 6, [], NOW + timedelta(hours=8)) == "incomplete"
+    today = replace(CURRENT, departure_date=NOW.date())
+    assert module.outcome(today, NOW, 2, [], until) == "departure_too_close"
+
+
+def test_archive_study_distinguishes_an_empty_answer_from_a_missing_or_later_answer(study):
+    from test_ryanair import FIXTURE
+
+    original = parse()[0]
+    key = price_drops.fare_identity(original)
+    response = {"source": "ryanair", "origin": "LIS", "airports": ["STN", "LTN"],
+                "params": {"currency": "EUR", "adultPaxCount": 1, "durationFrom": 2, "durationTo": 5},
+                "month": "2026-11", "fetched_at": NOW.isoformat(), "payload": FIXTURE}
+    prices = study.archived_prices(response, original)
+    assert prices[key] == original.price
+    assert study.archived_prices(response | {"month": "2026-12"}, original) is None
+    assert study.archived_prices(response | {"airports": ["LTN"]}, original) is None
+    assert study.archived_prices(response | {"payload": {"fares": [], "nextPage": 2}}, original) is None
+    single = {**response, "airports": None, "airport": "STN", "payload": {"fares": []}}
+    assert study.archived_prices(single, original) == {}
+    assert study.archived_prices(single | {"airport": "LTN"}, original) is None
+    assert study.archived_prices(single | {"params": response["params"] | {"durationTo": 2}}, original) is None
+    later = [(NOW, 1, prices), (NOW + timedelta(hours=2), 2, {}),
+             (NOW + timedelta(hours=3), 3, prices)]
+    until = NOW + timedelta(hours=36)
+    assert study.answer_outcome(original, NOW, until, later, 2) == "not_returned"
+    assert study.answer_outcome(original, NOW, until, later, 3) == "same_or_lower"
+    assert study.answer_outcome(CURRENT, NOW, until, later, 3) == "higher"
+    assert study.answer_outcome(original, NOW, until, later, 6) == "no_answer"
+    assert study.answer_outcome(original, NOW, until, later, 24, study.NEXT) == "incomplete"

@@ -10,24 +10,25 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path, PureWindowsPath
 from typing import Protocol
 
 import httpx
 
 from escapadinha import (archive, auto_review, demand, detector, discovery, i18n_pt, instagram, outcomes, posting,
-                         review_events, routes, telegram)
+                         price_drops, review_events, routes, telegram)
 from escapadinha.affiliate import AffiliateError, PartnerLinksClient, valid_partner_url
 from escapadinha.articles import Article
 from escapadinha.captions import deal_caption, guide_caption, whatsapp_text
 from escapadinha.collector import plan as collector_plan
 from escapadinha.collector.runner import RunSummary, collect
-from escapadinha.collector.base import Fetched, departure_months
+from escapadinha.collector.base import Fetched, NotAttempted, departure_months
 from escapadinha.collector import graphql
 from escapadinha.collector.catalogue import TravelpayoutsCatalogue
 from escapadinha.collector.eurostat import EurostatClient, EurostatError
 from escapadinha.collector import eurostat
-from escapadinha.collector import hotlist, ryanair
+from escapadinha.collector import answers, coverage, hotlist, pauses, ryanair
 from escapadinha.collector.ryanair import RyanairError, RyanairSource
 from escapadinha.collector.travelpayouts import (
     RateLimiter, TravelpayoutsError, TravelpayoutsSource, calendar_search_matches, request_params,
@@ -41,7 +42,8 @@ from escapadinha.probe import results as probe_results
 from escapadinha.probe import wanted as probe_wanted
 from escapadinha.presentation import (DealView, OtherDate, PhotoCredit, booking_url,
                                       build_deal_view, other_date)
-from escapadinha.recheck import Recheck, probe_contradiction, promotion_expiry, recheck
+from escapadinha.recheck import (Recheck, comparison_quotes, probe_contradiction,
+                                 promotion_expiry, recheck, scheduled_recheck)
 from escapadinha.review import DECISION_PT, STATUS_PT, ReviewError, UnknownDeal, check_decision
 from escapadinha.renderer import SlideRenderer
 from escapadinha.storage import db, sync
@@ -71,22 +73,54 @@ def lisbon_today() -> date:
 DAILY_PASS = "collector.daily_pass"   # meta: the latest daily pass, {"day": Lisbon date, "run": id} (D42)
 
 
+def _recent_empty(ctx: Context, conn: sqlite3.Connection, now: datetime) -> frozenset[str]:
+    """Space only completed, successful near-month checks of airline-only routes."""
+    c = ctx.config.collector
+    log = answers.receipts(conn, c.source)
+    if not c.empty_cache_hours or not log.latest:
+        return frozenset()
+    finished = db.completed_results(conn, log.latest.values())
+    recent = coverage.recent_runs(finished, now, timedelta(hours=c.empty_cache_hours))
+    today = now.astimezone(i18n_pt.LISBON).date()
+    quiet = db.airline_only_routes(conn, ryanair.SOURCE, c.source,
+                                   now - timedelta(days=collector_plan.COVERAGE_WINDOW))
+    return log.recent_empty(quiet, departure_months(today, c.months_ahead), recent)
+
+
+def collection_plan(ctx: Context, conn: sqlite3.Connection, today: date, *,
+                    daily: bool, now: datetime | None = None) -> collector_plan.Plan:
+    """Read-only plan, shared by the collector and the coverage audit."""
+    c = ctx.config.collector
+    evidence = {}
+    if daily and c.extra_deep_routes and c.daily_months_ahead > c.months_ahead:
+        evidence = db.route_found_days(conn, c.source, before=today, months=c.months_ahead,
+                                       days=collector_plan.COVERAGE_WINDOW)
+    deal_months = {(o.route_key, o.departure_date.replace(day=1)) for _, o in db.recheckable_deals(conn)}
+    return collector_plan.plan(routes.included_routes(conn, ctx.config.routes), today=today,
+                               daily=daily, months_ahead=c.months_ahead,
+                               daily_months_ahead=c.daily_months_ahead, deal_months=deal_months,
+                               deep_routes=c.deep_routes, extra_deep_routes=c.extra_deep_routes,
+                               domestic_recovery_routes=c.domestic_recovery_routes,
+                               previous=answers.receipts(conn, c.source),
+                               found_days=evidence, recent_empty=(
+                                   _recent_empty(ctx, conn, now or db.utcnow()) if not daily else frozenset()))
+
+
 def run_collect(ctx: Context, conn: sqlite3.Connection, now: datetime | None = None) -> RunSummary:
     """One collection run: the day's pass when due (D42), else every run's months. A daily pass
-    is recorded unless every request failed (the next run tries again)."""
+    is recorded after at least 90% of its requests succeeded (otherwise the next run retries)."""
     now = now or db.utcnow()
     c = ctx.config.collector
     last = db.get_meta_json(conn, DAILY_PASS).get("day")
     daily = collector_plan.daily_pass_due(date.fromisoformat(last) if last else None, now,
                                           c.daily_pass_hour)
     today = now.astimezone(i18n_pt.LISBON).date()
-    deal_months = {(o.route_key, o.departure_date.replace(day=1)) for _, o in db.open_deals(conn)}
-    asked = collector_plan.plan(routes.active_routes(conn, ctx.config.routes), today=today,
-                                daily=daily, months_ahead=c.months_ahead,
-                                daily_months_ahead=c.daily_months_ahead, deal_months=deal_months,
-                                deep_routes=c.deep_routes)
-    summary = collect(conn, price_source(ctx), asked, store=ctx.object_store, workers=c.workers)
-    if daily and summary.status != "failed":
+    asked = collection_plan(ctx, conn, today, daily=daily, now=now)
+    screened = partial(coverage.recovery_offers, source=c.source, cfg=ctx.config.detector, now=now)
+    summary = collect(conn, price_source(ctx), asked, store=ctx.object_store, workers=c.workers,
+                      recovery_offers=screened)
+    # Do not let a near-total provider outage consume the day's only wide pass.
+    if daily and not summary.degraded:
         db.set_meta(conn, DAILY_PASS, json.dumps({"day": today.isoformat(), "run": summary.run_id}))
     return summary
 
@@ -129,7 +163,8 @@ class StepRun:
     n_observations: int = 0
     n_new: int = 0
     answered: int = 0           # items that answered (the rest are in `errors`)
-    stopped: bool = False       # a wall ended the pass (D13, D47): the row fails
+    stopped: bool = False       # a wall ended the pass (D13, D47): keep prior successes
+    cut: bool = False           # items were left without a request (`fail`)
 
     def answer(self, response: dict, *, observations: int = 0, new: int = 0) -> None:
         self.responses.append(response)
@@ -144,13 +179,19 @@ class StepRun:
         self.answer(response, observations=len(observations), new=stored.new)
 
     def fail(self, label: str, exc: Exception) -> None:
-        self.errors.append(f"{label}: {exc}")
+        """An item without an answer. One the pass never asked (its budget ended, or the API
+        refused another, D112) is no request, and one line says why for all of them."""
+        if not isinstance(exc, NotAttempted):
+            self.errors.append(f"{label}: {exc}")
+            return
+        self.n_requests -= 1
+        if not self.cut:
+            self.errors.append(f"stopped: {exc}")
+        self.cut = True
 
     def status(self) -> str:
         """The row's status: ok without errors, partial when some item answered, else failed."""
-        if self.stopped:
-            return "failed"
-        if not self.errors:
+        if not self.errors and not self.stopped:
             return "ok"
         return "partial" if self.answered else "failed"
 
@@ -231,7 +272,6 @@ def _close_run(conn: sqlite3.Connection, run: StepRun, status: str) -> None:
 
 # --- the airlines' own fares (D47) ---------------------------------------------
 
-AIRLINE_BLOCKED = "airlines.{}.blocked"   # meta: {"at", "until", "status"}: the source is paused
 AIRLINE_CURSOR = "airlines.{}.cursor"     # meta: {"cursor": n}: where the rotation continues
 
 
@@ -248,6 +288,7 @@ class AirlinesSummary(StepSummary):
     errors: list[str]
     plan: hotlist.HotPlan | None = None
     paused_until: datetime | None = None
+    reactivated: tuple[str, ...] = ()
 
     def describe(self) -> str:
         name = ryanair.SELLER if self.source == ryanair.SOURCE else self.source
@@ -261,6 +302,8 @@ class AirlinesSummary(StepSummary):
                 f"{self.n_observations} offers ({self.n_new} new)")
         if self.status == "blocked":
             text += f"; paused until {self.paused_until:%Y-%m-%d %H:%M} UTC"
+        if self.reactivated:
+            text += f"; reactivated {', '.join(self.reactivated)}"
         if self.errors:
             text += f", {len(self.errors)} failed"
         return text
@@ -269,13 +312,12 @@ class AirlinesSummary(StepSummary):
         return f"Airlines: {self.describe()}"
 
 
-def also_seen(conn: sqlite3.Connection, obs: Observation) -> list[Observation]:
+def also_seen(conn: sqlite3.Connection, obs: Observation, now: datetime) -> list[Observation]:
     """The newest stored price of the deal's trip at every other source, cheapest first: the
     comparison the review pages and the promotion page show (D47). A comparison, never a
     confirmation: the recheck only trusts the deal's own source."""
-    others = [o for (s, _gate), o in db.trip_observations_by_source(conn, obs).items()
-              if s != obs.source]
-    return sorted(others, key=lambda o: (o.price, o.source, o.gate or ""))
+    others = db.trip_observations_by_source(conn, obs).values()
+    return comparison_quotes(obs, others, now)
 
 
 def live_check_query(ctx: Context, obs: Observation, rules: RouteRules) -> dict:
@@ -291,15 +333,13 @@ def live_check_query(ctx: Context, obs: Observation, rules: RouteRules) -> dict:
 
 def airline_pause(conn: sqlite3.Connection, source: str, now: datetime) -> datetime | None:
     """Until when the source is paused after a block, if it still is."""
-    until = db.get_meta_json(conn, AIRLINE_BLOCKED.format(source)).get("until")
-    if until and datetime.fromisoformat(until) > now:
-        return datetime.fromisoformat(until)
-    return None
+    return pauses.active(conn, source, now)
 
 
 def ryanair_source(ctx: Context) -> RyanairSource:
     c = ctx.config.airlines.ryanair
     return RyanairSource(user_agent=ryanair.user_agent(ctx.config.site.base_url),
+                         request_limit=c.max_requests_per_run,
                          limiter=RateLimiter(c.requests_per_minute))
 
 
@@ -314,18 +354,60 @@ def run_airlines(ctx: Context, conn: sqlite3.Connection,
     return run_step(ctx, conn, _Airlines(), now)
 
 
-def _hot_plan(ctx: Context, conn: sqlite3.Connection, now: datetime) -> hotlist.HotPlan:
-    """The airline step's tasks (D47): the open Ryanair promotions' months, then the rotation."""
+def _due_drops(conn: sqlite3.Connection, now: datetime, log: dict) -> list[hotlist.Trip]:
+    """A bounded second look at the drops on the site, oldest sighting first.
+
+    An unchanged quote updates last_seen_at. A changed or empty answer advances
+    the scope receipt. Either means this publication has already had its check.
+    """
+    due = []
+    receipts = coverage.Receipts.from_log(log)
+    for seen_at, obs in db.get_meta_json(conn, price_drops.PUBLISHED).get("checks", ()):
+        try:
+            o = db.get_observation(conn, obs)
+        except KeyError:
+            continue  # e.g. history thinning after an extended outage
+        if price_drops.needs_check(o, seen_at, receipts, now):
+            due.append((o.origin, o.destination, o.destination_airport, o.departure_date.replace(day=1)))
+    return due
+
+
+def airline_pairs(ctx: Context, conn: sqlite3.Connection, now: datetime) -> list[hotlist.Pair]:
+    """Use discoveries for their limited lifetime, even on a route the cache lost."""
     c = ctx.config.airlines.ryanair
-    active = routes.active_routes(conn, ctx.config.routes)
+    cfg = ctx.config.routes
+    available = routes.included_routes(conn, cfg)
     seen = db.airline_airport_counts(conn, ryanair.AIRLINE,
                                      since=now - timedelta(days=c.lookback_days))
+    known = hotlist.pairs(available, seen)
     today = now.astimezone(i18n_pt.LISBON).date()
-    months = departure_months(today, ctx.config.collector.months_ahead)
+    return hotlist.with_checks(known, available, today=today, checked_on=c.checked_on,
+                               checked=c.checked_airports, days=c.lookback_days, size=c.pairs_per_request)
+
+
+def _hot_plan(ctx: Context, conn: sqlite3.Connection, now: datetime) -> hotlist.HotPlan:
+    """Open promotions, eligible published drops and the normal rotation (D47, D94)."""
+    c = ctx.config.airlines.ryanair
+    today = now.astimezone(i18n_pt.LISBON).date()
+    known = airline_pairs(ctx, conn, now)
+    depth = hotlist.depth(known, size=c.pairs_per_request, near=ctx.config.collector.months_ahead,
+                          far=ctx.config.collector.daily_months_ahead, budget=c.rotation_tasks)
+    months = departure_months(today, depth)
+    pending = sorted(db.recheckable_deals(conn), key=lambda p: p[0].last_checked_at or p[0].detected_at)
     trips = [(o.origin, o.destination, o.destination_airport, o.departure_date.replace(day=1))
-             for _, o in db.open_deals(conn) if o.airline == ryanair.AIRLINE]
+             for _, o in pending if o.airline == ryanair.AIRLINE]
     cursor = int(db.get_meta_json(conn, AIRLINE_CURSOR.format(ryanair.SOURCE)).get("cursor", 0))
-    return hotlist.plan(hotlist.pairs(active, seen), months=months, deal_trips=trips,
+    log = answers.read(conn, ryanair.SOURCE)
+    receipts = coverage.Receipts.from_log(log)
+    age = min(price_drops.RECHECK_AFTER, timedelta(hours=c.answer_hours))
+    runs = sorted(set(receipts.latest.values()), reverse=True)[:2]
+    recent = coverage.recent_runs(db.completed_results(conn, runs), now, age)
+
+    def just_answered(group: hotlist.Group, month: date) -> bool:
+        return receipts.group_answered(group.origin, group.airports, month, recent)
+
+    return hotlist.plan(known, months=months, deal_trips=trips, drop_trips=_due_drops(conn, now, log),
+                        just_answered=just_answered,
                         cursor=cursor, limit=c.max_requests_per_run, size=c.pairs_per_request)
 
 
@@ -346,41 +428,66 @@ class _Airlines(RunStep):
         if not self.hot.tasks:
             return AirlinesSummary(self.name, None, "empty", 0, 0, 0, [], self.hot)
         self.source = ryanair_source(ctx)
-        self.blocked: int | None = None
+        self.blocked: RyanairError | None = None
+        self.confirmed: set[tuple[str, str]] = set()
         return None
 
     def run(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, now: datetime) -> None:
+        answered: set[str] = set()
+        failed: set[str] = set()
+        attempted, cut_short = 0, False
         for group, month in self.hot.tasks:
-            run.n_requests += 1
+            if self.source.requests >= ctx.config.airlines.ryanair.max_requests_per_run:
+                break
+            attempted += 1
+            scopes = {answers.key(group.origin, airport, month) for airport in group.airports}
             label = f"{group.origin}-{'/'.join(group.airports)} {month:%Y-%m}"
             try:
                 fetched = self.source.fetch_group(group, month)
             except RyanairError as exc:
+                failed.update(scopes)
                 run.fail(label, exc)
                 if exc.kind == "blocked":
-                    self.blocked, run.stopped = exc.status, True
+                    self.blocked, run.stopped = exc, True
+                    break
+                if exc.kind == "limit":
+                    cut_short = True
                     break
                 continue
             except Exception as exc:  # one group must not lose the rest
+                failed.update(scopes)
                 run.fail(label, exc)
                 continue
-            run.n_requests += len(fetched.response["more_pages"])
+            finally:
+                run.n_requests = self.source.requests
+            answered.update(scopes)
             run.store(conn, fetched.response, fetched.observations)
+            self.confirmed.update(hotlist.confirmed_routes(
+                group, fetched.observations, source=self.name, airline=ryanair.AIRLINE,
+                cfg=ctx.config.detector, now=now))
+        self.hot = self.hot.attempted(attempted, cut_short=cut_short)
+        answers.record(conn, self.name, run.run_id, answered, failed,
+                       first_month=now.astimezone(i18n_pt.LISBON).date())
 
     def finish(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, status: str,
                now: datetime) -> AirlinesSummary:
         paused_until = None
-        if run.stopped:      # the row says failed; the summary says why
-            paused_until = ryanair.pause_until(now, ctx.config.airlines.ryanair.blocked_hours)
-            db.set_meta(conn, AIRLINE_BLOCKED.format(self.name), json.dumps(
-                {"at": now.isoformat(), "until": paused_until.isoformat(), "status": self.blocked}))
+        if run.stopped:      # row partial or failed, pause either way and never reactivate
+            assert self.blocked is not None
+            paused_until = pauses.airline_refusal(conn, self.blocked, now,
+                                                   ctx.config.airlines.ryanair.blocked_hours)
             status = "blocked"
         db.set_meta(conn, AIRLINE_CURSOR.format(self.name), json.dumps({"cursor": self.hot.cursor}))
-        db.touch_routes_observed(conn, run.run_id)
+        if status in {"ok", "partial"}:
+            db.touch_routes_observed(conn, run.run_id)
+        recovered = sorted(self.confirmed) if status in {"ok", "partial"} else []
+        if recovered:
+            db.set_route_status(conn, recovered, "active")
         db.thin_airline_history(conn, self.name, before=now - timedelta(
             days=ctx.config.airlines.ryanair.every_price_days))
         return AirlinesSummary(self.name, run.run_id, status, run.n_requests, run.n_observations,
-                               run.n_new, run.errors, self.hot, paused_until)
+                               run.n_new, run.errors, self.hot, paused_until,
+                               tuple(f"{origin}-{dest}" for origin, dest in recovered))
 
 
 # --- the probe on the PC (D48) ----------------------------------------------------
@@ -426,7 +533,7 @@ def run_probe_wanted(ctx: Context, conn: sqlite3.Connection,
 
 def _write_probe_wanted(ctx: Context, conn: sqlite3.Connection, now: datetime) -> WantedSummary:
     cfg = ctx.config
-    promotions = [(d.id, o) for d, o in db.open_deals(conn)]
+    promotions = [(d.id, o) for d, o in db.recheckable_deals(conn)]
     run_id, offers = latest_offers(ctx, conn, now)
     active = routes.active_routes(conn, cfg.routes)
     ranks = demand.rank_routes(active)
@@ -458,12 +565,17 @@ class ProbeImport(StepSummary):
     observations: int
     n_new: int
     errors: list[str]
+    by_engine: dict[str, tuple[int, int]] = field(default_factory=dict)
 
     def describe(self) -> str:
         if not self.files:
             return "Probe results: none waiting"
         text = (f"Probe results: {self.files} files, {self.searches_ok} of {self.records} searches "
                 f"with booking options, {self.observations} offers ({self.n_new} new)")
+        for name, (usable, attempts) in sorted(self.by_engine.items()):
+            text += f", {name} {usable}/{attempts}"
+            if attempts >= 10 and usable == 0:
+                text += " (no usable comparisons)"
         if self.errors:
             text += f", {len(self.errors)} failed"
         return text
@@ -489,6 +601,7 @@ class _ProbeImport(RunStep):
         self.keys = ctx.object_store.list(probe_results.RESULTS_PREFIX)
         self.imported: list[str] = []
         self.records = self.searches_ok = 0
+        self.by_engine: dict[str, tuple[int, int]] = {}
         return None if self.keys else ProbeImport(None, 0, 0, 0, 0, 0, [])
 
     def run(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, now: datetime) -> None:
@@ -503,6 +616,7 @@ class _ProbeImport(RunStep):
             run.store(conn, {"key": key, "document": doc}, found.observations)
             self.records += found.records
             self.searches_ok += found.searches_ok
+            probe_results.add_counts(self.by_engine, found)
             self.imported.append(key)
 
     def archived(self, ctx: Context, run: StepRun) -> None:
@@ -514,27 +628,36 @@ class _ProbeImport(RunStep):
     def finish(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, status: str,
                now: datetime) -> ProbeImport:
         return ProbeImport(run.run_id, len(self.keys), self.records, self.searches_ok,
-                           run.n_observations, run.n_new, run.errors)
+                           run.n_observations, run.n_new, run.errors, self.by_engine)
 
 
-def latest_offers(ctx: Context, conn: sqlite3.Connection,
-                  now: datetime) -> tuple[int | None, list[Observation]]:
+def latest_offers(ctx: Context, conn: sqlite3.Connection, now: datetime, *,
+                  recover_failed: bool = False) -> tuple[int | None, list[Observation]]:
     """The latest completed run and the newest prices of every route-month (D42): that run's,
     for the far months only the day's pass asks for, the latest pass's (or newer), and for an
     airline source, which asks a few airport pairs a run in rotation (D47), the newest answer
     of each pair-month within its `answer_hours` (D69, `db.newest_answers`)."""
     run_id = db.latest_completed_run_id(conn)
-    if run_id is None:
-        return None, []
     last = db.get_meta_json(conn, DAILY_PASS)
     today = now.astimezone(i18n_pt.LISBON).date()
     far_from = collector_plan.first_far_month(today, ctx.config.collector.months_ahead)
-    offers = db.newest_observations(conn, run_id, (last["run"], far_from) if last else None)
-    seen = {o.id for o in offers}
-    for source in sorted(ryanair.AIRLINE_SOURCES):
+    cache = ctx.config.collector.source
+    airlines = ryanair.AIRLINE_SOURCES
+    logs = {name: answers.receipts(conn, name) for name in (cache, *airlines)}
+    # Airlines have a separate, shorter window even in the far departure months.
+    recent = (db.newest_observations(conn, run_id, (last["run"], far_from) if last else None)
+              if run_id is not None else [])
+    rows = [o for o in recent if o.source not in airlines]
+    for source in sorted(airlines):
         hours = getattr(ctx.config.airlines, source).answer_hours
-        offers += [o for o in db.newest_answers(conn, source, since=now - timedelta(hours=hours))
-                   if o.id not in seen]
+        rows.extend(db.newest_answers(conn, source, since=now - timedelta(hours=hours)))
+    finished = db.completed_results(conn, (o.last_run_id for o in rows))
+    offers = coverage.visible(rows, logs, cache=cache, airlines=airlines, finished=finished)
+    if recover_failed and (failed := logs[cache].fallback_runs()):
+        cutoff = now - timedelta(hours=ctx.config.detector.max_unchecked_hours)
+        good = db.completed_results(conn, failed.values())
+        fallback = db.offers_in_runs(conn, cache, set(good), since=cutoff)
+        offers.extend(coverage.recovered(fallback, failed, good))
     return run_id, offers
 
 
@@ -576,8 +699,8 @@ def missed_daily_pass_warning(ctx: Context, conn: sqlite3.Connection, now: datet
     return (f"the last daily pass (#{last['run']}, {last['day']}) started {hours} h {minutes:02d} "
             f"min ago, more than {DAILY_PASS_WARNING // timedelta(hours=1)} h: months "
             f"{c.months_ahead + 1}–{c.daily_months_ahead} and the never-seen routes were not "
-            "asked since. A pass where every request failed is not recorded: check the runs "
-            f"after {c.daily_pass_hour:02d}:00 Lisbon (D42).")
+            "asked since. A pass that was refused, cut short or answered less than 90% is not "
+            f"recorded: check the runs after {c.daily_pass_hour:02d}:00 Lisbon (D42, D108).")
 
 
 def run_dormancy(ctx: Context, conn: sqlite3.Connection, summary: RunSummary,
@@ -589,8 +712,10 @@ def run_dormancy(ctx: Context, conn: sqlite3.Connection, summary: RunSummary,
     """
     if summary.status == "failed":
         return []
+    failed = answers.receipts(conn, ctx.config.collector.source).failed
     return routes.mark_dormant(conn, ctx.config.routes, now or db.utcnow(),
-                               spare={r.key for r in summary.plan.waiting})
+                               spare={r.key for r in summary.plan.waiting} |
+                                     {name.partition("/")[0] for name in failed})
 
 
 # --- discover routes ------------------------------------------------------------
@@ -736,21 +861,35 @@ def run_detect(ctx: Context, conn: sqlite3.Connection, run_id: int | None = None
     if run_id is None:
         return None, []
     taken = db.deal_observation_ids(conn)
-    run_obs = db.observations_seen_since(conn, run_id)
+    start = now - timedelta(days=cfg.dedupe_days)
+    deadlines = db.confirmation_deadlines(conn, start)
+    # A full failure leaves latest_completed_run_id pointing to the previous
+    # success. Its prices are for bounded site fallback only, never a new deal.
+    last = db.latest_collection_start(conn)
+    floor = max(run_id, last[0]) if last else run_id
+    receipts = {name: answers.receipts(conn, name)
+                for name in (ctx.config.collector.source, *ryanair.AIRLINE_SOURCES)}
+    candidates = db.observations_seen_since(conn, floor)
+    finished = db.completed_results(conn, (o.last_run_id for o in candidates))
+    missing = detector.MissingFares(db.missing_cache_fares(conn, ctx.config.collector.source, start),
+                                    finished)
+    by_route = coverage.for_detection(
+        candidates, receipts, finished, since=now - timedelta(hours=cfg.max_unchecked_hours),
+        airlines=ryanair.AIRLINE_SOURCES, comparisons=COMPARISON_SOURCES)
 
     results = []
     for route in routes.active_routes(conn, ctx.config.routes):
-        offers = [o for o in run_obs if o.route_key == route.key and o.source not in COMPARISON_SOURCES]
+        offers = by_route.get(route.key, [])
         if not offers:
             results.append(RouteDetection(route.key, 0, None, None, "no_data", [], "no prices this run"))
             continue
         history = comparable(db.route_history(conn, route.origin, route.destination,
                                               since=now - timedelta(days=cfg.lookback_days),
                                               exclude_run_id=None))
-        recent = db.recently_flagged_offers(conn, route.origin, route.destination,
-                                            since=now - timedelta(days=cfg.dedupe_days))
+        recent = db.recently_flagged_offers(conn, route.origin, route.destination, since=start)
         found = detector.detect(offers, history, recent, cfg, route.price_cap_eur, now,
-                                cfg.max_deals_per_route, route.rules, taken=taken)
+                                cfg.max_deals_per_route, route.rules, taken=taken, deadlines=deadlines,
+                                missing=missing)
         # D53: every candidate joins the route's open promotion (one per route), else opens it.
         promotion_id = (promotion_for(conn, route.origin, route.destination, now)
                         if found.candidates else None)
@@ -770,7 +909,7 @@ def run_detect(ctx: Context, conn: sqlite3.Connection, run_id: int | None = None
 
 PROMOTION_LIVE = ("approved", "published")       # a date the site shows (website.LIVE)
 REJECTED_ALL = "todas as datas foram rejeitadas"   # a promotion's closed_reason after rejections
-PROMOTION_OPEN = (*db.OPEN_STATUSES, "published")  # a date that keeps the promotion open
+PROMOTION_OPEN = db.RECHECKABLE_STATUSES  # a date that keeps the promotion open
 
 
 def promotion_for(conn: sqlite3.Connection, origin: str, destination: str,
@@ -780,21 +919,26 @@ def promotion_for(conn: sqlite3.Connection, origin: str, destination: str,
     return found.id if found else db.insert_promotion(conn, origin, destination, now)
 
 
-def current_price(deal: Deal, obs: Observation) -> float:
-    """What the trip costs as far as we know: the last recheck's price (a stored observation,
-    within the tolerance of D53) when there was one, else the price it was detected at."""
-    return obs.price if deal.last_seen_price is None else deal.last_seen_price
-
-
 def latest_seen(conn: sqlite3.Connection, deal: Deal, obs: Observation) -> Observation | None:
     """The stored observation of the trip at the last recheck's price (D53), if any: what a live
     promotion page shows instead of the detected price (`promotions.json` `latest`)."""
     if deal.last_seen_price is None:
         return None
-    return db.trip_observation_at(conn, obs, deal.last_seen_price)
+    return db.trip_observation_at(conn, obs, deal.last_seen_price, checked_id=deal.checked_observation_id,
+                                  at=deal.last_checked_at)
 
 
-SHOWN_LATEST = (*db.OPEN_STATUSES, "published")   # the page shows their recheck's price
+SHOWN_LATEST = db.RECHECKABLE_STATUSES   # the page shows their recheck's price
+
+
+def missing_checked_fare(conn: sqlite3.Connection, deal: Deal, obs: Observation) -> bool:
+    """Some legacy checks pointed at a different airport or a now missing row.
+    Never revert a changed, untraceable price to the old ticket and keep selling it."""
+    if deal.last_seen_price is None:
+        return False
+    if deal.checked_observation_id is None and deal.last_seen_price == obs.price:
+        return False  # the original remains evidence for an unchanged legacy price
+    return latest_seen(conn, deal, obs) is None
 
 
 def shown_observation(conn: sqlite3.Connection, deal: Deal, obs: Observation) -> Observation:
@@ -804,6 +948,13 @@ def shown_observation(conn: sqlite3.Connection, deal: Deal, obs: Observation) ->
     if deal.status in SHOWN_LATEST:
         return latest_seen(conn, deal, obs) or obs
     return obs
+
+
+def promotion_order(conn: sqlite3.Connection, pair: tuple[Deal, Observation]) -> tuple[float, int]:
+    """Rank the price a reader will actually see. A later rise is not the price
+    of an archived deal, and an untraceable recheck must not choose a lead."""
+    deal, obs = pair
+    return shown_observation(conn, deal, obs).price, deal.id
 
 
 def stale_renders(conn: sqlite3.Connection, pairs: list[tuple[Deal, Observation]]
@@ -824,8 +975,10 @@ def promotion_dates(conn: sqlite3.Connection, promotion_id: int,
     `one_per_trip` (the site, the posts) a trip two deals share (the dearer one survives a
     bounce the cheaper one does not, D53) counts once, by its cheapest deal; the review pages
     pass False and see every deal."""
-    dates = [(d, o) for d, o in db.promotion_deals(conn, promotion_id) if d.status in statuses]
-    dates.sort(key=lambda pair: (current_price(*pair), pair[0].id))
+    dates = [(d, o) for d, o in db.promotion_deals(conn, promotion_id)
+             if d.status in statuses and (not one_per_trip or d.status not in PROMOTION_LIVE
+                                          or not missing_checked_fare(conn, d, o))]
+    dates.sort(key=lambda pair: promotion_order(conn, pair))
     if not one_per_trip:
         return dates
     seen, out = set(), []
@@ -972,6 +1125,20 @@ def graphql_client(ctx: Context) -> graphql.GraphQLClient:
                                  limiter=RateLimiter(c.graphql_requests_per_minute))
 
 
+def _graphql_session(ctx: Context, conn: sqlite3.Connection,
+                     now: datetime) -> graphql.GraphQLClient:
+    """A client for one step, unless the API refused a recent one (D112)."""
+    until = pauses.active(conn, graphql.SOURCE, now)
+    if until:
+        raise graphql.GraphQLError(f"paused until {until.isoformat()}")
+    return graphql_client(ctx)
+
+
+def _graphql_failure(conn: sqlite3.Connection, run: StepRun, label: str, exc: Exception) -> None:
+    pauses.cache_refusal(conn, exc, db.utcnow(), graphql.SOURCE)    # from the refusal, not the step's start
+    run.fail(label, exc)
+
+
 def enrich_targets(ctx: Context, conn: sqlite3.Connection, run_id: int,
                    now: datetime) -> list[Observation]:
     """The run's promotion candidates (open deals seen in it) first, then its low prices by
@@ -1049,8 +1216,9 @@ def enrich_offers(ctx: Context, conn: sqlite3.Connection, offers: list[Observati
     return) in the given order, at most `collector.enrich_per_run` queries, and store
     `with_baggage`, `baggage_code`, `gate` and `found_at` on each offer a row matches
     (`graphql.match`). Prices are never touched; an offer without a match keeps its fields
-    null. Answers are archived under an `enrich` run (D18). Never raises: a failed query (a
-    429 that kept failing, a GraphQL error) is listed in `errors` and the run goes on."""
+    null. Answers are archived under an `enrich` run (D18). Never raises: a failed query is
+    listed in `errors` and the run goes on; a refusal or a silent API ends the queries (D112)
+    and the offers left are asked on a later run."""
     return run_step(ctx, conn, _Enrich(lambda: offers), now)
 
 
@@ -1085,7 +1253,7 @@ class _Enrich(RunStep):
         self.tasks = list(groups.items())[:budget]
         self.skipped = sum(len(v) for v in list(groups.values())[budget:])
         try:
-            self.client = graphql_client(ctx)
+            self.client = _graphql_session(ctx, conn, now)
         except TravelpayoutsError as exc:
             return EnrichSummary(None, len(offers), 0, 0, len(offers), [str(exc)])
         self.rules = {key: route_for(ctx, conn, key).rules
@@ -1107,7 +1275,9 @@ class _Enrich(RunStep):
         with ThreadPoolExecutor(max_workers=ctx.config.collector.workers) as pool:
             for (key, group), (answer, exc) in zip(self.tasks, pool.map(self._fetch, self.tasks)):
                 if exc is not None:
-                    run.fail(f"{key[0]}-{key[1]} {key[2]} {key[3]}", exc)
+                    _graphql_failure(conn, run, f"{key[0]}-{key[1]} {key[2]} {key[3]}", exc)
+                    if isinstance(exc, NotAttempted):
+                        self.skipped += len(group)
                     continue
                 run.answer(answer.response, observations=len(answer.offers),
                            new=_store_matches(conn, group, answer.offers))
@@ -1116,7 +1286,7 @@ class _Enrich(RunStep):
 
     def finish(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, status: str,
                now: datetime) -> EnrichSummary:
-        return EnrichSummary(run.run_id, self.n_offers, len(self.tasks), run.n_new, self.skipped,
+        return EnrichSummary(run.run_id, self.n_offers, run.n_requests, run.n_new, self.skipped,
                              run.errors)
 
 
@@ -1176,7 +1346,7 @@ class _SpecialOffers(RunStep):
         if not deals:
             return SpecialOffersSummary(None, 0, 0, 0, [])
         try:
-            self.client = graphql_client(ctx)
+            self.client = _graphql_session(ctx, conn, now)
         except TravelpayoutsError as exc:
             return SpecialOffersSummary(None, len(deals), 0, 0, [str(exc)])
         self.by_origin: dict[str, list[tuple[Deal, Observation]]] = {}
@@ -1190,7 +1360,7 @@ class _SpecialOffers(RunStep):
             try:
                 answer = self.client.special_offers_round_trip(origin)
             except Exception as exc:          # one origin must not lose the rest
-                run.fail(origin, exc)
+                _graphql_failure(conn, run, origin, exc)
                 continue
             rows = answer.response["payload"].get("data", {}).get(graphql.SPECIAL_OFFERS_FIELD) or []
             run.answer(answer.response, observations=len(rows),
@@ -1198,7 +1368,7 @@ class _SpecialOffers(RunStep):
 
     def finish(self, ctx: Context, conn: sqlite3.Connection, run: StepRun, status: str,
                now: datetime) -> SpecialOffersSummary:
-        return SpecialOffersSummary(run.run_id, self.n_deals, len(self.by_origin), run.n_new,
+        return SpecialOffersSummary(run.run_id, self.n_deals, run.n_requests, run.n_new,
                                     run.errors)
 
 
@@ -1220,26 +1390,40 @@ def run_recheck(ctx: Context, conn: sqlite3.Connection, run_id: int | None = Non
                 now: datetime | None = None) -> list[tuple[Deal, Observation, Recheck]]:
     """Re-verify every open deal against the newest run; expire the ones that moved.
 
-    A deal is only judged when the run is newer than the deal's own data and the run
-    returned prices for that route (a failed request must not expire anything).
+    Only a successful answer for this source, airport (or city) and month
+    can say a fare has gone. A failure gets bounded grace, never a new timestamp.
     """
     now = now or db.utcnow()
-    run_id = run_id or db.latest_completed_run_id(conn)
     if run_id is None:
-        return []
-    latest = db.observations_seen_since(conn, run_id)
+        last = db.latest_collection_start(conn)
+        run_id = last[0] if last else None
+    pending = db.recheckable_deals(conn)
+    rows = db.observations_seen_since(conn, run_id) if run_id is not None and pending else []
+    indexed = coverage.by_scope(rows, ryanair.AIRLINE_SOURCES)
+    logs = {name: answers.receipts(conn, name) for name in {o.source for _, o in pending}}
+    checks = []
+    for deal, obs in pending:
+        airline = obs.source in ryanair.AIRLINE_SOURCES
+        name = coverage.scope(obs, airline=airline)
+        matched = indexed.get((obs.source, obs.route_key, name), [])
+        answered = logs[obs.source].confirmation(obs, matched, floor=run_id, airline=airline)
+        checks.append((deal, obs, answered, [o for o in matched if o.last_run_id == answered]))
+    finished = db.completed_results(conn, (run for _, _, run, _ in checks))
     results = []
-    for deal, obs in db.open_deals(conn):
-        # The deal's own source only: the price shown must still hold where the link goes
-        # (D13, D47); another source's price is a comparison, never a confirmation.
-        route_latest = [o for o in latest if o.route_key == obs.route_key and o.source == obs.source]
-        if obs.run_id >= run_id or not route_latest:
-            continue
+    for deal, obs, answered, offers in checks:
         rules = route_for(ctx, conn, obs.route_key).rules
-        result = recheck(obs, route_latest, ctx.config.detector, now, rules=rules,
-                         typical_low=deal.baseline_median)
-        db.record_recheck(conn, deal.id, valid=result.valid, latest_price=result.latest_price,
-                          reason=result.reason, kind=result.kind, at=now)
+        check = scheduled_recheck(deal, obs, offers, ctx.config.detector, rules, now, finished.get(answered))
+        if check is None:
+            continue
+        result, at, missing = check
+        if result.kind == "rules":
+            # A local rule or timeout is not a new successful fetch. Keep the last real check.
+            db.expire_deal(conn, deal.id, result.reason, kind="rules", at=at,
+                           confirmation_missing=missing, statuses=db.RECHECKABLE_STATUSES)
+        else:
+            db.record_recheck(conn, deal.id, valid=result.valid, latest_price=result.latest_price,
+                              reason=result.reason, kind=result.kind, at=at,
+                              checked_observation_id=result.observation_id)
         if not result.valid:
             _mark_expired_outputs(ctx, deal.id, result.reason, now)
         results.append((db.get_deal(conn, deal.id)[0], obs, result))
@@ -1291,14 +1475,14 @@ def run_probe_expiry(ctx: Context, conn: sqlite3.Connection,
     now = now or db.utcnow()
     cfg = ctx.config.detector.probe_expiry
     expired = []
-    for deal, obs in db.open_deals(conn):
+    for deal, obs in db.recheckable_deals(conn):
         readings = db.trip_observations(conn, obs, COMPARISON_SOURCES)
         hit = probe_contradiction(obs, readings, cfg, now)
         if hit is None:
             continue
         reason = hit.reason
         db.expire_deal(conn, deal.id, reason, kind="contradicted", at=now,
-                       statuses=db.OPEN_STATUSES)
+                       statuses=db.RECHECKABLE_STATUSES)
         _mark_expired_outputs(ctx, deal.id, reason, now)
         expired.append((db.get_deal(conn, deal.id)[0], obs, reason))
     close_empty_promotions(conn, now)
@@ -1333,43 +1517,70 @@ def _mark_expired_outputs(ctx: Context, deal_id: int, reason: str, now: datetime
 
 # --- review (approval queue) ---------------------------------------------------
 
-def price_source(ctx: Context) -> TravelpayoutsSource:
+def price_source(ctx: Context, *, max_attempts: int = 3) -> TravelpayoutsSource:
     c = ctx.config.collector
     return TravelpayoutsSource(ctx.secrets.travelpayouts_token, currency=c.currency,
                                limit=c.limit_per_request, market=c.market,
-                               booking_base=c.booking_base,
+                               booking_base=c.booking_base, max_attempts=max_attempts,
                                limiter=RateLimiter(c.requests_per_minute))
 
 
 def _fetch_trip_month(ctx: Context, conn: sqlite3.Connection,
-                      obs: Observation) -> tuple[Fetched, RouteRules]:
-    """The deal's route and departure month, priced now (one request) at the deal's own
-    source: the price shown must come from the same place as the link (D13, D47)."""
+                      obs: Observation, now: datetime) -> tuple[Fetched, RouteRules]:
+    """The deal's route and departure month, priced now at the deal's own source: the price shown
+    must come from the same place as the link (D13, D47). One request, as in the review Function
+    (D29): the reviewer or the next full path asks again, and the approvals never spend the
+    site build's time on retries (D112)."""
     rules = route_for(ctx, conn, obs.route_key).rules
     month = obs.departure_date.replace(day=1)
-    if obs.source == ryanair.SOURCE:
-        fetched = ryanair_source(ctx).fetch_fares(obs.origin, obs.destination,
-                                                  obs.destination_airport or "", month, rules=rules)
-    else:
-        fetched = price_source(ctx).fetch(obs.origin, obs.destination, month, rules=rules)
+    airline = obs.source == ryanair.SOURCE
+    source = ryanair.SOURCE if airline else ctx.config.collector.source
+    paused = pauses.active(conn, source, now)
+    if paused:
+        raise NotAttempted(f"{'a Ryanair' if airline else 'o Travelpayouts'} está em pausa até "
+                           f"{i18n_pt.lisbon_from(paused)}")
+    try:
+        if airline:
+            fetched = ryanair_source(ctx).fetch_fares(obs.origin, obs.destination,
+                                                      obs.destination_airport or "", month, rules=rules)
+        else:
+            fetched = price_source(ctx, max_attempts=1).fetch(obs.origin, obs.destination, month,
+                                                              rules=rules)
+    except RyanairError as exc:
+        if exc.kind == "blocked":
+            pauses.airline_refusal(conn, exc, now, ctx.config.airlines.ryanair.blocked_hours)
+        raise
+    except TravelpayoutsError as exc:
+        pauses.cache_refusal(conn, exc, now)
+        raise
     return fetched, rules
 
 
 CHECK_FAILED = "Não foi possível verificar o preço agora"
 
 
-def check_failure(exc: Exception) -> str:
+def _come_back(retry_after: str | None, now: datetime) -> str:
+    """When a rate-limited check is worth repeating: what the provider asked, a minute at least."""
+    at = pauses.retry_at(now, retry_after, pauses.RATE_WINDOW)
+    if at == now + pauses.RATE_WINDOW:
+        return "daqui a um minuto"
+    return f"a partir de {i18n_pt.lisbon_from(at)}"
+
+
+def check_failure(exc: Exception, now: datetime) -> str:
     """The reviewer's pt-PT reason when the provider couldn't price a deal: no English and no
     response text (that stays in the run's error / the log). The review Function says the same
     (web/functions/_lib/review/live-check.ts; cases in live-check-cases.json `failures`)."""
-    if isinstance(exc, RyanairError) and exc.kind == "blocked":
+    if isinstance(exc, NotAttempted):
+        why = str(exc)
+    elif isinstance(exc, RyanairError) and exc.kind == "blocked":
         why = "a Ryanair recusou o pedido (a fonte fica em pausa)"
     elif isinstance(exc, RyanairError) and exc.kind == "http":
         why = f"a Ryanair respondeu com o erro HTTP {exc.status}"
     elif isinstance(exc, RyanairError):
         why = "resposta inesperada da Ryanair"
     elif isinstance(exc, TravelpayoutsError) and exc.kind == "http" and exc.status == 429:
-        why = "o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto"
+        why = f"o Travelpayouts está a limitar os pedidos. Tenta {_come_back(exc.retry_after, now)}"
     elif isinstance(exc, TravelpayoutsError) and exc.kind == "http":
         why = f"o Travelpayouts respondeu com o erro HTTP {exc.status}"
     elif isinstance(exc, TravelpayoutsError) and exc.kind == "api":
@@ -1442,20 +1653,24 @@ def live_check(ctx: Context, conn: sqlite3.Connection, deal_id: int,
         return deal, price_now(ctx, conn, deal_id, now)
     run_id = db.start_run(conn, obs.source, scope="live_check")
     try:
-        fetched, rules = _fetch_trip_month(ctx, conn, obs)
+        fetched, rules = _fetch_trip_month(ctx, conn, obs, now or db.utcnow())
     except Exception as exc:
-        db.finish_run(conn, run_id, status="failed", n_requests=1, n_observations=0, error=str(exc))
-        raise ReviewError(check_failure(exc)) from exc
+        db.finish_run(conn, run_id, status="failed", n_requests=0 if isinstance(exc, NotAttempted) else 1,
+                      n_observations=0, error=str(exc))
+        raise ReviewError(check_failure(exc, now or db.utcnow())) from exc
     fresh = fetched.observations
     stored = db.insert_observations(conn, run_id, fresh)
     archive.write_run(ctx.object_store, conn, run_id, [fetched.response])
     db.finish_run(conn, run_id, status="ok", n_requests=1, n_observations=len(fresh),
                   n_new=stored.new, error=None)
     now = now or db.utcnow()
-    result = recheck(obs, fresh, ctx.config.detector, now, rules=rules,
+    # Look up the stored rows so that a deduplicated quote keeps its own id.
+    checked = [o for o in db.observations_seen_since(conn, run_id) if o.last_run_id == run_id]
+    result = recheck(obs, checked, ctx.config.detector, now, rules=rules,
                      typical_low=deal.baseline_median)
     db.record_recheck(conn, deal_id, valid=result.valid, latest_price=result.latest_price,
-                      reason=result.reason, kind=result.kind, at=now)
+                      reason=result.reason, kind=result.kind, at=now,
+                      checked_observation_id=result.observation_id)
     if not result.valid:
         _mark_expired_outputs(ctx, deal_id, result.reason, now)
         close_empty_promotions(conn, now)
@@ -1466,14 +1681,14 @@ def price_now(ctx: Context, conn: sqlite3.Connection, deal_id: int,
               now: datetime | None = None) -> Recheck:
     """The approval gate: this deal's trip priced right now, same rule as the recheck.
 
-    Stores nothing and changes no status, like the review Function (which has no database):
-    a moved price refuses the approval, and the run's own recheck expires the deal (D26).
+    Stores no price or decision. A source refusal records only its pause. A moved price
+    refuses approval, and the run's own recheck expires the deal (D26).
     """
     deal, obs = db.get_deal(conn, deal_id)
     try:
-        fetched, rules = _fetch_trip_month(ctx, conn, obs)
+        fetched, rules = _fetch_trip_month(ctx, conn, obs, now or db.utcnow())
     except Exception as exc:
-        raise ReviewError(check_failure(exc)) from exc
+        raise ReviewError(check_failure(exc, now or db.utcnow())) from exc
     return recheck(obs, fetched.observations, ctx.config.detector, now or db.utcnow(), rules=rules,
                    typical_low=deal.baseline_median)
 
@@ -1596,6 +1811,18 @@ def run_auto_approve(ctx: Context, conn: sqlite3.Connection,
     written = False
     for deal, obs in db.deals_with_status(conn, "rendered"):
         why = auto_review.disqualified(deal, obs, cfg, now=now)
+        if not why and cfg.require_airline_history and obs.source in ryanair.AIRLINE_SOURCES:
+            detector_cfg = ctx.config.detector
+            history = db.month_observations(
+                conn, obs, seen_since=deal.detected_at - timedelta(days=detector_cfg.lookback_days),
+                until=deal.detected_at)
+            base = auto_review.airline_history(obs, history, detector_cfg,
+                                               route_for(ctx, conn, obs.route_key).rules,
+                                               at=deal.detected_at)
+            if not detector.is_mature(base, detector_cfg):
+                why = (f"histórico da companhia para {obs.destination_airport} em "
+                       f"{obs.departure_date:%m/%Y} com {base.sample_size} de "
+                       f"{detector_cfg.min_baseline_days} dias necessários")
         if why is not None:
             results.append(AutoReview(deal.id, obs.route_key, False, why))
             continue
@@ -1651,12 +1878,28 @@ class PostResult:
     reason: str | None = None
 
 
+def _same_quote(conn: sqlite3.Connection, original: int, current: int) -> bool:
+    """Rechecking an unchanged ticket can create another observation every day."""
+    if original == current:
+        return True
+    try:
+        before, after = db.get_observation(conn, original), db.get_observation(conn, current)
+    except KeyError:
+        return False
+    return before.same_quote(after)
+
+
 def _message(ctx: Context, conn: sqlite3.Connection, post: Post, deal: Deal,
              obs: Observation) -> posting.Message:
     view = text_view(ctx, conn, deal, obs)
     text = deal_caption_text(ctx, view) if post.channel == "instagram" else whatsapp_text(view)
-    return posting.Message(post, deal, obs, f"{view.origin_city} → {view.destination_headline}",
-                           view.price, text, deal.affiliate_url)
+    shown = obs if obs.id == view.observation_id else db.get_observation(conn, view.observation_id)
+    other = tuple((d.deal_id, d.observation_id) for d in view.other_dates)
+    return posting.Message(post, deal, shown, f"{view.origin_city} → {view.destination_headline}",
+                           view.price, text, deal.affiliate_url, other,
+                           original_fares_valid=posting.caption_still_valid(
+                               post, deal.id, {deal.id: shown.id, **dict(other)},
+                               lambda before, after: _same_quote(conn, before, after)))
 
 
 @dataclass(frozen=True)
@@ -1801,9 +2044,16 @@ def _run_stories(ctx: Context, conn: sqlite3.Connection, publishers: dict[str, p
         publisher = publishers.get(post.channel)
         if post.story_status != Story.PENDING or not isinstance(publisher, posting.StoryPublisher):
             continue
-        deal, _ = db.get_deal(conn, post.deal_id)
-        what = f"Story Instagram deal {post.deal_id}"
+        # A grouped promotion can have a different cover from the date that queued it.
+        subject = post.quoted_fares[0][0] if post.quoted_fares else post.deal_id
+        deal, obs = db.get_deal(conn, subject)
+        what = f"Story Instagram deal {subject}"
         verdict = posting.story_verdict(post, deal, now=now, max_check_age=max_check_age)
+        if (verdict.action is posting.VerdictAction.PUBLISH and post.quoted_fares
+                and (missing_checked_fare(conn, deal, obs) or not _same_quote(
+                    conn, post.quoted_fares[0][1], shown_observation(conn, deal, obs).id))):
+            verdict = posting.Verdict(posting.VerdictAction.CANCEL,
+                                      "A tarifa da capa mudou. A story já não sai.")
         if verdict.action is posting.VerdictAction.CANCEL:
             db.save_post_progress(conn, post.id, story_status=Story.SKIPPED,
                                   story_note=verdict.reason)
@@ -1859,6 +2109,13 @@ def run_publish(ctx: Context, conn: sqlite3.Connection, now: datetime | None = N
             closed = promotion_closed(conn, post)           # D53: the whole promotion is over
             if closed is not None:
                 verdict = posting.Verdict(posting.VerdictAction.CANCEL, closed)
+            elif (verdict.action is posting.VerdictAction.PUBLISH
+                  and missing_checked_fare(conn, deal, obs)):
+                verdict = posting.Verdict(posting.VerdictAction.WAIT,
+                                          "Falta o registo da tarifa. Aguarda nova confirmação.")
+            elif verdict.action is posting.VerdictAction.PUBLISH and stale_renders(conn, [(deal, obs)]):
+                verdict = posting.Verdict(posting.VerdictAction.WAIT,
+                                          "A imagem ainda mostra a tarifa anterior. Aguarda a nova versão.")
             if verdict.action is posting.VerdictAction.CANCEL:
                 db.settle_post(conn, post.id, "cancelled", at=now, reason=verdict.reason)
                 action, reason = posting.PostAction.CANCELLED, verdict.reason
@@ -1896,6 +2153,9 @@ def post_subject(conn: sqlite3.Connection, post: Post) -> tuple[Deal, Observatio
     """What a post is about now (D53): the lead of its promotion (the cheapest live date, with
     the other dates in its text) while the promotion has one; else the date that queued it,
     whose status then decides the verdict (expired or rejected: cancelled)."""
+    if post.quoted_fares:
+        # A retry must reconcile the previous send, even if a new date got cheaper.
+        return db.get_deal(conn, post.quoted_fares[0][0])
     deal, obs = db.get_deal(conn, post.deal_id)
     lead = promotion_lead(conn, deal) if post.promotion_id is not None else None
     return lead or (deal, obs)
@@ -2524,7 +2784,8 @@ def other_dates(conn: sqlite3.Connection, deal: Deal) -> tuple[OtherDate, ...]:
     post; nothing for an ungrouped deal."""
     if deal.promotion_id is None:
         return ()
-    return tuple(other_date(d, o) for d, o in promotion_dates(conn, deal.promotion_id)
+    return tuple(other_date(d, shown_observation(conn, d, o))
+                 for d, o in promotion_dates(conn, deal.promotion_id)
                  if d.id != deal.id)
 
 
@@ -2554,7 +2815,7 @@ def text_view(ctx: Context, conn: sqlite3.Connection, deal: Deal, obs: Observati
                            destination_city=route.city_pt,
                            photo=PhotoCredit.from_photo(db.get_photo(conn, obs.destination), None),
                            other_dates=other_dates(conn, deal),
-                           route_airports=route_airports(route))
+                           route_airports=route_airports(route), priced=shown_observation(conn, deal, obs))
 
 
 def deal_caption_text(ctx: Context, view: DealView) -> str:
@@ -2594,9 +2855,8 @@ def run_rerender_stale(ctx: Context, conn: sqlite3.Connection,
 
 def render_pairs(ctx: Context, conn: sqlite3.Connection,
                  pairs: list[tuple[Deal, Observation]]) -> list[tuple[Path, Deal]]:
-    """Slides, caption and meta of each deal at the price its page shows (`shown_observation`,
-    D66), recorded with that observation; everything but the price stays the detected
-    observation's, as on the page. A new deal becomes rendered."""
+    """Slides, caption and meta from the same observation as the page (D88).
+    A new deal becomes rendered."""
     pairs = [db.get_deal(conn, d.id) for d, _ in pairs]   # fresh rows (status may have moved)
     if not pairs:
         return []

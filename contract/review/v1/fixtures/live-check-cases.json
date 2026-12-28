@@ -33,6 +33,20 @@
   },
   "cases": [
     {
+      "name": "an offer that does not say where it leaves from confirms nothing",
+      "items": [
+        {
+          "price": 58,
+          "origin_airport": null
+        }
+      ],
+      "expected": {
+        "valid": false,
+        "price_eur": null,
+        "reason": "a fonte já não mostra esta tarifa nas mesmas condições"
+      }
+    },
+    {
       "name": "same price, found today",
       "items": [
         {
@@ -93,7 +107,7 @@
       "expected": {
         "valid": false,
         "price_eur": null,
-        "reason": "a viagem já não aparece nos preços mais recentes"
+        "reason": "a fonte já não mostra esta tarifa nas mesmas condições"
       }
     },
     {
@@ -102,7 +116,7 @@
       "expected": {
         "valid": false,
         "price_eur": null,
-        "reason": "a viagem já não aparece nos preços mais recentes"
+        "reason": "a fonte já não mostra esta tarifa nas mesmas condições"
       }
     },
     {
@@ -148,7 +162,7 @@
       }
     },
     {
-      "name": "the cheapest first: a stale copy listed before a fresh one at the same price decides",
+      "name": "a stale copy must not hide a fresh one at the same price",
       "items": [
         {
           "price": 58,
@@ -159,10 +173,72 @@
         }
       ],
       "expected": {
-        "valid": false,
+        "valid": true,
         "price_eur": 58,
-        "reason": "o preço foi visto pela última vez a 01/10, há mais de 3 dias"
+        "reason": "continua a 58 €"
       }
+    },
+    {
+      "name": "Dubai search explicitly returning Sharjah with its matching airport path",
+      "deal": {"destination": "DXB", "arrival_iata": "SHJ", "airline_code": "TP"},
+      "items": [
+        {"price": 28, "destination": "SHJ", "destination_airport": "DXB", "link": "/search/LIS2011SHJ23111"},
+        {"price": 29, "destination": "LHR", "destination_airport": "SHJ", "link": "/search/LIS2011SHJ23111"},
+        {"price": 30, "destination": "SHJ", "destination_airport": "SHJ", "link": "/search/LIS2011DXB23111"},
+        {"price": 58, "destination": "SHJ", "destination_airport": "SHJ", "link": "/search/LIS2011SHJ23111?search_date=14102026"}
+      ],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
+      "name": "a Sharjah fare cannot renew a flight to Dubai International",
+      "deal": {"destination": "DXB", "arrival_iata": "DXB"},
+      "items": [
+        {"price": 28, "destination": "DXB", "destination_airport": "SHJ", "link": "/search/LIS2011SHJ23111?search_date=14102026"}
+      ],
+      "expected": {"valid": false, "price_eur": null, "reason": "a fonte já não mostra esta tarifa nas mesmas condições"}
+    },
+    {
+      "name": "other matching airport and link pairs outside the requested city are not candidates",
+      "items": [
+        {"price": 28, "destination": "PAR", "destination_airport": "CDG", "link": "/search/LIS2011CDG23111"},
+        {"price": 29, "destination": "LON", "destination_airport": "SHJ", "link": "/search/LIS2011SHJ23111"},
+        {"price": 58}
+      ],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
+      "name": "a cheaper flight on the same dates at another airport or airline is not the deal",
+      "deal": {"arrival_iata": "LGW", "airline_code": "TP"},
+      "items": [{"price": 28, "destination_airport": "LHR"}, {"price": 37, "airline": "FR"}, {"price": 64}],
+      "expected": {"valid": false, "price_eur": 64, "reason": "o preço subiu para 64 €"}
+    },
+    {
+      "name": "invalid rows cannot undercut a valid return price",
+      "items": [{"price": true}, {"price": 1, "origin_airport": "OPO"}, {"price": 2, "destination": "PAR"},
+        {"price": 3, "transfers": -1}, {"price": 4, "currency": "USD"}, {"price": 5, "return_at": "2026-02-31"}, {"price": 58}],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
+      "name": "never quote a link for another departure, destination or booking site",
+      "items": [
+        {"price": 28, "origin": "OPO"},
+        {"price": 29, "link": "/search/LIS2011PAR23111"},
+        {"price": 30, "link": "/search/LIS0511LON08111"},
+        {"price": 31, "link": "https://example.com/search/LIS2011LON23111"},
+        {"price": 58}
+      ],
+      "expected": {"valid": true, "price_eur": 58, "reason": "continua a 58 €"}
+    },
+    {
+      "name": "never promote a flight departing today in Lisbon during summer time",
+      "now": "2026-10-13T23:15:00Z", "deal": {"departure_date": "2026-10-14", "return_date": "2026-10-17"},
+      "items": [],
+      "expected": {"valid": false, "price_eur": null, "reason": "a data de partida já chegou"}
+    },
+    {
+      "name": "an impossible future search date does not qualify as fresh",
+      "items": [{"price": 48, "link": "/search/LIS2011LON23111?search_date=18102026"}],
+      "expected": {"valid": false, "price_eur": null, "reason": "a data de observação é futura"}
     },
     {
       "name": "UTC timestamps just after midnight: the link's local dates match",
@@ -209,7 +285,7 @@
       "expected": {
         "valid": false,
         "price_eur": null,
-        "reason": "a viagem já não aparece nos preços mais recentes"
+        "reason": "a fonte já não mostra esta tarifa nas mesmas condições"
       }
     },
     {
@@ -426,7 +502,7 @@
       }
     },
     {
-      "name": "no stop limit: any counts pass",
+      "name": "known stop counts must match even when the route has no stop limit",
       "deal": {
         "destination": "NYC",
         "price_eur": 420,
@@ -449,6 +525,31 @@
           "price": 399,
           "transfers": 2,
           "return_transfers": 2,
+          "departure_at": "2026-12-02T10:00:00+00:00",
+          "return_at": "2026-12-12T18:00:00+00:00",
+          "link": "/search/LIS0212NYC12121?search_date=14102026"
+        }
+      ],
+      "expected": {
+        "valid": false,
+        "price_eur": null,
+        "reason": "a fonte já não mostra esta tarifa nas mesmas condições"
+      }
+    },
+    {
+      "name": "no stop limit accepts a matching multi-stop itinerary",
+      "deal": {
+        "destination": "NYC", "price_eur": 420, "direct": false,
+        "transfers": 3, "return_transfers": 2,
+        "departure_date": "2026-12-02", "return_date": "2026-12-12",
+        "rules": {
+          "direct_only": false, "max_transfers": null, "min_nights": 5,
+          "max_nights": 21, "max_offer_age_days": 3
+        }
+      },
+      "items": [
+        {
+          "destination": "NYC", "price": 399, "transfers": 3, "return_transfers": 2,
           "departure_at": "2026-12-02T10:00:00+00:00",
           "return_at": "2026-12-12T18:00:00+00:00",
           "link": "/search/LIS0212NYC12121?search_date=14102026"
@@ -581,13 +682,88 @@
     }
   ],
   "failures": {
-    "description": "When the provider can't price the deal, the reviewer reads a pt-PT reason without English or response text (pipeline.check_failure, live-check.ts liveCheck). Each case is one provider answer: an HTTP status (with a body), a payload, no answer at all, or no API token.",
+    "description": "When the provider can't price the deal, the reviewer reads a pt-PT reason without English or response text (pipeline.check_failure, live-check.ts liveCheck). Each case is one provider answer at the default time: an HTTP status (with a body and, on a 429, the 'retry_after' header), a payload, no answer at all, or no API token.",
     "cases": [
       {
         "name": "rate limited",
         "http_status": 429,
         "body": "Too Many Requests",
         "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "rate limited for longer, in seconds",
+        "http_status": 429,
+        "retry_after": "2430",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta a partir de 14/10/2026 às 11:11."
+      },
+      {
+        "name": "rate limited until an HTTP date",
+        "http_status": 429,
+        "retry_after": "Wed, 14 Oct 2026 12:00:00 GMT",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta a partir de 14/10/2026 às 13:00."
+      },
+      {
+        "name": "rate limited with a wait nobody can read",
+        "http_status": 429,
+        "retry_after": "soon",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "rate limited for exactly a week, the longest wait",
+        "http_status": 429,
+        "retry_after": "604800",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta a partir de 21/10/2026 às 10:30."
+      },
+      {
+        "name": "a wait of years is a timestamp or a mistake, not a wait",
+        "http_status": 429,
+        "retry_after": "1792056600",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "a number no clock can hold",
+        "http_status": 429,
+        "retry_after": "99999999999999999999",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "an HTTP date more than a week away",
+        "http_status": 429,
+        "retry_after": "Wed, 14 Oct 2099 12:00:00 GMT",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "an ISO date is not an HTTP date",
+        "http_status": 429,
+        "retry_after": "2026-10-14T12:00:00Z",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "a date without its time zone",
+        "http_status": 429,
+        "retry_after": "Wed, 14 Oct 2026 12:00:00",
+        "body": "Too Many Requests",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts está a limitar os pedidos. Tenta daqui a um minuto."
+      },
+      {
+        "name": "a page instead of JSON",
+        "http_status": 200,
+        "body": "<html>Maintenance</html>",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts devolveu um erro."
+      },
+      {
+        "name": "an empty answer",
+        "http_status": 200,
+        "body": "",
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts devolveu um erro."
       },
       {
         "name": "server error",
@@ -600,6 +776,18 @@
         "http_status": 401,
         "body": "Unauthorized",
         "expected": "Não foi possível verificar o preço agora: o Travelpayouts respondeu com o erro HTTP 401."
+      },
+      {
+        "name": "an answer for a different month cannot withdraw a November fare",
+        "payload": {"success": true, "currency": "eur", "data": [
+          {"price": 58, "departure_at": "2026-12-20T08:30:00Z", "return_at": "2026-12-23T12:15:00Z"}
+        ]},
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts devolveu um erro."
+      },
+      {
+        "name": "a different currency is a provider failure, never a euro fare",
+        "payload": {"success": true, "currency": "usd", "data": [{"price": 50}]},
+        "expected": "Não foi possível verificar o preço agora: o Travelpayouts devolveu um erro."
       },
       {
         "name": "error in the payload",

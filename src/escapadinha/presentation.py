@@ -13,8 +13,9 @@ from escapadinha.models import Deal, Observation, Photo
 DISCLOSURE = ("Publicidade · Este post contém links de afiliado: se reservares através deles, "
               "podemos receber uma comissão, sem custo extra para ti.")
 # The disclosure next to low prices' booking links on route pages (D24).
-SITE_DISCLOSURE = ("Publicidade: os botões de reserva são links de afiliado. Se reservares através "
-                   "deles, podemos receber uma comissão, sem custo extra para ti.")
+SITE_DISCLOSURE = ("Publicidade: podemos receber uma comissão se reservares através das ligações "
+                   "de afiliado dos nossos parceiros, sem custo extra para ti. "
+                   "As ligações diretas às companhias aéreas não dão comissão.")
 # The disclosure in every affiliate block of an itinerary or tip (eSIM, insurance, activities, D37).
 BLOCK_DISCLOSURE = ("Publicidade: esta ligação é um link de afiliado. Se comprares através dela, "
                     "podemos receber uma comissão, sem custo extra para ti.")
@@ -26,6 +27,8 @@ SOURCE_LABELS = {"travelpayouts": "Aviasales", "ryanair": "Ryanair", "google_fli
 # would be false there.
 DIRECT_DISCLOSURE = ("Ligação direta ao site da companhia aérea: não recebemos comissão por "
                      "esta reserva.")
+MIXED_DISCLOSURE = ("Publicidade · Há ligações diretas à companhia e ligações de afiliado. "
+                    "Só as de afiliado podem dar-nos comissão, sem custo extra para ti.")
 
 
 def source_label(source: str) -> str:
@@ -81,12 +84,13 @@ class OtherDate:
     deal_id: int
     observation_id: int
     line: str          # 'ida sex, 12 dez, volta seg, 15 dez (3 noites) · 58 €'
+    own_fare: bool = False
 
 
 def other_date(deal: Deal, o: Observation) -> OtherDate:
     return OtherDate(deal.id, o.id, f"ida {pt.short_date(o.departure_date)}, volta "
                                     f"{pt.short_date(o.return_date)} ({pt.nights(o.nights)}) "
-                                    f"· {pt.eur(o.price)}")
+                                    f"· {pt.eur(o.price)}", o.source in AIRLINE_SOURCES)
 
 
 @dataclass(frozen=True)
@@ -116,6 +120,7 @@ class DealView:
     affiliate_url: str | None     # tracked partner link (None if conversion failed)
     photo: PhotoCredit
     disclosure: str = DISCLOSURE
+    own_fare: bool = False
     # From the GraphQL match only (D43); None = unknown, and then no line is printed.
     baggage: bool | None = None           # a checked bag is included
     baggage_line: str | None = None       # 'com mala de porão incluída' / 'sem mala de porão'
@@ -126,6 +131,12 @@ class DealView:
     # D53: the promotion's other live dates, cheapest first, as caption lines ("ida 12 dez,
     # volta 15 dez · 58 €"); each price is another deal's observation (traced by the deal id).
     other_dates: tuple[OtherDate, ...] = ()
+
+    @property
+    def caption_disclosure(self) -> str:
+        if any(d.own_fare != self.own_fare for d in self.other_dates):
+            return MIXED_DISCLOSURE
+        return self.disclosure
 
     @property
     def destination_headline(self) -> str:
@@ -149,8 +160,7 @@ class DealView:
         return f"o preço mais baixo que vimos nesta rota para partidas em {self.departure_month}"
 
     def meta(self, deal: Deal, observation: Observation, booking_base: str) -> dict:
-        """Traceability record written next to the slides: the observation of the price they
-        show, and (D66) the detected one their found day, airline and baggage come from."""
+        """The exact quote behind the slides, plus the original detection for the audit."""
         return {
             "deal_id": deal.id,
             "observation_id": observation.id,
@@ -201,15 +211,13 @@ def build_deal_view(deal: Deal, o: Observation, *, origin_city: str, destination
                     photo: PhotoCredit, other_dates: tuple[OtherDate, ...] = (),
                     route_airports: tuple[str, ...] = (),
                     priced: Observation | None = None) -> DealView:
-    """What a deal's slides and caption show, from its detected observation `o`. `priced`
-    (D66): the observation whose price the page shows instead (the recheck's held price, D53).
-    Only the price moves to it, as on the page: the price, its discount, the id it traces to
-    and when we fetched it; the found day, the airline, the airport and the baggage stay `o`'s
-    (the recheck's row is not enriched, and the page prints the detected ones)."""
+    """Keep the fare's details with its price. An unknown allowance on a new quote
+    cannot inherit a checked bag from an earlier ticket. D53 still fixes the baseline."""
+    detected = o
+    o = priced or detected
     direct = _direct(o)
-    p = priced or o
     return DealView(
-        deal_id=deal.id, observation_id=p.id,
+        deal_id=deal.id, observation_id=o.id,
         origin_iata=o.origin, destination_iata=o.destination,
         origin_city=origin_city, destination_city=destination_city,
         arrival_code=o.destination_airport.upper() if o.destination_airport else None,
@@ -217,18 +225,22 @@ def build_deal_view(deal: Deal, o: Observation, *, origin_city: str, destination
             o.destination_airport,
             sole_of=pt.sole_city(o.destination_airport, route_airports or (), destination_city)),
         remote_airport=(o.destination_airport or "").upper() in pt.REMOTE_AIRPORTS,
-        price=pt.eur(p.price), price_compact=pt.eur_compact(p.price),
+        price=pt.eur(o.price), price_compact=pt.eur_compact(o.price),
         dates=pt.date_range(o.departure_date, o.return_date),
         departure_month=pt.MONTHS[o.departure_date.month - 1],
         departure_short=pt.short_date(o.departure_date), return_short=pt.short_date(o.return_date),
         nights=pt.nights(o.nights), airline=pt.airline_name(o.airline), direct=direct,
-        discount_pct=None if deal.discount_pct is None else round(_discount(deal, p) * 100),
+        discount_pct=None if deal.discount_pct is None else round(_discount(deal, o) * 100),
         found_on=pt.numeric_date(o.found_date) if o.found_date else None,
-        checked_at=pt.lisbon_timestamp(p.fetched_at),
+        checked_at=pt.lisbon_timestamp(deal.last_checked_at if deal.last_checked_at
+                                       and o.id == deal.checked_observation_id
+                                       else o.last_seen_at or o.fetched_at),
         source_label=SOURCE_LABELS.get(o.source, o.source),
+        own_fare=o.source in AIRLINE_SOURCES,
+        disclosure=DIRECT_DISCLOSURE if o.source in AIRLINE_SOURCES else DISCLOSURE,
         affiliate_url=deal.affiliate_url,
         photo=photo,
         baggage=o.with_baggage, baggage_line=pt.baggage_line(o.with_baggage, own_fare=o.source in AIRLINE_SOURCES), gate=o.gate,
-        confidence=deal.confidence, new_low=deal.new_low,
+        confidence=deal.confidence, new_low=deal.new_low and o.price <= detected.price,
         other_dates=other_dates,
     )

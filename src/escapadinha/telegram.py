@@ -219,7 +219,11 @@ class TelegramPublisher:
                                 "link ou o aviso de publicidade).")
         [photo] = posting.live_images(self.image_urls(deal)[:1], self.check_image,
                                       due_at=post.due_at, now=self.now, wait=self.images_wait)
+        # The detection id identifies this promotion across retries. The shown
+        # id records what the message actually quoted after any rechecks.
+        self.save(post.id, quoted_fares=message.quoted_fares)
         record = {"deal_id": deal.id, "observation_id": deal.observation_id, "post_id": post.id,
+                  "shown_observation_id": message.observation.id,
                   "chat": self.chat, "started_at": db.utc_iso(self.now)}
         _write(self.store, record)              # before the request: a lost answer is known
         try:

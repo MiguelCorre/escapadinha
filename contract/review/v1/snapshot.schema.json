@@ -180,6 +180,8 @@
             "last_checked_at": {"$ref": "#/$defs/nullable_timestamp",
                                 "description": "Last recheck by the pipeline (collection or `deal check`)."},
             "last_seen_price_eur": {"type": ["number", "null"]},
+            "arrival_iata": {"type": ["string", "null"]},
+            "airline_code": {"type": ["string", "null"]},
             "expired_reason": {"type": ["string", "null"]},
             "tolerance_pct": {"type": "number", "minimum": 0, "maximum": 1, "description": "Optional (D53): a risen price holds while at most this share above `price_eur` and still a promotion against `typical_low_eur` (`threshold`, `min_saving`). Absent in older snapshots: 0 (any rise expires)."},
             "threshold": {"type": "number", "minimum": 0, "maximum": 1, "description": "Optional (D53): the detector's promotion threshold the deal is still judged by."},

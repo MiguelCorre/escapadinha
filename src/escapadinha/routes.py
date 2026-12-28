@@ -86,10 +86,14 @@ def all_routes(conn: sqlite3.Connection, cfg: RoutesConfig) -> list[Route]:
     return [_route(row, cfg) for row in db.route_rows(conn)]
 
 
+def included_routes(conn: sqlite3.Connection, cfg: RoutesConfig) -> list[Route]:
+    """Apply exclusions before planning ordinary or recovery requests."""
+    return [r for r in all_routes(conn, cfg) if not cfg.excluded(r.origin, r.destination)]
+
+
 def active_routes(conn: sqlite3.Connection, cfg: RoutesConfig) -> list[Route]:
-    """Routes the collector and detector work on: active and not excluded."""
-    return [r for r in all_routes(conn, cfg)
-            if r.status == "active" and not cfg.excluded(r.origin, r.destination)]
+    """Only active, included routes may enter detection."""
+    return [r for r in included_routes(conn, cfg) if r.status == "active"]
 
 
 def get_route(conn: sqlite3.Connection, cfg: RoutesConfig, key: str) -> Route:

@@ -27,7 +27,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from escapadinha import pipeline, site_data
+from escapadinha import articles, pipeline, site_data
 from escapadinha.config import Context
 from escapadinha.storage import db
 from escapadinha.website import deploy as site_deploy
@@ -135,12 +135,23 @@ def _destination_photos(ctx: Context, conn: sqlite3.Connection, data: Path, dist
         if not paths:
             continue
         photo = db.get_photo(conn, d["code"])
+        # A pin may have changed since export. A new picture must never be shown
+        # under an old credit, or cropped around the previous picture's subject.
+        credit = d["photo"]
+        if photo and (credit.get("source_url", photo.source_url) != photo.source_url
+                      or credit.get("photographer", photo.photographer) != photo.photographer):
+            photo = None
         large = pipeline.web_photo(ctx, photo) if photo else None
+        out_large = dist / paths["large"].lstrip("/")
+        out_small = dist / paths["small"].lstrip("/")
+        out_card = dist / paths["card"].lstrip("/") if "card" in paths else None
+        out_wide = dist / paths["wide"].lstrip("/") if "wide" in paths else None
         if large is None:
-            missing += [paths["large"], paths["small"]]
-            write_photo_placeholder(dist / paths["large"].lstrip("/"), dist / paths["small"].lstrip("/"))
+            missing += [paths[key] for key in ("large", "small", "card", "wide") if key in paths]
+            write_photo_placeholder(out_large, out_small, out_card, out_wide=out_wide)
             continue
-        write_photo(large, dist / paths["large"].lstrip("/"), dist / paths["small"].lstrip("/"))
+        write_photo(large, out_large, out_small, out_card, out_wide=out_wide,
+                    focus=credit.get("focus_y", 50))
         written += 1
     return written, missing
 
@@ -159,8 +170,27 @@ def page_counts(dist: Path) -> Counter:
     return counts
 
 
+def _article_photos(ctx: Context, conn: sqlite3.Connection, data: Path, web: Path) -> dict[str, str]:
+    """Local source images for share cards. Reuse the website's cached WebP.
+    Never pair an older export's credit with a newer replacement photo.
+    """
+    available = {a.destination for a in articles.published(web, fixture=False) if a.destination}
+    sources = {}
+    for dest in json.loads((data / "destinations.json").read_text("utf-8"))["destinations"]:
+        exported = dest.get("photo")
+        if dest["code"] not in available or not exported or not exported.get("images"):
+            continue
+        photo = db.get_photo(conn, dest["code"])
+        if (photo and photo.source_url == exported.get("source_url")
+                and photo.photographer == exported.get("photographer")):
+            path = pipeline.web_photo(ctx, photo)
+            if path is not None:
+                sources[dest["code"]] = str(path.resolve())
+    return sources
+
+
 def astro_build(web: Path, data: Path, dist: Path | None = None, *,
-                until: float | None = None) -> None:
+                until: float | None = None, article_photos: dict[str, str] | None = None) -> None:
     """`npm run build` on the contract in `data` (absolute, so a stray SITE_DATA_DIR pointing at
     the fixtures can't be what gets built), into `web/dist` or `dist`."""
     until = node.deadline() if until is None else until
@@ -169,7 +199,8 @@ def astro_build(web: Path, data: Path, dist: Path | None = None, *,
         shutil.rmtree(out)           # a failed build must never leave the previous one behind
     extra = ("--", "--outDir", str(out.resolve())) if dist else ()
     _run_npm(web, "run", "build", *extra,
-             env={"SITE_DATA_DIR": str(data.resolve()), "ASTRO_TELEMETRY_DISABLED": "1"},
+             env={"SITE_DATA_DIR": str(data.resolve()), "ASTRO_TELEMETRY_DISABLED": "1",
+                  "SITE_ARTICLE_PHOTOS": json.dumps(article_photos or {})},
              until=until)
     if not (out / "index.html").is_file():
         raise BuildError(f"npm run build wrote no {out / 'index.html'}")
@@ -204,7 +235,7 @@ def build(ctx: Context, conn: sqlite3.Connection, *, until: float | None = None)
         raise BuildError(str(exc)) from None
     installed = ensure_dependencies(web, until)
     dist = node.dist_dir(ctx)
-    astro_build(web, data, until=until)
+    astro_build(web, data, until=until, article_photos=_article_photos(ctx, conn, data, web))
     images, photos, missing, plan = finish(ctx, conn, data, dist, content=web / "src" / "content")
     size = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file())
     return BuildSummary(round(time.monotonic() - started, 1), installed, page_counts(dist),

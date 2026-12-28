@@ -108,12 +108,13 @@ def test_upgrading_a_v18_database_backfills_time_and_kind_from_the_old_reasons(c
                           days=12, median=100)
     conn.execute("ALTER TABLE deals DROP COLUMN expired_at")
     conn.execute("ALTER TABLE deals DROP COLUMN expired_kind")
+    conn.execute("ALTER TABLE posting_queue DROP COLUMN quoted_fares")
     conn.execute("PRAGMA user_version = 18")
     conn.commit()
     conn.close()
 
     conn = pipeline.open_db(ctx)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 23
     for reason, kind in REASONS.items():
         deal = db.get_deal(conn, ids[reason])[0]
         assert deal.expired_kind == kind, reason
@@ -134,6 +135,7 @@ def test_the_backfill_marks_its_newest_expiry_so_a_later_one_is_never_approximat
                  "last_checked_at = '2026-10-20T08:00:00+00:00' WHERE id = ?", (old,))
     conn.execute("ALTER TABLE deals DROP COLUMN expired_at")
     conn.execute("ALTER TABLE deals DROP COLUMN expired_kind")
+    conn.execute("ALTER TABLE posting_queue DROP COLUMN quoted_fares")
     conn.execute("PRAGMA user_version = 18")
     conn.commit()
     conn.close()
@@ -173,6 +175,7 @@ def test_deal_check_marks_a_backfilled_expiry_time_approximate(ctx, monkeypatch)
                  "last_checked_at = '2026-10-20T08:00:00+00:00' WHERE id = ?", (deal_id,))
     conn.execute("ALTER TABLE deals DROP COLUMN expired_at")
     conn.execute("ALTER TABLE deals DROP COLUMN expired_kind")
+    conn.execute("ALTER TABLE posting_queue DROP COLUMN quoted_fares")
     conn.execute("PRAGMA user_version = 18")
     conn.commit()
     conn.close()
@@ -306,6 +309,7 @@ def test_the_outcomes_command_reads_a_copy_in_memory_and_never_writes_the_file(c
                       reason="o preço subiu para 70 €", kind="gone", at=db.utcnow())
     conn.execute("ALTER TABLE deals DROP COLUMN expired_at")       # a v18 file: the upgrade
     conn.execute("ALTER TABLE deals DROP COLUMN expired_kind")     # happens in memory only
+    conn.execute("ALTER TABLE posting_queue DROP COLUMN quoted_fares")
     conn.execute("PRAGMA user_version = 18")
     conn.commit()
     conn.close()
@@ -481,10 +485,11 @@ def test_upgrading_a_v19_database_rebuilds_deals_so_the_check_takes_contradicted
     v19_database(ctx.db_path)
     conn = db.connect(ctx.db_path)                          # foreign keys on, as every run
     db.init(conn)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 22
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION == 23
     # v21 (D66) adds the rendered observation after the rebuild: NULL, read as observation_id.
     assert (dict(conn.execute("SELECT * FROM deals WHERE id = 3").fetchone())
-            == V19_DEAL | {"rendered_observation_id": None})
+            == V19_DEAL | {"rendered_observation_id": None, "checked_observation_id": None,
+                           "confirmation_missing": 0})
     fresh = db.connect(ctx.root / "fresh.db")
     db.init(fresh)
     for pragma in ("table_info", "foreign_key_list", "index_list"):
