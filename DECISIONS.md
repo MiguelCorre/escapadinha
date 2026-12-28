@@ -5324,13 +5324,16 @@ learned. Each part was profiled first. The old and the new output were then comp
 | `web.yml`, tests and Lighthouse | 8–10 min | 2–3 min | GitHub |
 | `tests.yml` | 2.5–3 min | 1 min | GitHub |
 | `site build` in a full path | 171 s | 50 s | production |
-| Full path, the whole run | 363 s | 269 s | production |
+| Full path, the whole run (the `Run ok` line) | 363 s | 241 s | production |
 
 The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. In
 production, the first full path converted every image once more (`site build` 83 s). The second
 took 50 s, and 33 s of them were the downloads of 1,100 small images, 16 at a time. A runner
-waits about half a second for each. So there are now 64 at a time: on the PC, 384 of these
-files took 3.0–4.2 s with 16 and 1.5–1.9 s with 64. `site build` prints the seconds of each stage.
+waits about half a second for each. So there are now 32 at a time: on the PC, 384 of these
+files took 3.0–4.2 s with 16 threads, 1.8 s with 32 and 1.5–1.9 s with 64. Not 64: boto3's client
+shares about 100 retries between its threads. In a test with a bucket that failed for two
+seconds, 64 threads used them up and lost 52 of 63 jobs, and 32 lost none. `site build`
+prints the seconds of each stage.
 
 **Where the time was.**
 - Python tests: half was SQLite's disk flush on each commit. The rest was one process, a new
