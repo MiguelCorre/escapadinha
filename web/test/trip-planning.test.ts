@@ -18,7 +18,8 @@ describe("the local travel budget", () => {
     expect(budgetQuote({ ...fare, arrival: undefined, dep: "2026-12-30", ret: "2027-01-03" }))
       .toMatchObject({ label: "Partida de FAO · 30/12/2026 a 03/01/2027", nights: "4" });
     for (const bad of [{ obs: "" }, { obs: "-1" }, { origin: "X" }, { arrival: "null" },
-      { dep: "2027-02-29" }, { ret: "2027-03-26" }, { fare: "0" }, { fare: "43abc" }]) {
+      { dep: "2027-02-29" }, { ret: "2027-03-26" }, { fare: "0" }, { fare: "43abc" },
+      { ret: "2028-03-28" }, { ret: "" }]) {                       // over a year, no way back
       expect(budgetQuote({ ...fare, ...bad })).toBeNull();
     }
   });
@@ -53,6 +54,7 @@ describe("the local travel budget", () => {
       expect(unpairedCost({ ...trip, [key]: "0" }, trip)).toBeNull();
     }
     expect(unpairedCost({ ...trip, nights: "0", accommodation: "" }, trip)).toBeNull();
+    expect(unpairedCost({ ...trip, nights: "0", accommodation: "", other: "" }, trip)).toEqual({ key: "other", option: "A" });
   });
   it("accepts Portuguese decimals and treats only optional blanks as zero", () => {
     expect(cents(" 7,1 ")).toBe(710);
@@ -64,6 +66,7 @@ describe("the local travel budget", () => {
     for (const bad of [{ people: "0" }, { people: "3,5" }, { nights: "-1" }, { nights: "366" }, { other: "-1" }]) {
       expect(estimate({ ...trip, ...bad })).toBeNull();
     }
+    expect(estimate({ ...trip, nights: "365" })).not.toBeNull();
   });
   it("starts without a quote, a tracking script, or a request to an external calculator", () => {
     const ui = page("/dicas/").querySelector("[data-budget]")!;
@@ -98,6 +101,9 @@ describe("reading a guide", () => {
         path: r.path + "?ida=2027-02-11&volta=2027-02-15#mes-2027-02" },
     ]);
     expect(guideFlights(data, "PAR", 12)).toEqual([]);
+    // One night less or more than the itinerary still fits it: 2 to 4 nights above, 1 night here.
+    expect(guideFlights(data, "PAR", 2).map((f) => [f.nights, f.day.price])).toEqual([[1, 29]]);
+    expect(guideFlights(data, "OPO", 3).map((f) => f.day.obs)).toEqual([4]);
   });
   it("keeps all reviewed entries and all article anchors reachable without the search script", () => {
     const listing = page("/roteiros/").querySelector("[data-reading-search]")!;

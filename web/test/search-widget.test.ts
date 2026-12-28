@@ -46,6 +46,7 @@ describe("search widget loader", () => {
       origin: "OPO", currency: "eur", destination: "PAR" });
     expect(new URL(widgetCities(form, null, "OPO")).searchParams.has("origin")).toBe(false);
     expect(widgetCities(form, "OPO", "PAR&origin=FAO")).toBe(form);
+    expect(widgetCities(form, "OPO&marker=9", "PAR")).toBe(form);
     expect(widgetCities(SRC, "OPO", "PAR")).toBe(SRC);
   });
 

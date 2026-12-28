@@ -4,7 +4,7 @@ import { type CalendarRoute, type IslandConfig } from "../src/lib/explorer-data"
 import { explore, fridayTrip, hasPartner, NO_FILTERS } from "../src/lib/explorer";
 import { searchQuery } from "../src/lib/explorer-island";
 import { fareWeek } from "../src/lib/fare-week";
-import { fridayHighlights, spotlight } from "../src/lib/spotlight";
+import { fridayHighlights, highlightedFare, spotlight } from "../src/lib/spotlight";
 import { FIXTURES_DIR, loadSiteData } from "../src/lib/site-data";
 import type { LowPriceRow, PriceDrop } from "../src/lib/contract";
 import { page } from "./html";
@@ -116,6 +116,14 @@ it("distinguishes calendar highlights from measured drops and avoids repeating a
   const lost = items[0].route.key;
   stale.routes.routes.find((r) => r.key === lost)!.calendar = [];
   expect(spotlight(stale).some((item) => item.route.key === lost)).toBe(false);
+  // The card's link opens one calendar entry: the same observation, at the same price, on the same days.
+  const { calendar } = items[0].route;
+  const mine = calendar.findIndex((d) => d.obs === items[0].offer.obs);
+  for (const change of [{ price: 1 }, { obs: 1 }, { dep: "2027-01-01" }, { ret: "2027-12-31" }]) {
+    const moved = { ...items[0].route, calendar: calendar.map((d, i) => i === mine ? { ...d, ...change } : d) };
+    expect(highlightedFare(moved), JSON.stringify(change)).toBeUndefined();
+  }
+  expect(highlightedFare(items[0].route)!.href).toContain(`ida=${items[0].offer.departure}`);
   const current = items[0].offer;
   const drop: PriceDrop = { current, previous: { ...current, obs: 6, price: current.price * 2 },
     days: 5, percent: 50, source: "ryanair", seen_at: current.fetched_at, booking_link: "https://www.ryanair.com/" };

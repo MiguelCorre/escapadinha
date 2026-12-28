@@ -22,6 +22,18 @@ describe("found-ago", () => {
     expect(doc.querySelector("time")!.text).toBe("Visto há 1 h 30");
     expect(doc.querySelector("time")!.getAttribute("title")).toBe("14:30");
   });
+  it("takes the old-prices warning away when the prices are recent, and ignores a broken stamp", () => {
+    const warned = (collected: string, hours: string, hidden: string) => {
+      const doc = parse(`<main><p data-collected-at="${collected}" data-max-hours="${hours}" ${hidden}>Confirma</p></main>`);
+      updateCollectionAge(doc as unknown as ParentNode, NOW);
+      return !doc.querySelector("p")!.hasAttribute("hidden");
+    };
+    expect(warned("2026-11-01T14:00:00Z", "6", "")).toBe(false);
+    expect(warned("2026-11-01T09:05:00Z", "6", "hidden")).toBe(true);       // six hours exactly
+    for (const [stamp, hours] of [["", "6"], ["ontem", "6"], ["2026-11-01T01:00:00Z", "x"], ["2026-11-01T01:00:00Z", "0"]]) {
+      expect(warned(stamp, hours, "hidden")).toBe(false);
+    }
+  });
   it("appends how long ago, once per element, and leaves the absolute time in place", () => {
     const doc = parse(`<main>
       <span data-found-at="2026-11-01T13:05:00Z">01/11/2026 às 13:05</span>
