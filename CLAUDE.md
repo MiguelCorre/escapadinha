@@ -10,7 +10,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `.github/workflows/tests.yml` runs all of them on every pull request (D64: no path filter,
   no secret; Chromium through `renderer.ensure_browser`, as in a pipeline run).
 - `uv run escapadinha <cmd>`: CLI (`init-db`, `collect`, `recheck`, `detect`, `enrich`, `stats`, `outcomes`, `routes list|discover`, `photos fetch`,
-  `render deals|guide`, `run [--full]`, `review`, `deal check|approve|reject|published`, `auto-approve`,
+  `render deals|guide|social`, `run [--full]`, `review`, `deal check|approve|reject|published`, `auto-approve`,
   `special-offers`, `airlines`, `probe setup|run|status` (the PC, D48, D49), `queue list|retry`,
   `instagram token`,
   `site build|preview|setup|deploy|crawl`, `design directions`, `export site-data|fixtures`,
@@ -23,6 +23,11 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   against the cache's deals of the same trip (`docs/research/2026-11-11-probe-expiry.md`).
 - `uv run escapadinha outcomes [--days 14] [--json out.json] [--db copy.db]`: the promotion
   outcomes report (D56), read-only on an in-memory copy (`backtest.open_copy`).
+- `uv run python scripts/audit_flights.py <copy.db> --days 30` and
+  `uv run python scripts/backtest_drops.py <copy.db> --days 14` run offline. Scope, baseline
+  and limitations are in `docs/research/2026-12-27-auditoria-ponto-nomada.md`.
+- `uv run python scripts/export_reading.py --site web/dist --output output/pdf/guias.zip`
+  makes the A5 copies of the guides from a non-fixture build with its photos.
 - Set `PYTHONIOENCODING=utf-8` in Git Bash on Windows so pt-PT output prints correctly.
 - Web package (`cd web`): `npm ci`, `npm run typecheck` (strict tsc: `tsconfig.functions.json`
   without Node types, `tsconfig.typecheck.json` for `src/lib` + tests), `npm test` (vitest builds from the fixtures), `npm run
@@ -102,9 +107,13 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `/promos/feed.xml` and `/partidas/<origem>/feed.xml` use `src/lib/feed.ts` (Atom, live promotion pages; every entry carries
   `pn:obs` / `pn:deal` and its summary's price sits on `data-obs`: `web/test/feed.test.ts` is
   the feed's traceability check, since the pages' checker reads HTML only). Every
-  `<head>` advertises the general feed, origin pages also advertise theirs. `/alertas/`
+  `<head>` advertises the general feeds, origin pages also advertise theirs. D99
+  uses separate `/alertas/descidas.xml` and `/partidas/<origem>/descidas.xml`
+  feeds for automatic comparisons. Preserve `pn:obs`, `pn:previous-obs` and
+  `dropPath` with both IDs and `#descida`. `DropAlert.astro` handles old links.
+  `/alertas/`
   (D72, names in `src/lib/alerts.ts`, key in
-  `website/routing.STATIC`) explains the feed and gives its address: the pages' "follow"
+  `website/routing.STATIC`) explains both subscriptions and lists their addresses. The pages' "follow"
   lines and every footer link it (`[data-alerts-link]`), since a feed opened in a browser
   shows XML; it has no account, form, script or price, and names no e-mail or messaging
   channel until Miguel decides one. The search widget stays where D34 put it.
@@ -119,12 +128,16 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   and `calendarPath` with the exact date pair, with no discount inferred. Both modes use
   `explorer.matches` including the Friday filter (`fridayTrip` requires the two recorded
   flight times). No time of day from a different observation or a cache timestamp.
+  D101 validates airport and generation on the build and on a visitor's first
+  request per airport. Do not mix the files from successive releases. A refresh
+  preserves all selected filters. Check `web/test/explorer-nav.test.ts` and
+  `website.verify.SiteAudit.explorer` for the mobile flow and the JSON audit.
   The low-price rules were
   measured and kept (`docs/research/2026-12-04-low-price-tier.md`,
   `scripts/low_price_funnel.py <copy.db>`: read-only, the export's own computation with the
   count at every gate); rerun it before touching `low_threshold` or the maturity gate.
 - **The price verdict (D58):** "Preço baixo / habitual / alto para <mês>" next to a route page's
-  "Mais barato agora" and a live promotion's price, judged against the departure month's typical
+  "Preço mais baixo encontrado" and a live promotion's price, judged against the departure month's typical
   low in `routes.json` (`months[].confidence` = `detector.confidence`, `meta.detector.high_margin`
   = config `site.price_insight.high_margin`), only through `src/lib/price-insight.ts`
   (`verdict`, `priceInsight`: mature month, confidence medium or high, else nothing) and
@@ -202,8 +215,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   expected values off the fixture JSON by hand: a regeneration repins them.
 - Two tiers (D24): **low prices** (`low_threshold`, automatic on route pages, mature baseline
   only) and **promotion candidates** (`threshold` AND `min_saving_eur`, become deals for review).
-  Only candidates create deals; on the home page only promotions are cards (its "Preços baixos
-  por partida" lists low prices as plain rows that link to route pages, D67).
+  Only candidates create deals. Keep promotion cards separate from same-flight drops, other
+  route highlights and Friday-to-Sunday dates. The home page also lists low prices by departure
+  as plain rows that link to route pages (D67, D85, D86).
 - Mature typical lows (D40): a daily low counts only if that day saw `min_dates_per_day`
   departure dates; low prices and every typical low the site shows need `min_baseline_days`
   (`detector.is_mature`), promotion candidates `min_baseline_days_promo` spanning
@@ -248,10 +262,10 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `demand_period` and `route_demand` (schema v16) by `db.set_route_demand`, exported as
   `routes.json` `demand` (nullable) and `meta.demand.thin_pax_month`. **A passenger count is
   never a price**: no `eur` field, no "€", no `data-obs`; the site formats it with
-  `format.integer` only. Far months per route come from demand: the day's pass asks
-  `daily_months_ahead` only of the `collector.deep_routes` busiest routes (`plan.py`, pure, the
-  routes' figures passed in); with no figures stored every route gets them (D42). A route
-  without Eurostat data keeps today's behaviour everywhere. The "Como funciona" page carries
+  `format.integer` only. The day's pass reserves the far months for the
+  `collector.deep_routes` busiest routes. Up to `extra_deep_routes` others can qualify on
+  distinct cache days in the regular search window (`db.route_found_days`, D84). Without
+  demand figures every route gets them (D42). The "Como funciona" page carries
   Eurostat's attribution line (`web/test/seo.test.ts`).
 - Routes come from the `routes` table via `routes.py` (`active_routes`, `get_route`), never from
   config. config.yaml only holds per-kind defaults, overrides, exclusions, long-haul list, seed,
@@ -297,7 +311,7 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   callable). Test the upgrade from real old schemas (`tests/fixtures/schema_v5.sql`, `schema_v7.sql`).
   Pipeline bookkeeping (e.g. last discovery time) goes in the `meta` key/value table.
 - Observations are deduplicated (`dedup_key`); never assume one row per run. Use
-  `observations_seen_since(run_id)` for a run's prices (detection, recheck) and
+  `observations_seen_since(run_id)` together with the source response log for a run's prices and
   `pipeline.latest_offers` for the newest prices of every route-month (the site export: months
   4–6 come from the latest daily pass, D42; an airline source's from the newest answer of each
   (origin, arrival airport, month) within `airlines.<source>.answer_hours`, `db.newest_answers`,
@@ -308,18 +322,73 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `daily_pass_due` with `now` passed in and Lisbon days, `plan` → `Plan`, `first_far_month`: where
   the far months start, for the plan and `pipeline.latest_offers`); `runner.collect` runs
   a `Plan`. The day's pass (first run at or after `collector.daily_pass_hour` each Lisbon day,
-  meta `collector.daily_pass`, recorded by `pipeline.run_collect` unless every request failed)
-  asks every active route for `daily_months_ahead` months; other runs ask only routes with a
+  meta `collector.daily_pass`, recorded by `pipeline.run_collect` after at least 90% success)
+  asks every active route for the near months and the selected routes for the far months.
+  Other runs ask only routes with a
   `last_observed_at` for `months_ahead` months, plus the far month of every open promotion (the
   recheck judges every open deal on every run). Dormancy never judges a route the run didn't ask
   for (`mark_dormant(spare=)`).
+- **Response scope and expiry (D84).** Store successful empty answers in
+  `collector.answers.<source>` too. A failed request never counts as a successful answer.
+  Only a finished successful or partial run can supply a price (D100).
+  Keep the raw record for diagnosis. Check endpoint sightings independently in
+  `storage.db`. Resolve per-route responses in `collector.coverage.Receipts`
+  and recheck timing in `recheck.scheduled_recheck`.
+  Scope by origin, arrival city (airline sources use airport) and departure month.
+  A fallback for discovery after a failed cache call cannot approve, recheck or create a
+  promotion. Use `db.recheckable_deals` to cover published deals, and keep the editorial
+  queue on `db.open_deals`. The time limit is `detector.max_unchecked_hours`. Do not
+  advance `last_checked_at` on timeout or use a price from a different source.
+  The Review Function's cache checks and the Python collector share the cases in
+  `contract/review/v1/fixtures/live-check-cases.json`.
+  D91 records a timeout as `confirmation_missing` in the same v23 migration.
+  Only fresh evidence can revive eligibility. Preserve D53 after a real price change.
+  A change in live terms or the removal of a live offer bypasses the website throttle.
 - **Observed drops (D85).** Only `price_drops.find` compares a fare with a previous price.
   Display both observation ids, the observation time and the reference window. A typical
   low is a route statistic. Never cross those two concepts or count a probe as evidence.
-  Preserve gaps in `week`.
+  The airline history gate in `auto_review.airline_history` is separate from discovery.
+  A repeated confirmation lowers a reference minimum when appropriate but cannot
+  mature the history (D91). Preserve gaps in `week`. Only a successful full path
+  records `site.drop_checks`, used after open promotions within the same request
+  budget (D94). Count actual requests, including pagination, when moving the cursor.
+- **Coverage (D96).** Dated airline checks supply a route and an airport only.
+  `pipeline.airline_pairs` uses existing groups, requires a catalogue match and
+  honours exclusions. A dormant route needs a fresh eligible answer to reactivate.
+  `collector.empty_cache_hours` applies to complete empty checks when only the
+  airline has prices. It never suppresses a failed month, a promotion or a daily pass.
+  For domestic routes (D103), add near months only after the active daily plan.
+  Keep the pool in `routes.included_routes`. Use `collector.plan.domestic_checks`
+  and `collector.coverage.recovery_offers` before storing each option, including
+  when the source returns a mixture of usable and invalid quotes.
 - **Choosing a trip (D92–D95).** Preserve both dates in links via `calendarPath`.
   A stale date pair clears booking controls. Match transport information to the
-  selected arrival code and destination.
+  selected arrival code and destination. Keep the personal-item calculator separate
+  from a fare's baggage terms. `scripts/audit_site.py` compares the built controls
+  against the export and the database copy without opening outbound links.
+  Run `npm run audit:prices -- <site-dir> <data-dir>` in `web/` for the text,
+  metadata and JSON-LD (D104). Do not attribute a deal's typical low to its
+  recheck. Keep `recheck.rise_reason`, `site_data._public_reason` and
+  `promotion.expiryParts` aligned.
+- **Outages (D108, D111).** Keep the collection and release gates together
+  in `RunSummary.degraded`. A skipped request is missing evidence. Read
+  `collector.pauses` in scheduled and live Python checks. Never extend the
+  lifetime of a quote on the strength of a failure. Only fresh evidence can
+  replace a missing fare (D109). After a silence only the same flights return
+  (D112). Every request to Travelpayouts' prices or GraphQL API goes through
+  `travelpayouts.request_json` with a `RequestBudget`: no retry on a 403/429 or a
+  timeout. A live check is one request (`price_source(ctx, max_attempts=1)`).
+  `pauses.cache_refusal(source=)` pauses one API, never both, from the moment of
+  the refusal. `pauses.retry_at` ignores a wait over a week. The wait a
+  reviewer reads comes only from `pipeline._come_back` and its port `comeBack`
+  (`failures` cases). Use `highlightedFare` for homepage and
+  Instagram links and retire past departure actions on open pages (D110).
+- **Local comparisons (D105, D107).** Build one `alternativeWeeks` map per
+  route. `calendar-choice.ts` uses each observation's actual dates and terms.
+  Keep the independent `website.verify._week_choice` check in step. An earlier
+  or later trip cannot qualify as a drop on the original dates. Send only real
+  quotes from the page to `budget-form.ts`. Manual amounts stay in the tab.
+  `trip-budget.ts` uses integer cents and checks for one-sided expenses.
 - Objects go through `ctx.object_store` (R2 when the `R2_*` keys are set, else `data/objects/`);
   never write the bucket or `data/objects/` directly. Every `ObjectStore` implementation passes
   `tests/test_objects.py` (S3 runs on moto, no network). The database file is only uploaded via
@@ -357,8 +426,10 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   deadline (`node.deadline()`, D35) (render: the new deals, then
   `pipeline.run_rerender_stale` over `site_data.exported_deals`, the slides of a deal whose
   `rendered_observation_id` is not the observation its page shows, `pipeline.shown_observation`,
-  D66; only the price moves to it, `build_deal_view(…, priced=)`: the found day, airline,
-  airport and baggage stay the detected observation's, as on the page → `run_auto_approve` (D46) → `export site-data`
+  D66, D88. The price and its evidence move together in `build_deal_view(…, priced=)` and
+  `promotions[].latest`, including the found day and baggage. Preserve
+  `checked_observation_id` and `rendered_observation_id` when thinning history.
+  Then `run_auto_approve` (D46) → `export site-data`
   (D27, → `web/src/data`; keep the
   returned `Export`) → `site build` (Astro, D35: npm ci if needed, astro build, promotion images,
   `_redirects`/`_headers` → `web/dist`; the paths it implies go to `site.paths.pending`) →
@@ -374,7 +445,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `site_data`, minus the per-run fields `site_data.PER_RUN` lists and `site_data.shown_digest`
   drops: never render one of those on a page; a new field that changes every run must be
   classified there, `test_every_field_a_new_run_changes_is_classified_per_run` fails otherwise), and
-  so are the web package's sources (`run_path.web_source_files`).
+  so are the web package's sources (`run_path.web_source_files`). The collection time
+  `meta.run.finished_at` is in the digest for the stale-price warning (D86), unlike
+  the run id or the time the export was written. It follows D46's rebuild throttle.
 - Public deals, page slugs and image paths come from one place (`website.is_public`,
   `public_deal_rows`, `promo_slug`, `route_slug`, `origin_slug`, `destination_slugs`,
   `promo_image_dir`, `deal_image_paths`): the site, the site data export and the review snapshot
@@ -419,6 +492,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   line in `BuildSummary.missing`, never a stopped build. A fixture build has stand-ins
   (`src/lib/fixture-images.ts` `fixturePhotos`). Changing a size: `images.PHOTO_*`,
   `photos.PHOTO_SIZE` and the schema's description together.
+  D98 adds the optional `photo.images.wide` (720 × 360 below 48 rem),
+  `photo.images.card` (360 × 450) and `photo.focus_y`. A credit mismatch must
+  use the placeholder. Keep chosen focal points in `images.focus_y` by photo ID.
 - **A photo chosen by hand is a pin (D80):** config `photos.pins`, destination code → Pixabay
   number, or `null` (no true photo of the place exists: it shows none, never another place's).
   A pin wins over the search and `photos.queries`; `pipeline.missing_photos` lists the
@@ -504,8 +580,8 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
 - **Instagram and Telegram are paused** (Miguel, 2026-10-24, D46): `posting.publishers` is
   `paused` for both (`pipeline.PUBLISHERS["paused"]`: due posts wait with `PAUSED_REASON`, never a
   dry run). Only Miguel switches them back; never change it for him. Their tickets (#21, #24,
-  #27, #50) were closed on 2026-11-05 (D57): no work on either channel, the website is the
-  product; the publishers stay in the code as they are.
+  #27, #50) were closed on 2026-11-05 (D57). Keep partner and airline disclosures separate
+  on the deal templates (D87).
 - Aviasales' special offers (D46): `pipeline.run_special_offers` every run after enrichment, one
   GraphQL `special_offers_round_trip` per origin with an open deal, their `discount` stored on
   `deals.partner_discount_pct` / `partner_offer_at` (v17) and shown on the review pages only as
@@ -558,14 +634,21 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `PublishCancel` / any other error (retried), read through `posting.attempt`. A real publisher
   that can't post (no secrets, no token) waits, never falls back to a dry run that would settle
   the post. Story states only from `posting.StoryStatus` (SQL CHECK tested against it). Post
-  texts: the caption (Instagram) and `captions.whatsapp_text` (stored partner link +
-  `DISCLOSURE`; Telegram), never a hand-built link. A real publisher without its secrets is
+  texts: the caption (Instagram) and `captions.whatsapp_text` (stored link and disclosure
+  appropriate to the fare source, Telegram), never a hand-built link. A real publisher without its secrets is
   `posting.Paused` (Instagram's own `instagram.Paused`), never the dry run.
 - Publishers are registered only in `pipeline.PUBLISHERS` (name → `PublisherKind`: `build`
   from a `PublisherSetup`, `notices` for `queue list`; tested against config's `PublisherName`).
   Both real publishers check the site's JPEGs through `website.image_problem` +
   `posting.live_images` (wait, bounded), redact tokens with `posting.redact`, and signal a
   counted retry with `posting.RetryableSendError`.
+- D90: the date that queued a post can differ from its cheapest live date. Use the actual
+  subject's verification. After the first send attempt, keep `posting_queue.quoted_fares`
+  with the caption and reconcile that subject on retries and stories. A stale render blocks
+  a send. Repriced slides have their own `obs-<id>` directory until the original offer
+  becomes the one shown again. An expired page ranks offers by their original price.
+  Preserve the observation ids in the queue when thinning history. A new id for the
+  same terms and amount can confirm an earlier caption (D91).
 - Telegram publisher (D38, `telegram.py`): Bot API `sendPhoto` only through `BotApi` (host
   `config.TELEGRAM_API`; the token is in the URL path: errors by type only, any text redacted,
   never a log, the database or CI output; httpx logs URLs at INFO, so never turn that on);
@@ -692,8 +775,9 @@ v2 work is tracked as GitHub Issues (spec #1, tickets #2–#24): conventions in 
   `breadth`, `Slice`/`SLICES`, `survival` → `Group` (`Clock` per start, `Horizon` per hour mark),
   `report`, `markdown`, `to_json`; CLI `outcomes`
 - `src/escapadinha/backtest.py` + `scripts/backtest_detector.py`: the detector backtest (D44):
-  `open_copy` (read-only → memory), `replay` (rule sets × runs → `Replay`, candidates judged by
-  the recheck within 24 h and in hindsight), `rule_sets` presets, `state`, `markdown`/`to_json`;
+  `open_copy` (read-only → memory), `cycles` (every finished cycle, `Run.cache` False when the
+  cache failed, `Run.answered_before` with `months_ahead`: the near months it answered), `replay` (rule sets × runs → `Replay`; `_State` rechecks its open deals and holds
+  the re-entry exceptions, D112; candidates judged by the recheck within 24 h and in hindsight), `rule_sets` presets, `state`, `markdown`/`to_json`;
   the probe section (`cache_deals`, `ProbeRule`, `fires`, `probe_grid`, `probe_report`, D65)
 - `src/escapadinha/recheck.py`: `recheck` (D53 tolerance), `promotion_expiry` (D40) and the
   probe rule (D65): `CACHE_SOURCES`, `probe_sightings`, `cheapest_per_search`, `found_moment`,

@@ -25,7 +25,7 @@ Read `CLAUDE.md` before changing code: it holds the project rules, for every age
 ## Gotchas
 - The GitHub repository is public (`docs/agents/issue-tracker.md` still says private). Keep personal and account details out of commits, issues and PRs.
 - Before you take the next `D<n>` or `SCHEMA_VERSION`, look at the open PRs too. D82 and D83 are missing here because PR #126 has them.
-- `npm run build:fixtures` overwrites `web/dist`. `render social` and `scripts/export_reading.py` need a real build there, so rebuild before you use them.
+- `npm run build:fixtures` overwrites `web/dist`. `scripts/export_reading.py` needs a real build there, so rebuild before you use it.
 - Git converts line endings on this PC and there is no `.gitattributes`. Code that writes a committed file passes `newline="\n"`.
 - Other agent sessions share the main checkout, often with uncommitted work. Use a worktree for a new branch; do not switch, stash or reset here.
 

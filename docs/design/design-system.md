@@ -233,8 +233,8 @@ thin bar compares each month's typical low with the route's dearest one; the num
 A tinted panel in `small`:
 - **Disclosure** (neutral): the exact `presentation.DISCLOSURE` text. On every deal CTA slide, every
   deal caption, every page with an affiliate link.
-- **Expired** (`.notice-expired`): "**Expirada.** Esta promoção já expirou: o preço subiu. Fica
-  aqui como registo, sem ligação de reserva."
+- **Expired** (`.notice-expired`) starts with "**Expirada.**". An explanation may follow.
+  The final sentence is "Fica aqui como registo, sem ligação de reserva."
 - **Warning** (`.notice-warning`): "Chegada a Beauvais (BVA), longe do centro de Paris."
 
 ### On the slides
@@ -242,13 +242,13 @@ The slides take the new colours and keep their own composition from D20, which i
 image and not for a page: the double rule under the masthead and on the panel, square corners,
 Fraunces for the price, Source Serif 4 for the text, uppercase `label`s with 0.14em tracking and
 solid stamps on photos. The price block sits on a white panel (`lifted`) over the photo, the ficha
-in rows, the disclosure on the last slide. Instagram and Telegram are paused (D46), so their
-redesign waits until they matter.
+in rows, the disclosure on the last slide. Instagram and Telegram remain paused (D46).
 
 ## 5. Photo treatment
 
 - **The place, large.** One photo per destination, the Pixabay one the slides use, cropped 4:5
-  (720 × 900) and 1:1 (192 × 192) by the build (`website/images.py`). Pixabay does not require
+  (720 × 900 and 360 × 450), 2:1 (720 × 360) and 1:1 (192 × 192) by the build
+  (`website/images.py`). Keep the vertical focus of each image by its ID. Pixabay does not require
   credit; we give it anyway (D5): "Foto: MARTINOPHUC · Pixabay" on every large photo of a page,
   linked to its source. A card's or a row's photo leads to a page that has the credit.
 - **Text on photos only on a scrim**, at least 0.70 opaque under any text. Measured worst case:
