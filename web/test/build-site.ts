@@ -50,6 +50,14 @@ export const SCHOOL_NETWORKS = [
   { key: "continente", name: "Continente", source: "https://example.com/despacho-de-teste", source_name: "Despacho de teste" },
   { key: "madeira", name: "Madeira", source: "https://example.com/joram-de-teste", source_name: "Despacho de teste da Madeira" },
 ];
+/** Page scripts (calendar-choice, budget-form): Saturdays in December from Lisboa to Barcelona on
+ * the airline's own terms (75 €, 49 €, 80 €: the middle one is the cheaper week of the other two),
+ * and one Monday with a partner search. The month's other days have no link. */
+export const CALENDAR_ROUTE = "LIS-BCN";
+export const AIRLINE_WEEKS = { "2026-12-05": 72964, "2026-12-12": 72959, "2026-12-19": 73591 };
+export const airlineLinkOn = (dep: string) =>
+  `https://www.ryanair.com/pt/pt/trip/flights/select?adults=1&dateOut=${dep}&originIata=LIS&destinationIata=BCN`;
+export const PARTNER_DAY = { obs: 72960, dep: "2026-12-14", link: "https://example.com/parceiro/barcelona-14-dez" };
 /** The second live date of the live promotion in the configured build (D53). */
 export const GROUP_MEMBER_ID = 1008;
 export const GROUP_MEMBER_OBS = 999001;
@@ -114,6 +122,13 @@ export default function setup(project: TestProject) {
   for (const day of paris.calendar) day.found_at = "2026-11-01T10:35:10Z";
   const dropped = routes.routes.find((r: { key: string }) => r.key === DROP_ROUTE);
   dropped.drop = observedDrop(dropped.cheapest);
+  const barcelona = routes.routes.find((r: { key: string }) => r.key === CALENDAR_ROUTE);
+  for (const day of barcelona.calendar) {
+    if (day.obs === PARTNER_DAY.obs) day.partner_link = PARTNER_DAY.link;
+    if (Object.values(AIRLINE_WEEKS).includes(day.obs)) Object.assign(day, {
+      airline: "FR", arrival_airport: "BCN", stops: 0, baggage: false, times: ["07:10", "21:35"],
+      airline_link: airlineLinkOn(day.dep) });
+  }
   writeFileSync(routesFile, JSON.stringify(routes));
   const meta = JSON.parse(readFileSync(join(configuredData, "meta.json"), "utf8"));
   writeFileSync(join(configuredData, "meta.json"), JSON.stringify({
