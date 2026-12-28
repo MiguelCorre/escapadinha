@@ -5321,9 +5321,12 @@ learned. Each part was profiled first. The old and the new output were then comp
 | Web suite, a source changed | 67 s | 19–24 s | PC |
 | Web suite, no source changed | 67 s | 8 s | PC |
 | Fixture build | 17 s | 9 s | PC |
+| `web.yml`, tests and Lighthouse | 8–10 min | 1–2 min | GitHub |
+| `tests.yml` | 2.5–3 min | 1 min | GitHub |
 
-The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. The times of the
-checks and of the pipeline are in the last section.
+The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. The
+pipeline's own gain shows from the second full path after the merge: `site build` prints the
+seconds of each stage, and pull request #129 has the numbers.
 
 **Where the time was.**
 - Python tests: half was SQLite's disk flush on each commit. The rest was one process, a new
@@ -5345,8 +5348,9 @@ checks and of the pipeline are in the last section.
   every file they read.
 - `web.yml`: the tests and Lighthouse are two jobs, and Lighthouse has four machines. One visit
   decides at 0.94, which is the limit plus the noise. Under it, `web/scripts/lhci.mjs` visits
-  the pages three times and the median must reach 0.90. The first run showed why: the home
-  page got 0.82 as the first page on a new machine (695 ms of blocked time, 0 on the others).
+  that page three times more, and the median must reach 0.90. The first two runs showed why. On a
+  machine that just started, the home page got 0.82 and the explorer 0.89, with 695 and 412 ms
+  of blocked time. Three visits a minute later gave the explorer 0.99 and 1, with 0 ms.
 - `pipeline.promo_images` and `pipeline.photo_sizes` keep the conversions in the bucket
   (`promos-web/`, `photos-web/`). The name is a hash of the slides' MD5s and of the encoder's
   settings, so slides rendered again (D66) are converted again. The MD5s come from the
@@ -5354,7 +5358,6 @@ checks and of the pipeline are in the last section.
   the site goes out, and the next run makes that image again.
 - `site_data.RoutePrices`: the export of a full path uses the prices its decision just read.
   It reads them again if a run stored any since, on a new Lisbon day, or after 15 minutes.
-- `site build` prints the seconds of each stage.
 
 **Removed.** The M2 visual directions (D20 chose one, D79 replaced it): package, command and
 tests. The reader of the `data/*.json` state files from before D25: CI never had them, and the

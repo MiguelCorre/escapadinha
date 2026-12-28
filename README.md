@@ -1156,7 +1156,7 @@ npm run build              # → web/dist from SITE_DATA_DIR (default web/src/da
                            # (every build is `astro build --force`: Astro's content cache misses
                            #  front matter schema changes, D37)
 npm run lhci               # Lighthouse CI on web/dist (mobile, ≥ 0.9 perf/a11y/SEO; LHCI_SHARD=1/4: a quarter).
-                           #   One visit per page, or the median of three when a page is under 0.94
+                           #   One visit per page; under 0.94, the median of three more
 npm run tokens             # regenerate src/styles/tokens.css + src/lib/tokens.ts after docs/design/tokens.json changes
 ```
 

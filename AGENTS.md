@@ -10,7 +10,7 @@ Read `CLAUDE.md` before changing code: it holds the project rules, for every age
 - Web tests, in `web/`: `npm test`, ~10 s, or ~20 s after a source change (it then builds three sites). One file: `npx vitest run test/format.test.ts`, ~2 s when it needs no built site.
 - Typecheck, in `web/`: `npm run typecheck`. It does not cover `.astro` files. Python has no type checker.
 - Lint: none is configured. Leave `ruff --fix` and formatters alone: ruff's defaults report ~690 findings.
-- Lighthouse, in `web/`: `npm run build:fixtures`, then `npm run lhci` (it reads `web/dist`). `LHCI_SHARD=1/4` visits a quarter of the pages. A page under 0.94 makes it visit three times, and the median decides.
+- Lighthouse, in `web/`: `npm run build:fixtures`, then `npm run lhci` (it reads `web/dist`). `LHCI_SHARD=1/4` visits a quarter of the pages. A page under 0.94 gets three more visits, and their median decides.
 - CI uses Node 22; this PC has Node 24.
 
 ## Production is one command away
