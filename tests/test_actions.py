@@ -589,6 +589,46 @@ def test_a_fresh_runners_full_path_downloads_each_slide_once_and_nothing_else(tm
 
 
 @respx.mock
+def test_the_next_runner_converts_no_slide_until_one_is_rendered_again(tmp_path, bucket, monkeypatch):
+    """D115: the first build stores the converted images. The next empty runner downloads those,
+    never a slide. New slides in the same folder (D66) are other images."""
+    from escapadinha import site_data
+    from escapadinha.website import astro, images
+
+    pc = project(tmp_path / "pc")
+    conn = pipeline.open_db(pc)
+    deal, _ = db.get_deal(conn, approved_deal(pc, conn))
+    pipeline.mirror_local_files(pc, conn)
+    data = tmp_path / "data"
+    site_data.export_site_data(pc, conn, data, now=NOW, new_links=False)
+    first, _ = astro._promotion_images(pc, conn, data, tmp_path / "first")
+    shutil.rmtree(pc.output_dir)
+
+    def files(dist):
+        return {p.relative_to(dist).as_posix(): p.read_bytes() for p in dist.rglob("*.*")}
+
+    def build(name):
+        """An empty machine: only the bucket has the slides and the images."""
+        shutil.rmtree(pc.web_promos_dir)
+        written, missing = astro._promotion_images(pc, conn, data, tmp_path / name)
+        assert (written, missing) == (first, [])
+        return files(tmp_path / name)
+
+    convert, converted = images.write_promo_images, []
+    monkeypatch.setattr(images, "write_promo_images", lambda *a: converted.append(a) or convert(*a))
+    assert build("second") == files(tmp_path / "first") and not converted
+    assert not pc.output_dir.exists()                   # and no slide came down
+
+    rel = f"output/{pipeline.deal_rel(deal.output_path)}"
+    Image.new("RGB", (1080, 1350), "#993366").save(tmp_path / "again.png")
+    bucket.put(f"{rel}/slide_02.png", (tmp_path / "again.png").read_bytes())
+    again = build("third")
+    assert len(converted) == 1
+    changed = {name.rsplit("/", 1)[1] for name, data in again.items() if data != files(tmp_path / "first")[name]}
+    assert changed == {"slide_02.webp", "slide_02.jpg"}
+
+
+@respx.mock
 def test_the_pcs_full_path_uploads_what_a_runner_will_need(home, bucket, monkeypatch):
     for name in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"):
         monkeypatch.delenv(name)

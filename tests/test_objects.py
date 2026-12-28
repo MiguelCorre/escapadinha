@@ -1,5 +1,6 @@
 """ObjectStore contract. Every implementation (local directory, S3/R2) must pass these."""
 
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -35,6 +36,18 @@ def test_list_by_prefix_sorted(store):
     assert store.list() == ["a/1", "b/1", "b/2", "c"]
     assert store.list("b/") == ["b/1", "b/2"]
     assert store.list("zzz") == []
+
+
+def test_versions_are_the_md5_of_each_object(store):
+    """What tells the site build that a slide changed, without a download (D115)."""
+    store.put("a/1", b"one")
+    store.put("a/2", b"two")
+    store.put("b/1", b"one")
+    before = store.versions("a/")
+    assert before == {"a/1": hashlib.md5(b"one").hexdigest(), "a/2": hashlib.md5(b"two").hexdigest()}
+    store.put("a/1", b"three")
+    assert store.versions("a/")["a/1"] != before["a/1"]
+    assert store.versions("nothing/") == {}
 
 
 def test_delete_is_idempotent(store):

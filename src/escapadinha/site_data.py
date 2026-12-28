@@ -172,13 +172,15 @@ def default_dir(ctx: Context) -> Path:
 
 
 def export_site_data(ctx: Context, conn: sqlite3.Connection, out: Path | None = None,
-                     now: datetime | None = None, *, new_links: bool = True) -> Export:
+                     now: datetime | None = None, *, new_links: bool = True,
+                     prices: RoutePrices | None = None) -> Export:
     """Export the website data into `out` (default `site.data_dir`).
 
     `new_links=False`: only links already stored are used (no partner API request). Records
     the destination hubs' paths in the `site.paths` history (`record_destination_paths`).
+    `prices`: as in `build_export`.
     """
-    export = build_export(ctx, conn, now, new_links=new_links)
+    export = build_export(ctx, conn, now, new_links=new_links, prices=prices)
     export.write(out or default_dir(ctx))
     record_destination_paths(ctx, conn, export)
     return export
@@ -201,29 +203,49 @@ def record_destination_paths(ctx: Context, conn: sqlite3.Connection, export: Exp
     pipeline.save_site_paths(conn, redirects.update_history(pipeline.site_paths(ctx, conn), pages))
 
 
-def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = None, *,
-                 new_links: bool = True, only_routes: set[str] | None = None,
-                 fixture: bool = False) -> Export:
-    """Every contract file as a document. Creates missing partner links when `new_links`
-    (from the run's link budget, `pipeline.link_budget`, D24); writes nothing else."""
-    now = now or db.utcnow()
-    today = now.astimezone(i18n_pt.LISBON).date()   # the export's "today" (calendar): Lisbon's
-    cfg = ctx.config
+@dataclass(frozen=True)
+class RoutePrices:
+    """What the stored prices say of each route: the half of an export that reads the whole
+    history (D115). A full path reads it once, for its decision and for its export."""
+
+    at: datetime
+    runs: tuple                                        # `db.newest_run` when it was read
+    run_id: int | None
+    routes: list[Route]
+    months: dict[str, list[dict]]                      # typical lows
+    cheapest: dict[str, Observation | None]
+    calendars: dict[str, list[Observation]]            # the cheapest fresh offer per departure date
+    drops: dict[str, price_drops.Drop]
+    lows: dict[str, list[detector.LowPrice]]           # origin -> low prices
+
+    def still_true(self, conn: sqlite3.Connection, now: datetime) -> bool:
+        """Nothing stored a price since (every step that does has a run row), it is the same
+        Lisbon day, and the ages of the offers moved by minutes only."""
+        return (self.runs == db.newest_run(conn) and timedelta() <= now - self.at <= PRICES_LAST
+                and _today(now) == _today(self.at))
+
+
+PRICES_LAST = timedelta(minutes=15)     # a full path's render and approvals take fewer
+
+
+def _today(now: datetime) -> date:
+    return now.astimezone(i18n_pt.LISBON).date()   # the export's "today" (calendar): Lisbon's
+
+
+def route_prices(ctx: Context, conn: sqlite3.Connection, now: datetime,
+                 only_routes: set[str] | None = None) -> RoutePrices:
+    today, cfg, runs = _today(now), ctx.config, db.newest_run(conn)
     run_id, run_offers = pipeline.latest_offers(ctx, conn, now, recover_failed=True)
     by_route: dict[str, list[Observation]] = defaultdict(list)
     for o in pipeline.comparable(run_offers):      # a comparison source is not a route's price (D48)
         by_route[o.route_key].append(o)
     all_routes = sorted((r for r in routes.all_routes(conn, cfg.routes)
                          if only_routes is None or r.key in only_routes), key=lambda r: r.key)
-    keys = {r.key for r in all_routes}
-    observed = db.observation_counts(conn)
-
-    # Typical lows, low prices, the cheapest fresh offer per route and per departure date.
     months: dict[str, list[dict]] = {}
     cheapest: dict[str, Observation | None] = {}
     calendars: dict[str, list[Observation]] = {}
     drops: dict[str, price_drops.Drop] = {}
-    lows: dict[str, list[detector.LowPrice]] = defaultdict(list)    # origin -> low prices
+    lows: dict[str, list[detector.LowPrice]] = defaultdict(list)
     for route in all_routes:
         history = pipeline.route_history(ctx, conn, route, now)
         baselines = detector.month_baselines(history, cfg.detector, now, route.rules)
@@ -246,6 +268,24 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
         # offer per trip, the cheapest, and the row says its link kind (`_low_row`).
         lows[route.origin] += detector.low_prices(offers, history, cfg.detector, now,
                                                   route.rules, baselines)
+    return RoutePrices(now, runs, run_id, all_routes, months, cheapest, calendars, drops, lows)
+
+
+def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = None, *,
+                 new_links: bool = True, only_routes: set[str] | None = None,
+                 fixture: bool = False, prices: RoutePrices | None = None) -> Export:
+    """Every contract file as a document. Creates missing partner links when `new_links`
+    (from the run's link budget, `pipeline.link_budget`, D24); writes nothing else. `prices`:
+    those already read, used while `still_true`."""
+    now = now or db.utcnow()
+    cfg = ctx.config
+    if prices is None or only_routes is not None or not prices.still_true(conn, now):
+        prices = route_prices(ctx, conn, now, only_routes)
+    run_id, all_routes, months, cheapest, calendars, drops, lows = (
+        prices.run_id, prices.routes, prices.months, prices.cheapest, prices.calendars, prices.drops,
+        prices.lows)
+    keys = {r.key for r in all_routes}
+    observed = db.observation_counts(conn)
 
     # Per-origin row cap (size budget): biggest discounts kept.
     cap = cfg.site.max_low_prices_per_origin

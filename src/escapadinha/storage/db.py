@@ -327,6 +327,12 @@ def latest_collection_start(conn: sqlite3.Connection) -> tuple[int, datetime] | 
     return (row["id"], datetime.fromisoformat(row["started_at"])) if row else None
 
 
+def newest_run(conn: sqlite3.Connection) -> tuple:
+    """Moves whenever a step stores or changes a price: each one has a run row (D115)."""
+    return tuple(conn.execute(
+        "SELECT max(id), count(finished_at), max(finished_at) FROM fetch_runs").fetchone())
+
+
 def run_started_at(conn: sqlite3.Connection, run_id: int) -> datetime | None:
     row = conn.execute("SELECT started_at FROM fetch_runs WHERE id = ?", (run_id,)).fetchone()
     return datetime.fromisoformat(row["started_at"]) if row else None

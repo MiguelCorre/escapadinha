@@ -7,6 +7,7 @@ from __future__ import annotations
 import gzip
 import json
 import re
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1182,12 +1183,44 @@ def test_the_run_decision_reads_the_export_without_asking_for_partner_links(expo
     from escapadinha import run_path
 
     ctx, conn, s, _, _ = exported
+    db.set_meta(conn, run_path.FINGERPRINT, "{}")
     conn.execute("DELETE FROM partner_links")
     conn.execute("UPDATE deals SET affiliate_url = NULL WHERE id = ?", (s.live_deal,))
     links = mock_links()
     before = links.call_count
-    run_path.fingerprint(ctx, conn)
+    assert run_path.decide(ctx, conn).full
     assert links.call_count == before
+
+
+def test_a_full_path_reads_the_price_history_once(exported, monkeypatch):
+    """D115: the export takes the prices its decision read, unless a run stored any since, the
+    Lisbon day changed, or they are old."""
+    from escapadinha import run_path
+
+    ctx, conn, _, _, _ = exported
+    now = db.utcnow()
+    db.set_meta(conn, run_path.FINGERPRINT, "{}")
+    prices = run_path.decide(ctx, conn, now=now).prices
+    route_prices, reads = site_data.route_prices, []
+    monkeypatch.setattr(site_data, "route_prices", lambda *a: reads.append(a[2]) or route_prices(*a))
+
+    def export(at):
+        return site_data.build_export(ctx, conn, at, new_links=False, prices=prices).files
+
+    soon = now + timedelta(minutes=2)
+    shared = export(soon)
+    assert not reads
+    assert shared == site_data.build_export(ctx, conn, soon, new_links=False).files and reads.pop()
+    export(now + timedelta(minutes=16))
+    export(now - timedelta(minutes=1))
+    assert len(reads) == 2
+    assert not replace(prices, at=datetime(2026, 10, 24, 22, 59, tzinfo=timezone.utc)).still_true(
+        conn, datetime(2026, 10, 24, 23, 1, tzinfo=timezone.utc))              # midnight in Lisbon
+    run = db.start_run(conn, "ryanair", scope="airlines")
+    export(soon)
+    db.finish_run(conn, run, status="ok", n_requests=1, n_observations=0, n_new=0, error=None)
+    again = site_data.route_prices(ctx, conn, soon)
+    assert len(reads) == 4 and not prices.still_true(conn, soon) and again.still_true(conn, soon)
 
 
 def test_only_the_routes_of_an_export_bring_their_promotions(exported):

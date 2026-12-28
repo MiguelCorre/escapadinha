@@ -848,6 +848,11 @@ class Context:
         return self.root / "data" / "photos-web"
 
     @property
+    def web_promos_dir(self) -> Path:
+        """The site's versions of the promotions' slides (`pipeline.promo_images`, D115)."""
+        return self.root / "data" / "promos-web"
+
+    @property
     def assets_dir(self) -> Path:
         return self.root / "assets"
 

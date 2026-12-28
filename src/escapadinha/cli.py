@@ -660,6 +660,7 @@ def _site_build(until: float | None):
                   f"{summary.images} promotion images, {summary.photos} destination photos, "
                   f"{summary.redirects} redirects, "
                   f"{summary.size_bytes / 1_000_000:.1f} MB")
+    console.print("  " + ", ".join(f"{stage} {s} s" for stage, s in summary.stages.items()))
     for skipped in summary.skipped_redirects:
         console.print(f"  [yellow]![/] redirect left out: {escape(skipped)}")
     for warning in summary.warnings:
@@ -682,13 +683,14 @@ def export_site_data(
     _export_site_data(out, new_links)
 
 
-def _export_site_data(out: Path | None, new_links: bool):
-    """`export site-data`; returns the `site_data.Export` written (the full path records it)."""
+def _export_site_data(out: Path | None, new_links: bool, prices=None):
+    """`export site-data`; returns the `site_data.Export` written (the full path records it).
+    `prices`: the `site_data.RoutePrices` the path decision read."""
     from escapadinha import site_data
 
     ctx, conn = _ctx()
     out = out or site_data.default_dir(ctx)
-    export = site_data.export_site_data(ctx, conn, out, new_links=new_links)
+    export = site_data.export_site_data(ctx, conn, out, new_links=new_links, prices=prices)
     counts = export.counts
     console.print(f"Site data written to [bold]{out}[/]: {counts['routes']} routes, "
                   f"{counts['origins']} origins, {counts['destinations']} destinations, "
@@ -1182,7 +1184,7 @@ def _pipeline_steps(render: bool, full: bool, report: list[str]) -> None:
     rendered = not render or _render(report, new_deals=not degraded)
     if not degraded:
         report.extend(_auto_approve())       # D46: what passes the rules goes live in this deploy
-    export = _export_site_data(None, new_links=not degraded)
+    export = _export_site_data(None, new_links=not degraded, prices=decision.prices)
     if _site_build(until).installed:             # the Astro site → web/dist (D35)
         _github_output("npm_ci", "true")         # the workflow saves npm's cache (D35)
     if _site_configured(ctx):

@@ -243,7 +243,7 @@ def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     waiting = deal_on(conn, cache_id, "rendered")
     airline = deal_on(conn, airline_id, "rendered")
     probe_rows(conn, obs, {GF: 75, KAYAK: 72}, at)
-    before = run_path.fingerprint(ctx, conn, now)
+    before = run_path.fingerprint(ctx, conn, site_data.build_export(ctx, conn, now, new_links=False))
 
     expired = pipeline.run_probe_expiry(ctx, conn, now)
 
@@ -255,7 +255,7 @@ def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     assert db.get_deal(conn, airline)[0].status == "rendered"   # the seller's own price stands
     closed = db.get_promotion(conn, promotion)
     assert closed.closed_at == now and closed.closed_reason.startswith("a data expirou: o Google")
-    after = run_path.fingerprint(ctx, conn, now)
+    after = run_path.fingerprint(ctx, conn, site_data.build_export(ctx, conn, now, new_links=False))
     assert before["promotions"] != after["promotions"] and before["site_data"] != after["site_data"]
     assert pipeline.run_probe_expiry(ctx, conn, now) == []      # an expiry is final
 

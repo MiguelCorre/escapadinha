@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from functools import partial
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Protocol
 
 import httpx
@@ -48,6 +48,7 @@ from escapadinha.review import DECISION_PT, STATUS_PT, ReviewError, UnknownDeal,
 from escapadinha.renderer import SlideRenderer
 from escapadinha.storage import db, sync
 from escapadinha.storage.mirror import Mirror
+from escapadinha.storage.objects import md5
 from escapadinha.storage.s3 import STORE_ERRORS
 
 
@@ -2340,6 +2341,37 @@ def web_photo_files(ctx: Context) -> Mirror:
     return Mirror(ctx.object_store if ctx.remote_store else None, ctx.web_photos_dir, "photos-web")
 
 
+def _made_from(*sources: object) -> str:
+    """The part of a stored conversion's name that says what it was made from."""
+    return hashlib.sha256(" ".join(map(str, sources)).encode()).hexdigest()[:10]
+
+
+def _large_photo(photo: Photo) -> tuple[object, ...]:
+    from escapadinha.website import images
+
+    return photo.source_url, images.PHOTO_LARGE, images.PHOTO_QUALITY
+
+
+def photo_sizes(ctx: Context, photo: Photo, focus: int) -> Path | None:
+    """The folder with a destination photo's files for the site, `large.webp`, `small.webp`,
+    `card.webp` and `wide.webp` (`images.write_photo`), cut once per photo, sizes and `focus`
+    (D115). None like `web_photo`, which it is made from."""
+    from escapadinha.website import images
+
+    def make(folder: Path) -> bool:
+        large = web_photo(ctx, photo)
+        if large is None:
+            return False
+        images.write_photo(large, folder / "large.webp", folder / "small.webp",
+                           folder / "card.webp", out_wide=folder / "wide.webp", focus=focus)
+        return True
+
+    made_from = _made_from(*_large_photo(photo), images.PHOTO_CARD, images.PHOTO_WIDE,
+                           images.PHOTO_SMALL, focus)
+    return web_photo_files(ctx).made_once(f"{Path(photo.file_path).stem}-{made_from}",
+                                          ["large.webp", "small.webp", "card.webp", "wide.webp"], make)
+
+
 def web_photo(ctx: Context, photo: Photo) -> Path | None:
     """The site's version of one destination photo, made (and stored) the first time. Its name
     carries the photo's source and the crop, so another photo or size is another file. None when
@@ -2347,8 +2379,7 @@ def web_photo(ctx: Context, photo: Photo) -> Path | None:
     one bad photo never stops the site (the build puts the placeholder there)."""
     from escapadinha.website import images
 
-    made_from = f"{photo.source_url} {images.PHOTO_LARGE} {images.PHOTO_QUALITY}"
-    name = f"{Path(photo.file_path).stem}-{hashlib.sha256(made_from.encode()).hexdigest()[:10]}.webp"
+    name = f"{Path(photo.file_path).stem}-{_made_from(*_large_photo(photo))}.webp"
     files = web_photo_files(ctx)
     found = files.file(name)
     if found is not None:
@@ -2363,6 +2394,11 @@ def web_photo(ctx: Context, photo: Photo) -> Path | None:
         return None
     files.put(out)
     return out
+
+
+def web_promo_files(ctx: Context) -> Mirror:
+    """The site's versions of the promotions' slides, kept under `promos-web/` (D115)."""
+    return Mirror(ctx.object_store if ctx.remote_store else None, ctx.web_promos_dir, "promos-web")
 
 
 def output_files(ctx: Context) -> Mirror:
@@ -2392,6 +2428,31 @@ def deal_folder(ctx: Context, deal: Deal, files: str | None = "*") -> Path | Non
         path = ctx.output_dir / rel
         return path if path.is_dir() else None
     return output_files(ctx).folder(rel, files)
+
+
+def promo_images(ctx: Context, deal: Deal) -> Path | None:
+    """The folder with the site's images of a deal's slides (`images.write_promo_images`),
+    converted once per set of slides (D115): its name carries the slides' own MD5s, read from
+    the store's listing, so a runner downloads 14 small files instead of 8 MB of slides, and
+    slides rendered again (D66) are converted again. None without slides."""
+    from escapadinha.website import images
+
+    if not deal.output_path:
+        return None
+    rel = deal_rel(deal.output_path)
+    local = deal_folder(ctx, deal, files=None)
+    slides = ({p.name: md5(p.read_bytes()) for p in local.glob(SLIDES)} if local else {}
+              ) or output_files(ctx).versions(rel, SLIDES)
+    if not slides:
+        return None
+
+    def make(folder: Path) -> bool:
+        source = deal_folder(ctx, deal, SLIDES)
+        return source is not None and bool(images.write_promo_images(source, folder))
+
+    made_from = _made_from(sorted(slides.items()), images.PROMO_ENCODING)
+    return web_promo_files(ctx).made_once(f"{PurePosixPath(rel).name}-{made_from}",
+                                          images.promo_names(slides), make)
 
 
 def deal_slide_names(ctx: Context, deal: Deal) -> list[str]:

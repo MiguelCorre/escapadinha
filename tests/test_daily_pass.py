@@ -213,9 +213,9 @@ def test_the_site_shows_the_far_months_of_the_last_daily_pass_until_the_next_one
     api(lambda p: offer(p) if p["destination"] == "LON" and p["origin"] == "LIS" else EMPTY)
 
     def lis_lon(now):
-        files = site_data.build_export(ctx, conn, now, new_links=False).files
-        route = next(r for r in files["routes.json"]["routes"] if r["key"] == "LIS-LON")
-        return [day["dep"][:7] for day in route["calendar"]], run_path.site_data_digest(ctx, conn, now)
+        export = site_data.build_export(ctx, conn, now, new_links=False)
+        route = next(r for r in export.files["routes.json"]["routes"] if r["key"] == "LIS-LON")
+        return [day["dep"][:7] for day in route["calendar"]], site_data.shown_digest(export)
 
     pipeline.run_collect(ctx, conn, now=utc(10, 15, 3))     # the day's pass: Oct → Mar
     after_pass, shown = lis_lon(utc(10, 15, 3, 5))

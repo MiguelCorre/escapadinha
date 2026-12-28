@@ -2,16 +2,17 @@
 `slide_NN.webp` per slide (what the pages show), `slide_NN.jpg` per slide (what Instagram
 fetches: its API takes JPEG only, D36), `thumb.webp` (540 wide) and `og.jpg` (Open Graph) from
 the cover. The paths are the ones the contract names (`website.deal_image_paths`) and the
-publisher uses (`website.deal_jpeg_paths`); the Astro build (`website.astro`, D35) writes
-them with this function.
+publisher uses (`website.deal_jpeg_paths`); the site build (`website.astro`, D35) copies them
+from `pipeline.promo_images`, which converts a set of slides once (D115).
 
 A destination's photo (D79) is the cached Pixabay file cropped to 4:5 (`photo_large`, kept in the
 object store, `pipeline.web_photo_files`), a mobile cover, a compact card and a square
-thumbnail (`write_photo`)."""
+thumbnail (`write_photo`; made once too, `pipeline.photo_sizes`)."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -21,6 +22,15 @@ PHOTO_CARD = (360, 450)      # same framing, for the narrow columns on mobile
 PHOTO_WIDE = (720, 360)      # top of guide, route, destination or promo on a phone
 PHOTO_SMALL = (192, 192)     # the thumbnail of a list's row
 PHOTO_QUALITY = 74
+
+# Part of the stored conversion's name (`pipeline.promo_images`): a change converts them again.
+SLIDE_WEBP = {"format": "WEBP", "quality": 80, "method": 6}
+SLIDE_JPEG = {"format": "JPEG", "quality": 90, "optimize": True, "progressive": True}
+THUMB_SIZE = (540, 675)
+THUMB_WEBP = {"format": "WEBP", "quality": 78, "method": 6}
+OG_JPEG = {"format": "JPEG", "quality": 82, "optimize": True, "progressive": True}
+PROMO_ENCODING = (SLIDE_WEBP, SLIDE_JPEG, THUMB_SIZE, THUMB_WEBP, OG_JPEG)
+COVER = "slide_01.png"
 
 # Key the adjustment by the actual photograph. A new picture on the same
 # destination returns to the centre until its crop has been reviewed.
@@ -83,24 +93,26 @@ def focus_y(source_url: str) -> int:
     return _FOCUS_Y.get(int(match[1]), 50) if match else 50
 
 
+def promo_names(slides: Iterable[str]) -> list[str]:
+    """What `write_promo_images` writes for the slides `slide_NN.png`, slides first."""
+    slides = sorted(slides)
+    return ([f"{Path(name).stem}.{ext}" for name in slides for ext in ("webp", "jpg")]
+            + (["thumb.webp", "og.jpg"] if COVER in slides else []))
+
+
 def write_promo_images(folder: Path, out: Path) -> list[str]:
-    """Convert `folder`'s slides into `out`; returns the file names written, slides first."""
+    """Convert `folder`'s slides into `out`; returns the file names written (`promo_names`)."""
     out.mkdir(parents=True, exist_ok=True)
-    written = []
-    for png in sorted(folder.glob("slide_*.png")):
+    slides = sorted(folder.glob("slide_*.png"))
+    for png in slides:
         with Image.open(png) as im:
             rgb = im.convert("RGB")
-            rgb.save(out / f"{png.stem}.webp", "WEBP", quality=80, method=6)
-            rgb.save(out / f"{png.stem}.jpg", "JPEG", quality=90, optimize=True, progressive=True)
-        written += [f"{png.stem}.webp", f"{png.stem}.jpg"]
-    cover = folder / "slide_01.png"
-    if cover.exists():
-        with Image.open(cover) as im:
-            rgb = im.convert("RGB")
-            rgb.resize((540, 675), Image.LANCZOS).save(out / "thumb.webp", "WEBP", quality=78, method=6)
-            rgb.save(out / "og.jpg", "JPEG", quality=82, optimize=True, progressive=True)
-        written += ["thumb.webp", "og.jpg"]
-    return written
+        rgb.save(out / f"{png.stem}.webp", **SLIDE_WEBP)
+        rgb.save(out / f"{png.stem}.jpg", **SLIDE_JPEG)
+        if png.name == COVER:
+            rgb.resize(THUMB_SIZE, Image.LANCZOS).save(out / "thumb.webp", **THUMB_WEBP)
+            rgb.save(out / "og.jpg", **OG_JPEG)
+    return promo_names(p.name for p in slides)
 
 
 def photo_large(source: Path, out: Path) -> None:
