@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from botocore.exceptions import ClientError
 from PIL import Image
 
 from escapadinha import pipeline
@@ -181,6 +182,26 @@ def test_a_runner_cuts_no_photo_twice_and_another_focus_is_another_cut(ctx, conn
     d["photo"]["focus_y"] = 10
     assert astro._destination_photos(ctx, conn, contract(tmp_path / "moved", d), third) == (1, [])
     assert cuts == [10]
+
+
+def test_a_store_that_refuses_a_photo_costs_time_and_not_the_site(ctx, conn, tmp_path, monkeypatch, caplog):  # noqa: F811
+    """D115: what was cut can be cut again, so a failed upload never stops a build."""
+    store = LocalObjectStore(tmp_path / "bucket")
+    monkeypatch.setattr(Context, "remote_store", property(lambda self: True))
+    monkeypatch.setattr(Context, "object_store", property(lambda self: store))
+    picture(ctx.photos_dir / "ROM.jpg")
+    data = contract(tmp_path / "data", destination("ROM", "roma"))
+    with monkeypatch.context() as refusing:
+        def put(self, key, data):
+            raise ClientError({"Error": {"Code": "SlowDown"}}, "PutObject")
+        refusing.setattr(LocalObjectStore, "put", put)
+        assert astro._destination_photos(ctx, conn, data, tmp_path / "first") == (1, [])
+    assert len(list((tmp_path / "first").rglob("*.webp"))) == 4
+    assert "photos-web/ROM" in caplog.text and "SlowDown" in caplog.text
+    assert not store.list("photos-web/")
+    shutil.rmtree(ctx.web_photos_dir)
+    assert astro._destination_photos(ctx, conn, data, tmp_path / "second") == (1, [])
+    assert len(store.list("photos-web/")) == 5                  # the large one and its four sizes
 
 
 def test_the_build_writes_all_sizes_and_reports_what_is_missing(ctx, conn, tmp_path):  # noqa: F811

@@ -125,7 +125,7 @@ def _promotion_images(ctx: Context, conn: sqlite3.Connection, data: Path, dist: 
             return 0
         out = dist / Path(wanted[0].lstrip("/")).parent
         out.mkdir(parents=True, exist_ok=True)
-        return len([shutil.copyfile(file, out / file.name) for file in made.iterdir()])
+        return len([shutil.copyfile(file, out / file.name) for file in made.glob("[!.]*")])
 
     written = sum(in_threads(write, jobs))
     return written, [p for _, wanted in jobs for p in wanted if not (dist / p.lstrip("/")).is_file()]

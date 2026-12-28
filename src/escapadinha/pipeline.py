@@ -2392,7 +2392,7 @@ def web_photo(ctx: Context, photo: Photo) -> Path | None:
         images.photo_large(original, out)
     except OSError:                             # PIL's UnidentifiedImageError is one
         return None
-    files.put(out)
+    files.keep([out])
     return out
 
 
@@ -2468,8 +2468,9 @@ def deal_slide_names(ctx: Context, deal: Deal) -> list[str]:
 
 def mirror_local_files(ctx: Context, conn: sqlite3.Connection) -> list[str]:
     """Upload the photos and rendered folders this machine made before D25 that the object
-    store lacks (a no-op without R2 keys or on a fresh runner). Returns the keys uploaded."""
-    photos = {p.name: p for p in ctx.photos_dir.glob("*") if p.is_file()}
+    store lacks (a no-op without R2 keys or on a fresh runner). Returns the keys uploaded. A name
+    with a dot in front is a download that was cut short (`Mirror._download`)."""
+    photos = {p.name: p for p in ctx.photos_dir.glob("[!.]*") if p.is_file()}
     outputs: dict[str, Path] = {}
     folders = [(deal_rel(d.output_path), Path(d.output_path))
                for d in db.deals_with_output(conn) if Path(d.output_path).is_dir()]
@@ -2477,7 +2478,7 @@ def mirror_local_files(ctx: Context, conn: sqlite3.Connection) -> list[str]:
                 for f in ctx.output_dir.glob("*/guia-*") if f.is_dir()]
     for rel, folder in folders:
         outputs |= {f"{rel}/{p.relative_to(folder).as_posix()}": p
-                    for p in folder.rglob("*") if p.is_file()}
+                    for p in folder.rglob("[!.]*") if p.is_file()}
     return photo_files(ctx).upload_missing(photos) + output_files(ctx).upload_missing(outputs)
 
 

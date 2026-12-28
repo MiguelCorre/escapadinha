@@ -628,6 +628,27 @@ def test_the_next_runner_converts_no_slide_until_one_is_rendered_again(tmp_path,
 
 
 @respx.mock
+def test_a_download_that_was_cut_short_is_neither_uploaded_nor_published(tmp_path, bucket):
+    """A killed run leaves `.<name>.part` behind (D115). It is no photo, no slide and no page."""
+    from escapadinha import site_data
+    from escapadinha.website import astro
+
+    pc = project(tmp_path / "pc")
+    conn = pipeline.open_db(pc)
+    deal, _ = db.get_deal(conn, approved_deal(pc, conn))
+    data, dist = tmp_path / "data", tmp_path / "dist"
+    site_data.export_site_data(pc, conn, data, now=NOW, new_links=False)
+    made = pipeline.promo_images(pc, deal)
+    pc.photos_dir.mkdir(parents=True, exist_ok=True)
+    for folder in (pc.photos_dir, Path(deal.output_path), made):
+        (folder / ".half.jpg.part").write_bytes(b"half")
+    pipeline.mirror_local_files(pc, conn)
+    written, _ = astro._promotion_images(pc, conn, data, dist)
+    assert written == len(list(made.glob("[!.]*")))
+    assert not [name for name in (*bucket.list(""), *map(str, dist.rglob("*"))) if ".part" in name]
+
+
+@respx.mock
 def test_the_pcs_full_path_uploads_what_a_runner_will_need(home, bucket, monkeypatch):
     for name in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"):
         monkeypatch.delenv(name)

@@ -20,8 +20,7 @@ from typing import Any
 from botocore.exceptions import BotoCoreError, ClientError
 
 from escapadinha.storage.db import utcnow
-from escapadinha.storage.mirror import THREADS
-from escapadinha.storage.objects import LockHeld, check_key
+from escapadinha.storage.objects import THREADS, LockHeld, check_key
 
 # What a store call raises when the bucket (or the disk under `LocalObjectStore`) fails: for
 # steps that report the failure and go on instead of failing the run.

@@ -13,6 +13,7 @@ was made from, so no machine makes it twice.
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 from collections.abc import Callable, Iterable
@@ -20,11 +21,10 @@ from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatch
 from pathlib import Path
 
-from escapadinha.storage.objects import ObjectStore, check_key, md5
+from escapadinha.storage.objects import THREADS, ObjectStore, check_key, md5
+from escapadinha.storage.s3 import STORE_ERRORS
 
-# Downloads and image encoding at the same time: both let go of Python's lock. The bucket's
-# client is made for as many connections (`s3.r2_client`).
-THREADS = 16
+LOG = logging.getLogger(__name__)
 
 
 def in_threads[T, R](do: Callable[[T], R], items: Iterable[T]) -> list[R]:
@@ -47,6 +47,16 @@ class Mirror:
             rel = rel or path.relative_to(self.root).as_posix()
             self.store.put(self._key(rel), path.read_bytes())
 
+    def keep(self, paths: Iterable[Path]) -> None:
+        """`put` for files the next run can make again: a store that refuses one leaves a line in
+        the log (stderr), never a run that stops."""
+        try:
+            for path in paths:
+                self.put(path)
+        except STORE_ERRORS as exc:
+            LOG.warning("%s/%s not stored, the next run makes it again: %s", self.prefix,
+                        path.relative_to(self.root).as_posix(), exc)
+
     def put_tree(self, folder: Path) -> None:
         for path in sorted(folder.rglob("*")):
             if path.is_file():
@@ -63,8 +73,11 @@ class Mirror:
         data = self.store.get(key)
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(f".{path.name}.part")     # never half a file under its real name
-        part.write_bytes(data)
-        os.replace(part, path)
+        try:
+            part.write_bytes(data)
+            os.replace(part, path)
+        finally:
+            part.unlink(missing_ok=True)
         return path
 
     def file(self, rel: str) -> Path | None:
@@ -123,8 +136,7 @@ class Mirror:
                 os.replace(part / name, path / name)
         finally:
             shutil.rmtree(part, ignore_errors=True)
-        for name in names:
-            self.put(path / name)
+        self.keep(path / name for name in names)
         return path
 
     def folder(self, rel: str, pattern: str = "*") -> Path | None:

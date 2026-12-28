@@ -5350,7 +5350,8 @@ checks and of the pipeline are in the last section.
 - `pipeline.promo_images` and `pipeline.photo_sizes` keep the conversions in the bucket
   (`promos-web/`, `photos-web/`). The name is a hash of the slides' MD5s and of the encoder's
   settings, so slides rendered again (D66) are converted again. The MD5s come from the
-  bucket's listing, without a download.
+  bucket's listing, without a download. A bucket that refuses one leaves a line in the log:
+  the site goes out, and the next run makes that image again.
 - `site_data.RoutePrices`: the export of a full path uses the prices its decision just read.
   It reads them again if a run stored any since, on a new Lisbon day, or after 15 minutes.
 - `site build` prints the seconds of each stage.
