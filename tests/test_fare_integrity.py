@@ -213,6 +213,22 @@ def test_timeout_can_recover_a_cache_fare_before_baggage_enrichment(project, col
                                      [quoted], deadlines={quoted.id: expired.expired_at})
 
 
+@pytest.mark.parametrize(("missing", "statuses", "new"), [
+    (False, db.OPEN_STATUSES, False),        # a rule expired it: the same quote stays the same row
+    (True, db.OPEN_STATUSES, True),          # a silence did: the next answer is new evidence
+    (True, ("approved",), False),            # it was not expired at all
+])
+@respx.mock
+def test_only_a_silence_lets_the_same_quote_become_a_new_observation(project, missing, statuses, new):
+    conn = pipeline.open_db(project)
+    deal_id = rendered_deal(project, conn)
+    _, obs = db.get_deal(conn, deal_id)
+    db.expire_deal(conn, deal_id, "x", kind="superseded", confirmation_missing=missing, statuses=statuses)
+    assert (db.get_deal(conn, deal_id)[0].status == "expired") == ("rendered" in statuses)
+    run = db.start_run(conn, obs.source)
+    assert db.insert_observations(conn, run, [obs]) == (db.Stored(1, 0) if new else db.Stored(0, 1))
+
+
 def test_timeout_exception_does_not_apply_to_a_different_product_or_an_old_reading():
     original = replace(offer(), id=17, price=45)
     deadlines = {17: NOW - timedelta(minutes=2)}
@@ -566,6 +582,10 @@ def test_each_end_of_a_repeated_quote_needs_its_own_confirmation(project, first,
         assert row.last_seen_at == jan + timedelta(days=max(usable) - 1)
     else:
         assert history == []
+    # What was known when a deal was found: neither a later confirmation nor a failed last look.
+    noon, later = jan + timedelta(hours=12), jan + timedelta(days=2)
+    assert db.month_observations(conn, original, seen_since=jan, until=noon) == (history if 1 in usable else [])
+    assert db.month_observations(conn, original, seen_since=noon, until=later) == (history if 2 in usable else [])
     earlier = db.earlier_confirmations(conn, "LIS", "LON", before=jan + timedelta(hours=12),
                                       seen_since=jan + timedelta(hours=12))
     assert earlier == (history if len(usable) == 2 else [])

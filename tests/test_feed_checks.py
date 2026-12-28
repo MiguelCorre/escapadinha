@@ -30,7 +30,7 @@ def test_drop_notice_checks_both_prices_the_entry_id_and_the_destination():
         <summary type="html">{escape(amounts)}</summary></entry>""")
     assert not feeds.problems(xml, BASE, path, notices)
     for old, new, why in [
-        ("obs-4", "obs-7", "feed_entry"), ("anterior=2", "anterior=3", "feed_entry"),
+        ("obs-4", "obs-7", "feed_entry"), (STAMP, "2026-12-27T00:19:22Z", "feed_entry"), ("anterior=2", "anterior=3", "feed_entry"),
         ("previous-obs", "deal", "feed_entry"), ("#descida", "#datas", "feed_entry"),
         ("57,96", "157,96", "feed_price"), ("70 €", "71 €", "feed_price"),
         ("&quot;2&quot;", "&quot;3&quot;", "feed_price"), ("</feed>", "", "feed_xml"),

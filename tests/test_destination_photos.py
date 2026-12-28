@@ -74,9 +74,11 @@ def test_mobile_cover_obeys_the_css_vertical_position(tmp_path, focus, expected)
         assert abs(image.convert("L").getpixel((360, 180)) - expected) < 4
 
 
-def test_a_changed_pin_cannot_show_a_new_photograph_under_the_old_credit(ctx, conn, tmp_path, monkeypatch):
+@pytest.mark.parametrize("credit", [
+    {"source_url": "https://pixabay.com/photos/previous-123/"}, {"photographer": "Rui"}])
+def test_a_changed_pin_cannot_show_a_new_photograph_under_the_old_credit(ctx, conn, tmp_path, monkeypatch, credit):
     d = destination("ROM", "roma")
-    d["photo"]["source_url"] = "https://pixabay.com/photos/previous-123/"
+    d["photo"].update(credit)
     data = contract(tmp_path / "export", d)
     monkeypatch.setattr(pipeline, "web_photo", lambda *args: pytest.fail("mismatched credit"))
     count, missing = astro._destination_photos(ctx, conn, data, tmp_path / "dist")
