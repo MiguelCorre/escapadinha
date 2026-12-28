@@ -662,7 +662,9 @@ def test_committed_fixtures_validate_and_are_anonymous():
     promos = read(FIXTURES, "promotions.json")["promotions"]
     assert any(p["live"] for p in promos) and any(not p["live"] for p in promos)
     assert meta["counts"]["routes"] <= 20 and meta["counts"]["low_prices"] >= 1
-    assert sum(p.stat().st_size for p in FIXTURES.rglob("*.json")) < 100_000
+    # Small enough to read in a diff. The export of run 1711 was 97 KB; the additive photo
+    # fields (D98) add 3 KB. A larger set needs fewer routes, never a trimmed promotion.
+    assert sum(p.stat().st_size for p in FIXTURES.rglob("*.json")) < 110_000
 
 
 def test_committed_fixtures_have_only_mature_typical_lows():
