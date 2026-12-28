@@ -29,6 +29,10 @@ def pytest_configure(config):
     """Pin the clock before collection, so module-level dates (`FIXTURE`'s found date, `NOW`)
     read the same clock as the tests (D54, `clock.py`)."""
     clock.pin()
+    # On Linux, readline in the main process hands its workers COLUMNS=80 and LINES=24, and the
+    # CLI's console keeps the size it finds at import: a test that sets a wider one had no effect.
+    for size in ("COLUMNS", "LINES"):
+        os.environ.pop(size, None)
     sqlite3.connect = _connect_in_memory_journal
     # Every httpx.Client loads the CA bundle again (8 ms on this PC); no test opens a connection.
     transports = httpx._transports.default

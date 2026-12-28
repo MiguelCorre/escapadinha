@@ -10,7 +10,7 @@ Read `CLAUDE.md` before changing code: it holds the project rules, for every age
 - Web tests, in `web/`: `npm test`, ~10 s, or ~20 s after a source change (it then builds three sites). One file: `npx vitest run test/format.test.ts`, ~2 s when it needs no built site.
 - Typecheck, in `web/`: `npm run typecheck`. It does not cover `.astro` files. Python has no type checker.
 - Lint: none is configured. Leave `ruff --fix` and formatters alone: ruff's defaults report ~690 findings.
-- Lighthouse, in `web/`: `npm run build:fixtures`, then `npm run lhci` (it reads `web/dist`). `LHCI_SHARD=1/4` visits a quarter of the pages.
+- Lighthouse, in `web/`: `npm run build:fixtures`, then `npm run lhci` (it reads `web/dist`). `LHCI_SHARD=1/4` visits a quarter of the pages. A page under 0.94 makes it visit three times, and the median decides.
 - CI uses Node 22; this PC has Node 24.
 
 ## Production is one command away
@@ -27,7 +27,8 @@ Read `CLAUDE.md` before changing code: it holds the project rules, for every age
 - Before you take the next `D<n>` or `SCHEMA_VERSION`, look at the open PRs too. D82 and D83 are missing here because PR #126 has them.
 - `npm run build:fixtures` overwrites `web/dist`. `scripts/export_reading.py` needs a real build there, so rebuild before you use it.
 - Git converts line endings on this PC and there is no `.gitattributes`. Code that writes a committed file passes `newline="\n"`.
-- Never `python -` with a heredoc: it opens the REPL and hangs. Write a file, run it with `</dev/null`.
+- Never `python -`, with a heredoc or anything else: it opens the REPL and hangs. Write a file, run it with `</dev/null`.
+- A test can pass here and fail on the Linux runner. There, pytest's workers inherit `COLUMNS=80` from the main process, and `COLUMNS=80 LINES=24 uv run pytest` shows the same failure here.
 - Two Astro builds at once need a different `ASTRO_CACHE_DIR` each, or one reads the other's half-written cache. The second must also start after the first logs "Synced content" (`web/test/build-site.ts` does both).
 - Web tests share one parsed document per page (`page()` in `web/test/html.ts`): read it, or copy the node before you change it. The `site` project runs without isolation, so a test must undo its global changes.
 - In a `browser` (jsdom) test, `new URL("..", import.meta.url)` is not a file URL. Use `fileURLToPath(import.meta.url)`.

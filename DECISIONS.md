@@ -5343,8 +5343,10 @@ checks and of the pipeline are in the last section.
 - `web/vitest.config.ts`: the projects `unit`, `site` and `browser`. `web/test/build-site.ts`
   builds three sites side by side and `web/test/site-cache.ts` keeps them under a hash of
   every file they read.
-- `web.yml`: the tests and Lighthouse are two jobs. Lighthouse has four machines, one visit
-  per page.
+- `web.yml`: the tests and Lighthouse are two jobs, and Lighthouse has four machines. One visit
+  decides at 0.94, which is the limit plus the noise. Under it, `web/scripts/lhci.mjs` visits
+  the pages three times and the median must reach 0.90. The first run showed why: the home
+  page got 0.82 as the first page on a new machine (695 ms of blocked time, 0 on the others).
 - `pipeline.promo_images` and `pipeline.photo_sizes` keep the conversions in the bucket
   (`promos-web/`, `photos-web/`). The name is a hash of the slides' MD5s and of the encoder's
   settings, so slides rendered again (D66) are converted again. The MD5s come from the
@@ -5376,6 +5378,8 @@ five variants gained nothing. Python's garbage collector off: 2 %. A cache of
   has to delete an entry to stay right.
 - Two Astro builds need two cache folders, and the second must start after the first writes
   its content.
+- Parallel tests on Linux are not the same as here. `readline` in the main process gives the
+  workers `COLUMNS=80`, and three tests of the CLI's text failed only on the runner.
 - `AGENTS.md` has the rest of the traps, for the next session.
 
 **Known limits.** `output/` in the bucket is never pruned: about 2 MB for each rendered deal,
