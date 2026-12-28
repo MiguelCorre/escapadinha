@@ -98,6 +98,7 @@ describe("choosing a day in the price calendar", () => {
     const partner = one<HTMLAnchorElement>("[data-partner-choice] a", box);
     expect([partner.target, partner.rel]).toEqual(["_blank", CTA_REL]);
     expect(one("[data-airline]", box).hidden).toBe(true);
+    expect(one("output [data-more]", box).textContent).not.toContain("El Prat");   // the other day's terms
     expect(box.querySelector("[data-transfer-choice] a")).toBeNull();  // this fare names no airport
     expect(one("[data-budget-buttons]", box).dataset.arrival).toBe("");
   });
@@ -152,6 +153,8 @@ describe("a trip in the address", () => {
     open(trip, "2026-12-12T00:01:00Z");
     expect(input(day("2026-12-12")).checked).toBe(false);
     expect(one("[data-trip-unavailable]").hidden).toBe(false);
+    // One message is enough: "the departure day has come" is for a trip the page had selected.
+    for (const past of document.querySelectorAll<HTMLElement>("[data-past-choice]")) expect(past.hidden).toBe(true);
   });
 });
 
@@ -182,6 +185,14 @@ describe("a page that stays open", () => {
     expect(links(box)).toContain(airlineLinkOn("2026-12-19"));
   });
 
+  it("looks at the clock again when a day is picked", () => {
+    open("", late);
+    vi.setSystemTime("2026-12-12T09:00:00Z");                         // no timer or event in between
+    choose(day("2026-12-12"));
+    expectNoTrip(month(day("2026-12-12")));
+    expect(address()).toBe(PATH);
+  });
+
   it("changes nothing while it is still the same day", () => {
     open("?ida=2026-12-12&volta=2026-12-15", "2026-12-11T09:00:00Z");
     vi.advanceTimersByTime(3_600_000);
@@ -190,7 +201,9 @@ describe("a page that stays open", () => {
 
   it("never offers a day that has gone", () => {
     open("", "2026-12-12T09:00:00Z");
-    for (const d of DAYS) expect(input(d).disabled, d.dep).toBe(d.dep <= "2026-12-12");
+    for (const d of DAYS) {
+      expect([input(d).disabled, input(d).hasAttribute("data-past")], d.dep).toEqual(Array(2).fill(d.dep <= "2026-12-12"));
+    }
     expectNoTrip(document.getElementById("mes-2026-11")!);
   });
 });

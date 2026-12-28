@@ -47,6 +47,8 @@ describe("the trip budget", () => {
     expect(option("B").hidden && (option("B") as HTMLFieldSetElement).disabled).toBe(true);
     expect(one("[data-totals]", box()).hidden && verdict().hidden && one("[data-return]", box()).hidden).toBe(true);
     expect([seen(use("A")), use("A").hidden, use("B").hidden]).toEqual(["Calcular viagem", false, true]);
+    write("A-fare", "49");                                   // a fare alone is not a mistake yet
+    expect(result("A")).toBe("Indica o preço do voo e as noites para veres o total.");
   });
 
   it("opens from its own link, now or later", () => {
@@ -208,6 +210,7 @@ describe("a budget the visitor changes", () => {
     expect((document.activeElement as HTMLElement).dataset.id).toBe("72959");
     tile("A").click();
     expect(document.activeElement).toBe(field("A-nights"));
+    expect(scrolledTo.at(-1)).toBe(field("A-nights"));
   });
 
   it("clears everything on reset", () => {
