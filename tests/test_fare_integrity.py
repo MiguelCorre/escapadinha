@@ -225,6 +225,8 @@ def test_timeout_exception_does_not_apply_to_a_different_product_or_an_old_readi
     assert blocked(replace(fresh, flight_number="a different flight"))
     assert blocked(replace(fresh, airline="ZZ"))      # D112: only a seen absence admits another carrier
     assert blocked(replace(fresh, price=45.01))
+    assert blocked(replace(fresh, with_baggage=True))     # the same code, another allowance
+    assert blocked(replace(fresh, baggage_code="1PC20"))
 
 
 @respx.mock
@@ -445,6 +447,29 @@ def test_new_airline_calendar_with_only_cache_history_waits_for_a_human(project)
     assert db.get_deal(conn, deal.id)[0].status == "rendered"
 
 
+@respx.mock
+def test_an_airline_fare_with_weeks_of_its_own_history_needs_no_human(project):
+    """The same gate opens: the days it counts are the ones before the deal."""
+    conn = pipeline.open_db(project)
+    cfg = project.config.detector
+    assert project.config.review.auto_approve.require_airline_history
+    later = tuple(d + timedelta(days=4) for d in TRIP)
+    for n in range(cfg.confidence.high_days + 1, 0, -1):
+        airline_answer(conn, db.utcnow() - timedelta(days=n + cfg.max_offer_age_days),
+                       (*TRIP, 100), (*later, 104))
+    mock_api()
+    mock_ryanair()
+    pipeline.run_collect(project, conn)
+    pipeline.run_airlines(project, conn)
+    pipeline.run_detect(project, conn)
+    deal, obs = next((d, o) for d, o in db.open_deals(conn) if o.source == "ryanair")
+    pipeline.ensure_affiliate_links(project, conn, [(deal, obs)])
+    db.set_deal_status(conn, deal.id, "rendered")
+    [result] = pipeline.run_auto_approve(project, conn)
+    assert result.approved, result.reason
+    assert db.get_deal(conn, deal.id)[0].status == "approved"
+
+
 def test_minimum_airline_coverage_uses_independent_days_dates_and_exact_airports(project):
     cfg = project.config.detector
     o = offer(source="ryanair", destination_airport="STN", airline="FR")
@@ -461,6 +486,7 @@ def test_minimum_airline_coverage_uses_independent_days_dates_and_exact_airports
     assert not ready(history[::2] * 8)   # one departure date per day
     assert not ready([replace(q, source="travelpayouts") for q in history])
     assert not ready([replace(q, destination_airport="LGW") for q in history])
+    assert not ready([replace(q, airline="BA") for q in history])
     assert not ready([replace(q, fetched_at=NOW + timedelta(days=1)) for q in history])
     assert not ready(history[:-2] + day(0) * 80)
 
@@ -535,6 +561,7 @@ def test_each_end_of_a_repeated_quote_needs_its_own_confirmation(project, first,
     if usable:
         [row] = history
         assert (row.run_id, row.last_run_id) == (min(usable), max(usable))
+        assert row.seen_count == len(usable)              # a run that failed saw nothing
         assert row.fetched_at == jan + timedelta(days=min(usable) - 1)
         assert row.last_seen_at == jan + timedelta(days=max(usable) - 1)
     else:

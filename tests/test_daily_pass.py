@@ -183,6 +183,31 @@ def test_a_reactivated_route_never_seen_is_probed_by_the_daily_pass_before_it_sl
 
 
 @respx.mock
+def test_a_route_whose_question_failed_is_not_judged_by_its_silence(ctx):
+    ctx = configure(ctx, months_ahead=3, daily_months_ahead=6, daily_pass_hour=6)
+    conn = pipeline.open_db(ctx)
+    broken = {"OPO-PAR"}
+
+    def answer(request):
+        p = request.url.params
+        if f"{p['origin']}-{p['destination']}" in broken:
+            return httpx.Response(500)
+        return httpx.Response(200, json=EMPTY)
+    respx.get(API_URL).mock(side_effect=answer)
+
+    def run(days):
+        now = db.utcnow() + timedelta(days=days)
+        summary = pipeline.run_collect(ctx, conn, now=now)
+        assert summary.status != "failed"
+        return {r.key for r in pipeline.run_dormancy(ctx, conn, summary, now)}
+
+    slept = run(31)
+    assert slept and "OPO-PAR" not in slept
+    broken.clear()
+    assert run(32) == {"OPO-PAR"}                           # an empty answer is evidence
+
+
+@respx.mock
 def test_the_site_shows_the_far_months_of_the_last_daily_pass_until_the_next_one(ctx, collection_clock):
     """The newest prices of a far month are those of the latest daily pass: a run in between
     neither drops them from the site nor changes what the site shows, its collection time aside

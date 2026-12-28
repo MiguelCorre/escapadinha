@@ -1,4 +1,5 @@
-from datetime import date, datetime, timezone
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -44,6 +45,16 @@ def view(o=None, d=None, photo=PHOTO):
 
 def caption(**kw):
     return deal_caption(view(**kw), brand_name="Escapadinha")
+
+
+def test_the_check_time_belongs_to_the_observation_on_the_slide():
+    checked = replace(deal(), last_checked_at=FETCHED + timedelta(hours=9), checked_observation_id=7)
+    assert view(d=checked).checked_at == pt.lisbon_timestamp(checked.last_checked_at)
+    # Another ticket passed that check: this one was only seen, the last time by a later run.
+    seen = observation(last_seen_at=FETCHED + timedelta(hours=2))
+    other = replace(checked, checked_observation_id=99)
+    assert view(seen, other).checked_at == pt.lisbon_timestamp(seen.last_seen_at)
+    assert view(d=other).checked_at == pt.lisbon_timestamp(FETCHED)
 
 
 # --- pt-PT formatting -----------------------------------------------------------

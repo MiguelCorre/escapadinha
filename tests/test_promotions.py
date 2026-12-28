@@ -56,6 +56,19 @@ def test_a_cheaper_price_for_the_same_trip_joins_the_routes_open_promotion(ctx):
 
 
 @respx.mock
+def test_a_date_whose_check_lost_its_fare_leaves_the_site_but_not_the_review(ctx):
+    conn = pipeline.open_db(ctx)
+    seed_history(conn, days=25, price=100)
+    [deal_id] = detect(ctx, conn, 58)
+    db.set_deal_status(conn, deal_id, "approved")
+    pid = db.get_deal(conn, deal_id)[0].promotion_id
+    assert len(pipeline.promotion_dates(conn, pid)) == 1
+    db.record_recheck(conn, deal_id, valid=True, latest_price=59, reason="revisto")   # no receipt
+    assert pipeline.promotion_dates(conn, pid) == []
+    assert [d.id for d, _ in pipeline.promotion_dates(conn, pid, one_per_trip=False)] == [deal_id]
+
+
+@respx.mock
 def test_the_promotion_closes_when_its_last_date_expires_and_a_new_one_opens_another(ctx):
     conn = pipeline.open_db(ctx)
     seed_history(conn, days=25, price=100)

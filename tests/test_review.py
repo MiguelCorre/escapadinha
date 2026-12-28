@@ -89,6 +89,20 @@ def test_deal_check_expires_deal_when_price_moved(ctx):
 
 
 @respx.mock
+def test_a_failed_deal_check_leaves_a_closed_run_that_supplies_no_price(ctx):
+    """D100: only a finished run counts. A check without an answer must say so in its row."""
+    conn = pipeline.open_db(ctx)
+    deal_id = rendered_deal(ctx, conn)
+    respx.get(API_URL).mock(return_value=httpx.Response(500))
+    with pytest.raises(ReviewError):
+        pipeline.live_check(ctx, conn, deal_id)
+    row = conn.execute("SELECT * FROM fetch_runs ORDER BY id DESC LIMIT 1").fetchone()
+    assert (row["scope"], row["status"], row["n_requests"], row["n_observations"]) == (
+        "live_check", "failed", 1, 0)
+    assert row["finished_at"] and row["error"]
+
+
+@respx.mock
 def test_cannot_approve_without_affiliate_link(ctx):
     conn = pipeline.open_db(ctx)
     deal_id = rendered_deal(ctx, conn, with_link=False)

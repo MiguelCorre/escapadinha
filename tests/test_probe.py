@@ -249,10 +249,10 @@ def test_results_become_observations_per_seller_without_links():
 def test_import_exposes_a_silent_engine_even_when_the_others_are_successful():
     total = {}
     for _ in range(2):
-        results.add_counts(total, results.Imported([], 10, 5, {"google_flights": (0, 5), "kayak": (5, 5)}))
+        results.add_counts(total, results.Imported([], 10, 5, {"google_flights": (0, 5), "kayak": (1, 5)}))
     summary = pipeline.ProbeImport(3, 2, 20, 10, 15, 15, [], total)
     assert "google_flights 0/10 (no usable comparisons)" in summary.describe()
-    assert "kayak 10/10" in summary.describe()
+    assert summary.describe().endswith("kayak 2/10")       # a poor engine is not a silent one
 
 
 def test_runner_writes_one_results_file_and_its_state(tmp_path):

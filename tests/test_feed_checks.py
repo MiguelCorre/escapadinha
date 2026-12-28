@@ -17,7 +17,8 @@ def test_drop_notice_checks_both_prices_the_entry_id_and_the_destination():
              "drop": {"current": {"obs": 4, "price": 57.96}, "previous": {"obs": 2, "price": 70},
                       "seen_at": STAMP}}
     path = "/partidas/lisboa/descidas.xml"
-    notices = feeds.drops(BASE, [route, {**route, "status": "dormant"}])
+    asleep = {**route, "origin": "OPO", "status": "dormant"}
+    notices = feeds.drops(BASE, [route, asleep, {**asleep, "status": "active", "drop": None}])
     [item] = notices
     assert item.origin == "LIS"
     amounts = '<p>Agora <span data-obs="4">57,96 €</span>, antes <span data-obs="2">70 €</span>.</p>'

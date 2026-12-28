@@ -1174,6 +1174,29 @@ def test_material_change_of_a_public_fare_bypasses_the_site_data_cooldown(export
     assert run_path.decide(ctx, conn, now=now).full
 
 
+@respx.mock
+def test_the_run_decision_reads_the_export_without_asking_for_partner_links(exported):
+    """Every run compares fingerprints, and most runs change nothing: no request, no budget."""
+    from escapadinha import run_path
+
+    ctx, conn, s, _, _ = exported
+    conn.execute("DELETE FROM partner_links")
+    conn.execute("UPDATE deals SET affiliate_url = NULL WHERE id = ?", (s.live_deal,))
+    links = mock_links()
+    before = links.call_count
+    run_path.fingerprint(ctx, conn)
+    assert links.call_count == before
+
+
+def test_only_the_routes_of_an_export_bring_their_promotions(exported):
+    ctx, conn, s, _, _ = exported
+    now = db.utcnow()
+    every = {d.id: o.route_key for d, o in site_data.exported_deals(ctx, conn, now)}
+    keys = {every[s.live_deal]}
+    some = [d.id for d, _ in site_data.exported_deals(ctx, conn, now, keys)]
+    assert some == [i for i, key in every.items() if key in keys] and len(some) < len(every)
+
+
 def test_missing_recheck_cannot_turn_the_original_ticket_into_a_live_offer(exported):
     ctx, conn, s, _, _ = exported
     db.record_recheck(conn, s.live_deal, valid=True, latest_price=61.87, reason="revisto")

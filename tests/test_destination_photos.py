@@ -3,6 +3,7 @@ photo (made once, kept under `photos-web/`), the build's derivatives, and what a
 photo does: a placeholder and a line in the build's report, never a stopped build."""
 
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -106,7 +107,11 @@ def test_article_cards_reuse_only_the_credited_photo_and_skip_drafts(ctx, conn, 
     published.clear()
     assert not astro._article_photos(ctx, conn, data, ctx.root)
     published.append(SimpleNamespace(destination="ROM"))
+    db.upsert_photo(conn, replace(rome(), photographer="Rui"))
+    assert not astro._article_photos(ctx, conn, data, ctx.root)       # same page, another credit
     db.upsert_photo(conn, rome("https://pixabay.com/p-2/"))
+    assert not astro._article_photos(ctx, conn, data, ctx.root)
+    conn.execute("DELETE FROM photos")
     assert not astro._article_photos(ctx, conn, data, ctx.root)
 
 
