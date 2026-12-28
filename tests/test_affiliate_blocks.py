@@ -12,7 +12,6 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
-import yaml
 from pydantic import ValidationError
 
 from escapadinha import articles, pipeline, site_data

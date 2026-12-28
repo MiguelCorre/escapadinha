@@ -11,6 +11,7 @@ import respx
 from escapadinha import auto_review, backtest, detector, pipeline
 from escapadinha.collector import answers, hotlist, ryanair, travelpayouts
 from escapadinha.storage import db
+from project import set_review
 from test_airlines import TRIP, airline_answer, cache_offer, mock_ryanair, payload
 from test_auto_review import CFG, NOW, deal, offer
 from test_daily_pass import offer as one_month
@@ -171,7 +172,7 @@ def test_cache_may_replace_a_withdrawn_fare_without_a_false_discount(
         project, collection_clock, prior, airline, airport, amount, expect):
     conn = pipeline.open_db(project)
     original = rendered_deal(project, conn)
-    db.record_review(conn, original, status=prior, note=None)
+    set_review(conn, original, status=prior, note=None)
     collection_clock(db.utcnow() + timedelta(minutes=30))
     # This API may return a different airline or arrival as the single cheapest
     # quote per date pair. It cannot confirm what was originally advertised.

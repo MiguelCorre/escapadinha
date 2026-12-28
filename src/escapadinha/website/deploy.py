@@ -129,11 +129,9 @@ def _wrangler(ctx: Context, *args: str, cwd: Path | None = None,
                     what=f"wrangler {' '.join(args[:2])}")
 
 
-def _last_deploy(ctx: Context, conn: sqlite3.Connection) -> dict:
-    """{hash, url} of the last deployment, from the database (synced to R2, D25); before D25
-    it was data/site_deploy.json, still read when the database has none."""
-    from escapadinha.pipeline import legacy_json
-    return db.get_meta_json(conn, DEPLOYED) or legacy_json(ctx, "site_deploy.json")
+def _last_deploy(conn: sqlite3.Connection) -> dict:
+    """{hash, url} of the last deployment (D25)."""
+    return db.get_meta_json(conn, DEPLOYED)
 
 
 def create_project(ctx: Context, client: httpx.Client | None = None) -> str:
@@ -181,7 +179,7 @@ def deploy(ctx: Context, conn: sqlite3.Connection, force: bool = False, *,
     functions = function_files(web)          # refuses a package import; hashed with the site
     digest = deploy_hash(site_dir, web, functions)
     from escapadinha.website import routing
-    if not force and _last_deploy(ctx, conn).get("hash") == digest:
+    if not force and _last_deploy(conn).get("hash") == digest:
         routing.commit(conn)                 # the live site is this build: its paths are live
         return False, "site unchanged since last deploy, skipped"
     result = _wrangler(ctx, "pages", "deploy", str(site_dir.resolve()),

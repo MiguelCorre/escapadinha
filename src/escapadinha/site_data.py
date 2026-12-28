@@ -182,25 +182,25 @@ def export_site_data(ctx: Context, conn: sqlite3.Connection, out: Path | None = 
     """
     export = build_export(ctx, conn, now, new_links=new_links, prices=prices)
     export.write(out or default_dir(ctx))
-    record_destination_paths(ctx, conn, export)
+    record_destination_paths(conn, export)
     return export
 
 
-def published_destination_slugs(ctx: Context, conn: sqlite3.Connection) -> dict[str, list[str]]:
+def published_destination_slugs(conn: sqlite3.Connection) -> dict[str, list[str]]:
     """Code -> every slug its hub was exported at (oldest first), from the `site.paths` history."""
     return {key.removeprefix(DESTINATION_KEY): [p.removeprefix(DESTINATIONS).strip("/")
                                                 for p in paths if p.startswith(DESTINATIONS)]
-            for key, paths in pipeline.site_paths(ctx, conn).items()
+            for key, paths in pipeline.site_paths(conn).items()
             if key.startswith(DESTINATION_KEY)}
 
 
-def record_destination_paths(ctx: Context, conn: sqlite3.Connection, export: Export) -> None:
+def record_destination_paths(conn: sqlite3.Connection, export: Export) -> None:
     """Remember every destination hub's path (D30): the next export keeps each hub at its slug
     (`destination_slugs`), and a path that ever changes keeps a 301 from the old one
     (`website.redirects`, keys `destination:<code>` in `site.paths`, like every page's)."""
     pages = {f"{DESTINATION_KEY}{d['code']}": d["path"]
              for d in export.files["destinations.json"]["destinations"]}
-    pipeline.save_site_paths(conn, redirects.update_history(pipeline.site_paths(ctx, conn), pages))
+    pipeline.save_site_paths(conn, redirects.update_history(pipeline.site_paths(conn), pages))
 
 
 @dataclass(frozen=True)
@@ -324,7 +324,7 @@ def build_export(ctx: Context, conn: sqlite3.Connection, now: datetime | None = 
     files: dict[str, dict] = {}
     demand_months = db.route_demand_months(conn)
     files["destinations.json"] = {"version": VERSION, "destinations": _destinations(
-        conn, all_routes, published_destination_slugs(ctx, conn), ctx.config.destinations_article)}
+        conn, all_routes, published_destination_slugs(conn), ctx.config.destinations_article)}
     files["affiliates.json"] = _affiliates(ctx, conn, new_links, fixture,
                                            files["destinations.json"]["destinations"])
     calendar_links = pipeline.calendar_partner_links(
@@ -693,7 +693,7 @@ def _promotion_groups(ctx: Context, conn: sqlite3.Connection,
         lead, o = (live or by_price)[0]
         route = routes[o.route_key]
         groups[pid] = {"id": pid,
-                       "path": promotion_path(ctx, conn, pid, ctx.config.origin_name(o.origin),
+                       "path": promotion_path(conn, pid, ctx.config.origin_name(o.origin),
                                               route.city_pt),
                        "lead": lead.id, "dates": [d.id for d, _ in live]}
     return groups

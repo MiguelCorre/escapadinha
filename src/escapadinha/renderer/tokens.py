@@ -17,7 +17,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from escapadinha.design_directions.contrast import MINIMUM, over, ratio
+from escapadinha.renderer.contrast import MINIMUM, over, ratio
 
 # --- colour -------------------------------------------------------------------------------------
 

@@ -156,7 +156,6 @@ def test_the_answer_is_archived_as_it_came(tmp_path):
     assert key == "archive/eurostat/avia_par_pt-2026-10-19T060509Z.json.gz"
     eurostat.archive(store, key, SAMPLE)
     assert json.loads(gzip.decompress(store.get(key))) == SAMPLE
-    assert eurostat.read_archive(store, key)["value"] == SAMPLE["value"]
 
 
 # --- with the discovery (pipeline seam) -------------------------------------------------------
@@ -181,7 +180,7 @@ def test_discovery_stores_every_routes_demand_and_archives_the_dataset(dctx):  #
     # The answer is kept as it came, under its own prefix (not a collection run's archive).
     keys = dctx.object_store.list("archive/eurostat/")
     assert keys == [update.archive_key] and update.archive_key.startswith("archive/eurostat/avia_par_pt-2026-10-13")
-    assert eurostat.read_archive(dctx.object_store, update.archive_key)["value"] == SAMPLE["value"]
+    assert json.loads(gzip.decompress(dctx.object_store.get(update.archive_key)))["value"] == SAMPLE["value"]
 
 
 @respx.mock

@@ -1,4 +1,4 @@
-"""WCAG 2.x contrast ratios for the design directions' palettes (no dependencies)."""
+"""WCAG 2.x contrast ratios for the palette (no dependencies)."""
 
 from __future__ import annotations
 

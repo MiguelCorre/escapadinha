@@ -466,7 +466,7 @@ def test_images_not_on_the_site_yet_wait_for_the_deploy(ctx, graph):
 
 def test_images_behind_an_https_redirect_are_live_but_not_behind_an_http_one(ctx, graph):
     conn, deal_id = setup(ctx, graph)
-    graph.redirect_to = f"http://pontonomada.pt/elsewhere.jpg"
+    graph.redirect_to = "http://pontonomada.pt/elsewhere.jpg"
     done, _ = run(ctx, conn)
     assert done == [(deal_id, "instagram", "waiting")] and graph.calls == []
     assert "redirecionado para http://pontonomada.pt/elsewhere.jpg" in \

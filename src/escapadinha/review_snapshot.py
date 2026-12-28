@@ -137,7 +137,7 @@ def _page_path(ctx: Context, conn: sqlite3.Connection, deal: Deal, origin_city: 
                city_pt: str) -> str:
     """The deal's page: its promotion's (D53) when it has one, else its own."""
     if deal.promotion_id is not None:
-        return promotion_path(ctx, conn, deal.promotion_id, origin_city, city_pt)
+        return promotion_path(conn, deal.promotion_id, origin_city, city_pt)
     return f"/promos/{promo_slug(deal.id, origin_city, city_pt)}/"
 
 
@@ -239,7 +239,7 @@ def _promotion_json(ctx: Context, conn: sqlite3.Connection, deal: Deal, origin_c
     dates = pipeline.promotion_dates(conn, deal.promotion_id, pipeline.PROMOTION_OPEN,
                                      one_per_trip=False)
     return {"id": deal.promotion_id,
-            "path": promotion_path(ctx, conn, deal.promotion_id, origin_city, city_pt),
+            "path": promotion_path(conn, deal.promotion_id, origin_city, city_pt),
             "dates": [d.id for d, _ in dates]}
 
 

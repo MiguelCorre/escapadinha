@@ -177,9 +177,8 @@
   a.chip:hover { border-color: var(--pn-accent); color: var(--pn-accent); }
   .field { @apply min-h-[48px] w-full min-w-0 rounded-md border bg-surface px-sm py-2xs font-ui text-body font-normal text-ink; border-color: color-mix(in srgb, var(--pn-ink) 38%, var(--pn-surface)); }
   /* Two fields share a phone's width in the explorer; 16 px, or iOS zooms in on focus. */
-  @media (width < 40rem) { .field:not(.field-big) { @apply px-xs; font-size: 1rem; } }
+  @media (width < 40rem) { .field { @apply px-xs; font-size: 1rem; } }
   .field:hover { border-color: var(--pn-accent); }
-  .field-big { @apply min-h-[56px] text-lead font-semibold; }
   /* Links on the cobalt: the text's own colour, underlined. */
   .on-hero a { @apply text-on-hero; }
   .check { @apply flex min-h-[44px] items-center gap-xs text-small; }

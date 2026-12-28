@@ -305,9 +305,9 @@ def test_old_promotion_links_and_renamed_slugs_redirect_to_the_current_pages(ctx
     assert summary.redirects == len(r) and summary.skipped_redirects == []
     # The current paths join the history (stable keys), so a later rename gets its 301, once
     # the build is live: not before the deploy.
-    assert promo not in pipeline.site_paths(ctx, conn)[f"deal:{deal_id}"]
+    assert promo not in pipeline.site_paths(conn)[f"deal:{deal_id}"]
     assert site_deploy.deploy(ctx, conn)[0]
-    history = pipeline.site_paths(ctx, conn)
+    history = pipeline.site_paths(conn)
     assert promo in history[f"deal:{deal_id}"] and "/partidas/lisboa/" in history["origin:LIS"]
     assert history["route:LIS-LON"][-1] == "/voos/lisboa-londres/"
     headers = (web / "dist" / "_headers").read_text("utf-8")
@@ -357,7 +357,7 @@ def test_a_gone_promotion_folds_into_its_route_history_and_chains_collapse(ctx, 
     assert first["/promo-antiga/"] == "/voos/lisboa-londres/"   # collapsed, not → old → route
     assert all(target not in first for target in first.values())  # no rule targets a rule
     assert site_deploy.deploy(ctx, conn)[0]
-    history = pipeline.site_paths(ctx, conn)
+    history = pipeline.site_paths(conn)
     assert f"deal:{deal_id}" not in history
     assert {old, f"/promos/{deal_id}"} <= set(history["route:LIS-LON"])
     astro.build(ctx, conn)                                       # the next build: same rules
@@ -426,7 +426,7 @@ def test_a_failed_deploy_records_no_path(ctx, npm, monkeypatch):
     conn = pipeline.open_db(ctx)
     pipeline.save_site_paths(conn, {"route:LIS-LON": ["/voos/lisboa-londres-antigo/"]})
     site_data.export_site_data(ctx, conn, site_data.default_dir(ctx), new_links=False)
-    before = pipeline.site_paths(ctx, conn)
+    before = pipeline.site_paths(conn)
     astro.build(ctx, conn)
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "cf")
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "acc")
@@ -437,14 +437,14 @@ def test_a_failed_deploy_records_no_path(ctx, npm, monkeypatch):
     monkeypatch.setattr(site_deploy, "_wrangler", lambda c, *a, cwd=None, until=None: Failed())
     with pytest.raises(site_deploy.DeployError, match="Authentication"):
         site_deploy.deploy(ctx, conn)
-    assert pipeline.site_paths(ctx, conn) == before
+    assert pipeline.site_paths(conn) == before
 
     class Done:
         returncode, stdout, stderr = 0, "https://abc.ondestaanocas.pages.dev", ""
 
     monkeypatch.setattr(site_deploy, "_wrangler", lambda c, *a, cwd=None, until=None: Done())
     assert site_deploy.deploy(ctx, conn)[0]
-    after = pipeline.site_paths(ctx, conn)
+    after = pipeline.site_paths(conn)
     assert after["route:LIS-LON"] == ["/voos/lisboa-londres-antigo/", "/voos/lisboa-londres/"]
     assert "/partidas/lisboa/" in after["origin:LIS"]
     assert db.get_meta(conn, "site.paths.pending") is None

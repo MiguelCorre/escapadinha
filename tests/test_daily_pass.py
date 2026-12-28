@@ -12,7 +12,7 @@ import respx
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
-from escapadinha import cli, pipeline, run_path, site_data
+from escapadinha import cli, pipeline, site_data
 from escapadinha.collector.travelpayouts import API_URL
 from escapadinha.config import CollectorConfig, Context
 from escapadinha.i18n_pt import LISBON

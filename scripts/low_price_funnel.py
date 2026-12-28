@@ -15,7 +15,6 @@ from pathlib import Path
 from escapadinha import backtest, detector, pipeline, routes
 from escapadinha.collector.ryanair import AIRLINE_SOURCES
 from escapadinha.config import Context
-from escapadinha.storage import db
 
 path = Path(sys.argv[1])
 ctx = Context()

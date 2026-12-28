@@ -822,11 +822,6 @@ def close_promotion(conn: sqlite3.Connection, promotion_id: int, *, at: datetime
     conn.commit()
 
 
-def set_deal_promotion(conn: sqlite3.Connection, deal_id: int, promotion_id: int) -> None:
-    conn.execute("UPDATE deals SET promotion_id = ? WHERE id = ?", (promotion_id, deal_id))
-    conn.commit()
-
-
 def _row_to_deal(row: sqlite3.Row) -> Deal:
     return Deal(
         id=row["id"], observation_id=row["observation_id"], rule=row["rule"],
@@ -938,13 +933,6 @@ def _review_update(conn: sqlite3.Connection, deal_id: int, status: str, *, note:
     else:
         conn.execute("UPDATE deals SET status = ?, reviewed_at = ?, review_note = ? WHERE id = ?",
                      (status, _ts(at), note, deal_id))
-
-
-def record_review(conn: sqlite3.Connection, deal_id: int, *, status: str,
-                  note: str | None) -> None:
-    """Test setup only: the pipeline changes review statuses through `settle_review_event`."""
-    _review_update(conn, deal_id, status, note=note, post_url=None, at=utcnow())
-    conn.commit()
 
 
 REVIEW_EVENT_KEY = "review_event:"   # meta key prefix: outcome of each applied review event (D26)

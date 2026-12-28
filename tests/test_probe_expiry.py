@@ -17,7 +17,7 @@ from escapadinha.config import AppConfig, ProbeEngine, ProbeExpiryConfig
 from escapadinha.models import Observation
 from escapadinha.recheck import CACHE_SOURCES, probe_contradiction
 from escapadinha.storage import db
-from project import repo_config
+from project import repo_config, set_review
 from test_pipeline import REPO, ctx, mock_api, mock_links, seed_history, set_publishers  # noqa: F401
 
 UTC = timezone.utc
@@ -229,7 +229,7 @@ def detected_deal(ctx, conn) -> tuple[int, Observation]:
 def test_run_probe_expiry_takes_down_approved_and_waiting_cache_deals_only(ctx):
     conn = pipeline.open_db(ctx)
     approved, obs = detected_deal(ctx, conn)
-    db.record_review(conn, approved, status="approved", note=None)     # on the site
+    set_review(conn, approved, status="approved", note=None)     # on the site
     promotion = db.get_deal(conn, approved)[0].promotion_id
     at = db.utcnow()                                   # the probe searched after the first fetch
     now = at + 2 * H

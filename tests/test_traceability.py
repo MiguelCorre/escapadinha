@@ -29,6 +29,7 @@ from escapadinha.guides import load_guide
 from escapadinha.models import Observation
 from escapadinha.presentation import PhotoCredit
 from escapadinha.storage import db
+from project import set_review
 from test_pipeline import ctx, mock_links  # noqa: F401
 
 # '58 €', '85,40 €', '58€' (slides style), with a normal or non-breaking space.
@@ -99,7 +100,7 @@ def all_captions(ctx: Context, conn) -> list[tuple[str, str, Refs]]:
         # D53: a caption lists the promotion's other live dates, each another deal's price.
         refs = Refs(deals={deal.id, *(d.deal_id for d in view.other_dates)})
         out.append((f"deal {deal.id} caption", pipeline.deal_caption_text(ctx, view), refs))
-        whatsapp = pipeline.deal_whatsapp_text(ctx, conn, deal, obs)
+        whatsapp = pipeline.whatsapp_for(deal, view)
         if whatsapp is not None:
             out.append((f"deal {deal.id} WhatsApp text", whatsapp, refs))
     for path in sorted(ctx.guides_dir.glob("*.yaml")):
@@ -165,7 +166,7 @@ def build_scenario(ctx: Context, conn) -> Scenario:
     _, results = pipeline.run_detect(ctx, conn, second)
     [expired] = {r.route: r for r in results}["OPO-PAR"].deal_ids
     pipeline.ensure_affiliate_links(ctx, conn, [db.get_deal(conn, expired)])
-    db.record_review(conn, expired, status="approved", note=None)
+    set_review(conn, expired, status="approved", note=None)
 
     current = store_run(conn, [
         offer("LIS", "LON", 60, found_ago=0, dep=nov + timedelta(days=3)),    # -40 %: promotion
@@ -185,7 +186,7 @@ def build_scenario(ctx: Context, conn) -> Scenario:
     assert by_route["LIS-BCN"].deal_ids == [] and by_route["LIS-BCN"].low_prices == 1
     assert by_route["LIS-LON"].low_prices == 3
     pipeline.ensure_affiliate_links(ctx, conn, [db.get_deal(conn, live)])
-    db.record_review(conn, live, status="approved", note=None)
+    set_review(conn, live, status="approved", note=None)
 
     ids = {(o.route_key, o.price): o.id for o in db.observations_seen_since(conn, current)}
     return Scenario(live, expired, new, [ids["LIS-LON", 80], ids["LIS-LON", 85.4]],

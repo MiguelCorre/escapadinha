@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from escapadinha.renderer import tokens
+from escapadinha.renderer.contrast import over, ratio
 
 REPO = Path(__file__).parent.parent
 TOKENS_JSON = REPO / "docs" / "design" / "tokens.json"
@@ -50,6 +51,12 @@ def test_json_shape_is_tailwind_ready():
     assert data["fontFamily"]["text"][0] == "Source Serif 4"
     for size, opts in data["fontSize"].values():
         assert size.endswith("rem") and "lineHeight" in opts
+
+
+def test_contrast_math():
+    assert ratio("#000000", "#FFFFFF") == pytest.approx(21.0)
+    assert ratio("#777777", "#FFFFFF") == pytest.approx(4.48, abs=0.01)
+    assert over("#000000", 0.5, "#FFFFFF") == "#808080"
 
 
 def test_every_pair_in_the_json_passes_wcag_aa():

@@ -64,10 +64,6 @@ class Brand(BaseModel):
     tagline: str = ""
     handle: str = "@escapadinha.pt"   # Instagram handle: CTA slide, hashtag, site links
 
-    @property
-    def instagram_url(self) -> str:
-        return f"https://www.instagram.com/{self.handle.lstrip('@')}/"
-
 
 class CollectorConfig(BaseModel):
     source: str = "travelpayouts"
@@ -470,7 +466,6 @@ CHANNELS: tuple[str, ...] = ("instagram", "website")
 
 # The affiliate blocks content authors can place in itineraries and tips (D37). Which brand
 # each one links to is config (`affiliate.programmes`), never code.
-Programme = Literal["esim", "insurance", "activities"]
 PROGRAMMES: tuple[str, ...] = ("esim", "insurance", "activities")
 # Destination programmes (D73): one tracked link per destination hub ("Onde ficar"), shown on
 # the hub and on live promotion pages. Never an MDX block: the front matter refuses them.
@@ -767,9 +762,6 @@ class AppConfig(BaseModel):
 
     def origin_article(self, iata: str) -> str | None:
         return self.origins_article.get(iata)
-
-    def destination_article(self, code: str) -> str | None:
-        return self.destinations_article.get(code)
 
 
 class Context:

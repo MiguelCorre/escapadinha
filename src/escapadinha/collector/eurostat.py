@@ -62,7 +62,3 @@ def archive(store: ObjectStore, key: str, doc: dict) -> str:
     """Keep the answer as it came (gzip JSON), like the collection's run archives."""
     store.put(key, gzip.compress(json.dumps(doc, ensure_ascii=False).encode("utf-8"), mtime=0))
     return key
-
-
-def read_archive(store: ObjectStore, key: str) -> dict:
-    return json.loads(gzip.decompress(store.get(key)))

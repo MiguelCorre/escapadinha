@@ -215,7 +215,7 @@ def test_a_server_error_waits_as_asked_and_gives_up_after_max_attempts():
     sleeps = []
     client = GraphQLClient("tok", currency="eur", sleep=sleeps.append)
     assert len(ask(client).offers) == 1 and sleeps == [3.0, 2.0]
-    route = respx.post(API_URL).mock(return_value=httpx.Response(500))
+    respx.post(API_URL).mock(return_value=httpx.Response(500))
     with pytest.raises(GraphQLError, match="500 after 3 attempts") as info:
         ask(client)
     assert (info.value.kind, info.value.status) == ("http", 500)

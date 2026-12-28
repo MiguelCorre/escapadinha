@@ -1,8 +1,10 @@
-"""The isolated project the tests run on (`conftest.project`) and changes to its config.yaml."""
+"""The isolated project the tests run on (`conftest.project`), changes to its config.yaml and
+database states that no function of the pipeline writes on its own."""
 
 from __future__ import annotations
 
 import shutil
+import sqlite3
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
@@ -11,6 +13,7 @@ import yaml
 
 from escapadinha import yamlio
 from escapadinha.config import Context
+from escapadinha.storage import db
 
 REPO = Path(__file__).resolve().parents[1]
 _Dumper = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
@@ -24,6 +27,19 @@ def repo_config() -> dict:
 @cache
 def _repo_config_text() -> str:
     return (REPO / "config.yaml").read_text("utf-8")
+
+
+def set_review(conn: sqlite3.Connection, deal_id: int, *, status: str, note: str | None) -> None:
+    """A deal some earlier decision left in `status`. The pipeline writes one only through a
+    review event (`db.settle_review_event`, D26)."""
+    db._review_update(conn, deal_id, status, note=note, post_url=None, at=db.utcnow())
+    conn.commit()
+
+
+def set_promotion(conn: sqlite3.Connection, deal_id: int, promotion_id: int) -> None:
+    """A deal that joined the promotion at its detection."""
+    conn.execute("UPDATE deals SET promotion_id = ? WHERE id = ?", (promotion_id, deal_id))
+    conn.commit()
 
 
 def dump(config: dict) -> str:

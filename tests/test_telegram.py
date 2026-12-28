@@ -18,7 +18,7 @@ from escapadinha.presentation import DISCLOSURE
 from escapadinha.storage import db
 from test_pipeline import ctx, set_publishers  # noqa: F401
 from test_web_build import npm  # noqa: F401
-from test_posting import APPLIED, approve_event, approved, by_channel, cli, publish, second_deal, utc
+from test_posting import APPLIED, approve_event, approved, by_channel, cli, publish, utc
 
 TOKEN = "123456789:AAtest-secret-bot-token"
 CHANNEL = "@pontonomada_promos"
@@ -116,7 +116,7 @@ def test_an_approved_promotion_goes_out_as_a_photo_with_the_whatsapp_text(ctx, b
     conn = pipeline.open_db(ctx)
     deal_id = approved(ctx, conn)
     deal, obs = db.get_deal(conn, deal_id)
-    text = pipeline.deal_whatsapp_text(ctx, conn, deal, obs)
+    text = pipeline.whatsapp_for(deal, pipeline.text_view(ctx, conn, deal, obs))
 
     done, lines = send(ctx, conn, APPLIED)
     assert done == [(deal_id, "published")]
@@ -376,7 +376,8 @@ def test_a_text_over_telegrams_caption_limit_is_cancelled_never_cut(ctx, bot):
     deal_id = approved(ctx, conn)
     def text_with_link(n: int) -> str:
         db.set_deal_affiliate(conn, deal_id, "https://aviasales.tpo.lu/" + "x" * n, None)
-        return pipeline.deal_whatsapp_text(ctx, conn, *db.get_deal(conn, deal_id)).strip()
+        deal, obs = db.get_deal(conn, deal_id)
+        return pipeline.whatsapp_for(deal, pipeline.text_view(ctx, conn, deal, obs)).strip()
     text = text_with_link(1024 - len(text_with_link(0)))     # 1024 characters...
     assert len(text) == 1024 < len(text.encode("utf-16-le")) // 2   # ...but emoji count twice
     assert send(ctx, conn, APPLIED)[0] == [(deal_id, "cancelled")]
@@ -387,7 +388,7 @@ def test_a_text_over_telegrams_caption_limit_is_cancelled_never_cut(ctx, bot):
 
 def test_the_token_never_reaches_an_error_a_log_the_database_or_the_store(ctx, bot):
     conn = pipeline.open_db(ctx)
-    deal_id = approved(ctx, conn)
+    approved(ctx, conn)
     url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
     bot.answers = [refused(500, f"Internal error at {url}"),
                    httpx.ReadTimeout(f"timed out: {url}")]

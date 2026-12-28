@@ -57,7 +57,7 @@ def test_source_sends_token_and_month_params():
     route = respx.get(API_URL).mock(return_value=httpx.Response(200, json=FIXTURE))
     source = TravelpayoutsSource("tok", currency="eur", limit=50,
                                  now=lambda: FETCHED)
-    result = source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+    source.fetch("LIS", "LON", date(2026, 11, 1), **NIGHTS)
     request = route.calls.last.request
     assert request.headers["X-Access-Token"] == "tok"
     assert request.url.params["departure_at"] == "2026-11"
@@ -71,7 +71,7 @@ def test_source_sends_market_and_uses_booking_base():
     source = TravelpayoutsSource("tok", currency="eur", limit=50,
                                  market="pt", booking_base="https://www.aviasales.pt/",
                                  now=lambda: FETCHED)
-    result = source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+    result = source.fetch("LIS", "LON", date(2026, 11, 1), **NIGHTS).observations
     assert route.calls.last.request.url.params["market"] == "pt"
     assert result[0].deep_link.startswith("https://www.aviasales.pt/search/")
     assert len(result) == 2
@@ -84,7 +84,7 @@ def test_source_stops_on_a_rate_limit():
     source = TravelpayoutsSource("tok", currency="eur", limit=50,
                                  now=lambda: FETCHED, sleep=sleeps.append)
     with pytest.raises(TravelpayoutsError, match="429"):
-        source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+        source.fetch("LIS", "LON", date(2026, 11, 1), **NIGHTS)
     assert not sleeps and route.call_count == 1
 
 
@@ -94,7 +94,7 @@ def test_source_gives_up_after_max_attempts():
     source = TravelpayoutsSource("tok", currency="eur", limit=50,
                                  sleep=lambda s: None, max_attempts=2)
     with pytest.raises(TravelpayoutsError, match="503"):
-        source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+        source.fetch("LIS", "LON", date(2026, 11, 1), **NIGHTS)
     assert route.call_count == 2
 
 
@@ -126,10 +126,10 @@ def test_missing_token_fails_fast():
 def test_source_applies_the_nights_range_of_each_call():
     respx.get(API_URL).mock(return_value=httpx.Response(200, json=FIXTURE))
     source = TravelpayoutsSource("tok", currency="eur", limit=50, now=lambda: FETCHED)
-    trips = source.fetch_round_trips("LIS", "LON", date(2026, 11, 1), **NIGHTS)
+    trips = source.fetch("LIS", "LON", date(2026, 11, 1), **NIGHTS).observations
     assert trips and all(2 <= o.nights <= 10 for o in trips)
-    assert source.fetch_round_trips("LIS", "LON", date(2026, 11, 1),
-                                    rules=RouteRules(min_nights=30, max_nights=40)) == []
+    assert source.fetch("LIS", "LON", date(2026, 11, 1),
+                        rules=RouteRules(min_nights=30, max_nights=40)).observations == []
 
 
 # --- found date and local dates -------------------------------------------------

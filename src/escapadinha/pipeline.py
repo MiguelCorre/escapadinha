@@ -2217,7 +2217,7 @@ def photo_query(ctx: Context, route: Route) -> str:
     return ctx.config.photos.queries.get(route.destination) or route.city_en or route.city_pt
 
 
-def photo_must(ctx: Context, route: Route) -> str | None:
+def photo_must(route: Route) -> str | None:
     """City name the photo should be tagged with (also for `photos.queries` overrides: on
     2026-10-13 "Ankara Turkey" returned an Istanbul mosque)."""
     return route.city_en or route.city_pt
@@ -2250,7 +2250,7 @@ def missing_photos(ctx: Context, conn: sqlite3.Connection) -> dict[str, tuple[st
     cfg = ctx.config
     wanted = [r for r in routes.active_routes(conn, cfg.routes) if db.get_photo(conn, r.destination) is None]
     wanted += [r for r in routes.all_routes(conn, cfg.routes) if r.destination in cfg.photos.pins]
-    return {r.destination: (photo_query(ctx, r), photo_must(ctx, r)) for r in wanted
+    return {r.destination: (photo_query(ctx, r), photo_must(r)) for r in wanted
             if not photo_current(ctx, conn, r.destination)}
 
 
@@ -2305,7 +2305,7 @@ def run_fetch_photos(ctx: Context, conn: sqlite3.Connection, dest: str | None, f
     if dest:
         dest = dest.upper()
         targets = {dest: targets.get(dest) or ctx.config.origin_name(dest)}
-    musts = {r.destination: photo_must(ctx, r) for r in routes.all_routes(conn, ctx.config.routes)}
+    musts = {r.destination: photo_must(r) for r in routes.all_routes(conn, ctx.config.routes)}
     client = PixabayClient(ctx.secrets.pixabay_api_key)
     done = []
     pins = ctx.config.photos.pins
@@ -2433,8 +2433,8 @@ def deal_folder(ctx: Context, deal: Deal, files: str | None = "*") -> Path | Non
 def promo_images(ctx: Context, deal: Deal) -> Path | None:
     """The folder with the site's images of a deal's slides (`images.write_promo_images`),
     converted once per set of slides (D115): its name carries the slides' own MD5s, read from
-    the store's listing, so a runner downloads 14 small files instead of 8 MB of slides, and
-    slides rendered again (D66) are converted again. None without slides."""
+    the store's listing, so a runner downloads the images and no slide, and slides
+    rendered again (D66) are converted again. None without slides."""
     from escapadinha.website import images
 
     if not deal.output_path:
@@ -2464,18 +2464,6 @@ def deal_slide_names(ctx: Context, deal: Deal) -> list[str]:
     if local is not None:
         return sorted(p.name for p in local.glob(SLIDES))
     return output_files(ctx).names(deal_rel(deal.output_path), SLIDES)
-
-
-def guide_folder(ctx: Context, slug: str, files: str = "*") -> Path | None:
-    """The guide's latest rendered folder (`output/<date>/guia-<slug>`), local or stored
-    (`files` as in `deal_folder`)."""
-    name = f"guia-{slug}"
-    local = sorted(ctx.output_dir.glob(f"*/{name}"))
-    if local:
-        return local[-1]
-    mirror = output_files(ctx)
-    dates = sorted({rel.split("/")[0] for rel in mirror.keys() if rel.split("/")[1:2] == [name]})
-    return mirror.folder(f"{dates[-1]}/{name}", files) if dates else None
 
 
 def mirror_local_files(ctx: Context, conn: sqlite3.Connection) -> list[str]:
@@ -2567,30 +2555,14 @@ DESTINATION_LINKS = "site.destination_links"
 SITE_PATHS = "site.paths"   # meta: stable page key -> every path it was published at (D19, D25)
 
 
-def legacy_json(ctx: Context, name: str) -> dict:
-    """A data/ file written before D25 (a CI runner has none; the PC keeps its last copy)."""
-    path = ctx.db_path.parent / name
-    return json.loads(path.read_text("utf-8")) if path.is_file() else {}
+def site_links(conn: sqlite3.Connection) -> dict[str, dict[str, dict]]:
+    """Cached website links per Project and deal."""
+    return db.get_meta_json(conn, SITE_LINKS)
 
 
-def site_links(ctx: Context, conn: sqlite3.Connection) -> dict[str, dict[str, dict]]:
-    """Cached website links per Project and deal, from the database (synced to R2), with
-    the entries of the old data/site_links.json it lacks merged in."""
-    cache = db.get_meta_json(conn, SITE_LINKS)
-    for project, entries in legacy_json(ctx, "site_links.json").items():
-        for deal_id, entry in entries.items():
-            cache.setdefault(project, {}).setdefault(deal_id, entry)
-    return cache
-
-
-def site_paths(ctx: Context, conn: sqlite3.Connection) -> dict[str, list[str]]:
-    """Redirect history from the database, with the old data/site_paths.json merged in
-    (append-only, so merging it again changes nothing)."""
-    history = db.get_meta_json(conn, SITE_PATHS)
-    for key, paths in legacy_json(ctx, "site_paths.json").items():
-        known = history.setdefault(key, [])
-        known += [p for p in paths if p not in known]
-    return history
+def site_paths(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Redirect history: page key -> every path it had, oldest first."""
+    return db.get_meta_json(conn, SITE_PATHS)
 
 
 def save_site_paths(conn: sqlite3.Connection, history: dict[str, list[str]]) -> None:
@@ -2612,7 +2584,7 @@ def website_links(ctx: Context, conn: sqlite3.Connection, pairs: list[tuple[Deal
     project = aff.project_for("website")
     if project is None or project == aff.project_for("instagram"):
         return {d.id: d.affiliate_url for d, _ in pairs}
-    cache = site_links(ctx, conn)
+    cache = site_links(conn)
     known = cache.setdefault(str(project), {})
     missing = [(d, o) for d, o in pairs if o.deep_link and not known.get(str(d.id), {}).get("url")]
     if missing and create:
@@ -2900,11 +2872,6 @@ def whatsapp_for(deal: Deal, view: DealView) -> str | None:
     if deal.status not in WHATSAPP_STATUSES or not deal.affiliate_url:
         return None
     return whatsapp_text(view)
-
-
-def deal_whatsapp_text(ctx: Context, conn: sqlite3.Connection, deal: Deal,
-                       obs: Observation) -> str | None:
-    return whatsapp_for(deal, text_view(ctx, conn, deal, obs))
 
 
 def run_render_deals(ctx: Context, conn: sqlite3.Connection, status: str = "new",

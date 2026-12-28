@@ -15,7 +15,7 @@ from escapadinha import cli, discovery, pipeline, routes
 from escapadinha.collector import catalogue, eurostat
 from escapadinha.collector.plan import Plan
 from escapadinha.collector.travelpayouts import API_URL, RateLimiter
-from escapadinha.config import AppConfig, Context
+from escapadinha.config import AppConfig
 from escapadinha.i18n_pt import LISBON
 from escapadinha.models import Observation
 from escapadinha.photos import SEARCH_URL

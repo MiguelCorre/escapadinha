@@ -479,12 +479,11 @@ def test_a_fresh_runner_builds_the_same_site_as_the_pc(tmp_path, bucket, deploym
     web_package(pc.root)
     conn = pipeline.open_db(pc)
     deal_id = approved_deal(pc, conn)
-    # What only the PC has: files written before D25, slides, a photo, a rendered guide.
-    (pc.root / "data" / "site_paths.json").write_text(json.dumps(
-        {f"deal:{deal_id}": [f"/promos/{deal_id}-lisboa-londres-antigo/"]}), "utf-8")
-    (pc.root / "data" / "site_links.json").write_text(json.dumps(
+    pipeline.save_site_paths(conn, {f"deal:{deal_id}": [f"/promos/{deal_id}-lisboa-londres-antigo/"]})
+    db.set_meta(conn, pipeline.SITE_LINKS, json.dumps(
         {"700001": {str(deal_id): {"url": f"https://aviasales.tpo.lu/site-old-{deal_id}",
-                                   "error": None}}}), "utf-8")
+                                   "error": None}}}))
+    # What only the PC has: slides, a photo, a rendered guide.
     (pc.photos_dir).mkdir(parents=True)
     Image.new("RGB", (900, 1200), "#336699").save(pc.photos_dir / "LON.jpg", "JPEG")
     london = (pc.photos_dir / "LON.jpg").read_bytes()

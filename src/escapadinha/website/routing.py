@@ -39,7 +39,6 @@ from escapadinha.website.node import BuildError
 STATIC = ("/", "/sobre/", "/privacidade/", "/promos/", "/alertas/")
 CONTENT = {"itineraries": "/roteiros/", "tips": "/dicas/"}   # collection -> listing (D33)
 GUIDE_KEY = "guide:"                                         # the Jinja guides' history keys
-GUIDES = "/guias/"
 TIPS_INDEX = "/dicas/"
 # meta: the path history of the last build, stored as `site.paths` only once it is live (D35)
 PENDING_PATHS = "site.paths.pending"
@@ -125,7 +124,7 @@ def plan(ctx: Context, conn: sqlite3.Connection, data: Path, dist: Path, *, cont
     the current pages added, gone promotions folded into their routes."""
     current = current_pages(data)
     built = built_pages(dist)
-    history = fold_gone_promotions(conn, pipeline.site_paths(ctx, conn), current)
+    history = fold_gone_promotions(conn, pipeline.site_paths(conn), current)
     # Targets: the current pages, every built path (so no rule ever hides one), and where the
     # pages of the old site that the contract doesn't name now go.
     targets = dict(current) | {f"built:{p}": p for p in built}

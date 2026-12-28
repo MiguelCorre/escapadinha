@@ -92,7 +92,7 @@ def test_only_the_applier_writes_review_decisions():
     """Contract (D26): approve / reject / published reach the database only through the applier."""
     src = Path(__file__).parent.parent / "src" / "escapadinha"
     writers = {p.name for p in src.rglob("*.py")
-               if "settle_review_event(" in p.read_text("utf-8") or "record_review(" in p.read_text("utf-8")}
+               if "settle_review_event(" in (code := p.read_text("utf-8")) or "_review_update(" in code}
     assert writers == {"db.py", "review_events.py"}
 
 

@@ -27,7 +27,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from escapadinha import archive, backtest, detector, i18n_pt, price_drops, routes, site_data
+from escapadinha import archive, backtest, i18n_pt, price_drops, routes, site_data
 from escapadinha.collector import ryanair
 from escapadinha.config import Context
 from escapadinha.models import Observation, RouteRules

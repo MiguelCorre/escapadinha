@@ -14,7 +14,7 @@ import respx
 from escapadinha import pipeline, posting
 from escapadinha.presentation import DISCLOSURE
 from escapadinha.storage import db
-from project import edit_config
+from project import edit_config, set_promotion
 from test_pipeline import ctx, mock_links, set_publishers  # noqa: F401
 from test_review import rendered_deal
 from test_web_build import npm  # noqa: F401
@@ -605,7 +605,7 @@ def _second_date(ctx, conn, first_id: int, price: float, *, status: str = "appro
     first = db.get_deal(conn, first_id)[0]
     second = insert_deal(conn, "LIS-LON", NOV + timedelta(days=20), price, status=status,
                          days=12, median=100)
-    db.set_deal_promotion(conn, second, first.promotion_id)
+    set_promotion(conn, second, first.promotion_id)
     conn.execute("UPDATE deals SET affiliate_url = 'https://aviasales.tpo.lu/second', "
                  "reviewed_at = ?, last_checked_at = ? WHERE id = ?",
                  (db._ts(APPLIED), db._ts(APPLIED), second))
