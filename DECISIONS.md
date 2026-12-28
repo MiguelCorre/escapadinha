@@ -5323,10 +5323,17 @@ learned. Each part was profiled first. The old and the new output were then comp
 | Fixture build | 17 s | 9 s | PC |
 | `web.yml`, tests and Lighthouse | 8–10 min | 2–3 min | GitHub |
 | `tests.yml` | 2.5–3 min | 1 min | GitHub |
+| `site build` in a full path | 171 s | 50 s | production |
+| Full path, the whole run (the `Run ok` line) | 363 s | 241 s | production |
 
-The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. The
-pipeline's own gain shows from the second full path after the merge: `site build` prints the
-seconds of each stage, and pull request #129 has the numbers.
+The PC runs other heavy programs, and one of these runs of the Python suite took 46 s. In
+production, the first full path converted every image once more (`site build` 83 s). The second
+took 50 s, and 33 s of them were the downloads of 1,100 small images, 16 at a time. A runner
+waits about half a second for each. So there are now 32 at a time: on the PC, 384 of these
+files took 3.0–4.2 s with 16 threads, 1.8 s with 32 and 1.5–1.9 s with 64. Not 64: boto3's client
+shares about 100 retries between its threads. In a test with a bucket that failed for two
+seconds, 64 threads used them up and lost 52 of 63 jobs, and 32 lost none. `site build`
+prints the seconds of each stage.
 
 **Where the time was.**
 - Python tests: half was SQLite's disk flush on each commit. The rest was one process, a new
@@ -5384,7 +5391,9 @@ five variants gained nothing. Python's garbage collector off: 2 %. A cache of
 - Two Astro builds need two cache folders, and the second must start after the first writes
   its content.
 - Parallel tests on Linux are not the same as here. `readline` in the main process gives the
-  workers `COLUMNS=80`, and three tests of the CLI's text failed only on the runner.
+  workers `COLUMNS=80`, and three tests of the CLI's text failed only on the runner. Chromium was
+  installed by the first test that needed it, and without its cache another test looked for it
+  too soon. Now a step of `tests.yml` installs it before the tests.
 - `AGENTS.md` has the rest of the traps, for the next session.
 
 **Known limits.** `output/` in the bucket is never pruned: about 2 MB for each rendered deal,

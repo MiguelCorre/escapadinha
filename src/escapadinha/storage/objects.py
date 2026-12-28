@@ -20,8 +20,10 @@ from typing import Protocol
 from escapadinha.storage.db import utcnow
 
 # Transfers (and the image encoding between them) at the same time: `mirror.in_threads` starts
-# as many threads, and the bucket's client keeps as many connections (`s3.r2_client`).
-THREADS = 16
+# as many threads, and the bucket's client keeps as many connections (`s3.r2_client`). A
+# transfer mostly waits: a runner needs half a second for each small file. More than 32 threads
+# use up the client's shared retries when the bucket fails for two seconds (D115).
+THREADS = 32
 
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
 

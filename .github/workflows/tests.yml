@@ -22,9 +22,6 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
       ASTRO_TELEMETRY_DISABLED: "1"
-      # The browser test renders real slides: `renderer.ensure_browser` installs Chromium
-      # exactly as a pipeline run does (and falls back the same way when apt fails).
-      ESCAPADINHA_INSTALL_BROWSER: "1"
     steps:
       - uses: actions/checkout@v5
 
@@ -53,6 +50,14 @@ jobs:
 
       - name: Install
         run: uv sync --frozen
+
+      # The browser tests render real slides. `renderer.ensure_browser` installs Chromium exactly as a
+      # pipeline run does (and falls back the same way when apt fails), before the tests: they
+      # run in parallel, and one would look for the browser while another installs it.
+      - name: Chromium
+        env:
+          ESCAPADINHA_INSTALL_BROWSER: "1"
+        run: uv run --no-sync python -c "from escapadinha import renderer; renderer.ensure_browser()"
 
       - name: Tests
         run: uv run --no-sync pytest
